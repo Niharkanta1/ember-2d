@@ -27,7 +27,7 @@ This wiki is the developer handbook. It has four parts:
 ## What is in the box
 | Module | What it gives you |
 | --- | --- |
-| `ember-core` | The engine: app lifecycle, game loop, ECS, events, assets, input, rendering, camera, animation, collision, Tiled maps, prefabs, audio, UI, saves, localisation, particles, materials, debug overlay |
+| `ember-core` | The engine: app lifecycle, game loop, ECS, events, assets, input, rendering, camera, animation, collision, Tiled maps, prefabs, audio, UI, saves, localisation, particles, materials, 2D lighting and shadows, render passes, debug overlay |
 | `ember-desktop` | The LWJGL3 desktop launcher helpers, logging, crash logs, Construo packaging |
 | `ember-android` | The Android launcher base class and platform wiring |
 | `ember-devtools` | Hot reload and Dear ImGui dev tools (desktop dev builds only) |

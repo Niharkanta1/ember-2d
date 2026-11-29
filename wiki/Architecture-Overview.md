@@ -79,6 +79,7 @@ flowchart BT
 | `ember.save` | `SaveStore`, `SaveData`, `WorldFlags` | [Saves, Settings and World Flags](Saves-Settings-and-World-Flags) |
 | `ember.i18n` | `Strings`: string tables per language | [Localisation](Localisation) |
 | `ember.particles` | `Particles`, `ParticleSource`, `ParticleSystem` | [Particles](Particles) |
+| `ember.light` | `Lighting`, `Light`, `LightOccluder`, `LightingEnvironment`, `Occluders`, `OccluderIndex` | [Lighting and Atmosphere](Lighting-and-Atmosphere) |
 | `ember.debug` | `DebugOverlay` (F3) | [Debugging and Dev Tools](Debugging-and-Dev-Tools) |
 
 Packages named `internal` are implementation details. Types meant for games carry `@PublicApi`.

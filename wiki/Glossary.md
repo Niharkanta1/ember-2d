@@ -8,7 +8,11 @@
 | **`assetManifest`** | the Gradle task that adds new asset files to a game's `manifest.json` |
 | **Backlog** | the last 100 lines of a novel scene, with voice replay |
 | **CG** | a full-screen picture in a novel, unlocked when shown and listed in the gallery |
+| **Render pass** | code that draws into its own frame buffer each frame before the world pass (`Renderer.addPass`) |
 | **Clip set** | JSON naming the frames of each animation clip |
+| **Composite layer** | the render layer where the lightmap is multiplied over the world; it and later layers are unlit |
+| **Lightmap** | a frame buffer the size of the view holding the light at each point; built every frame by `Lighting` |
+| **Occluder** | an outline that blocks light and casts a shadow (`LightOccluder`, or static outlines in the `OccluderIndex`) |
 | **`ComponentSetup`** | your class that registers every component data can create; also drives the Android keep rules |
 | **Context (input)** | a set of actions and axes; contexts form a stack (`gameplay`, `ui`) |
 | **Coyote time** | a jump still works shortly after running off a ledge |

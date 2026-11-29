@@ -66,4 +66,6 @@ All of them pack the same way: desktop serves `core/assets` from the classpath, 
 | novel | built and tested headless; not run by hand on desktop | tasks configured, not built | emulator | emulator |
 | gold-in-shadows | run with timed screenshots of every screen; not played through by hand | tasks configured, not built | emulator (touch controls driven with adb) | emulator |
 
+Lighting (F-031) was checked on the API 23 emulator through the RPG demo: the bench and normal maps in debug, and the lit cellar in release (R8).
+
 None of the demos has been run on a real phone yet; all Android checks used an API 23 emulator. macOS packages have never been tested.

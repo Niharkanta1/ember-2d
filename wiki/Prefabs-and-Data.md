@@ -12,6 +12,7 @@ public final class ShooterComponents implements ComponentSetup {
         BulletsKit.register(registry);   // BulletTarget
         TopDownKit.register(registry);   // TopDownBody, Steering
         ShooterKit.register(registry);   // Aim, Weapon
+        LightingKit.register(registry);  // Light, LightOccluder (engine lighting)
         registry.register(CameraFollow.class, CameraFollow::new)
                 .register(Enemy.class, Enemy::new);
     }

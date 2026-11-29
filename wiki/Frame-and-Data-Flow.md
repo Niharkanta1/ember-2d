@@ -17,7 +17,8 @@ flowchart TD
   I --> J[Flush queued events]
   J --> K[LATE phase systems: camera follow]
   K --> L[Flush queued events]
-  L --> M[RENDER phase: sprites, tiles, text, particles, bullets, interpolated with alpha]
+  L --> P[Camera final; render passes: lightmap, normal buffer]
+  P --> M[RENDER phase: sprites, tiles, text, particles, bullets, interpolated with alpha]
   M --> N[UI act and draw]
   N --> O[Debug overlay]
 ```
@@ -27,6 +28,7 @@ flowchart TD
 | `FIXED` | 0 to `maxCatchUpSteps` times | `fixedDelta` (1/60 s) | movement (`PlatformerSystem`, `TopDownSystem`), `CollisionSystem`, AI, hits, bullets |
 | `UPDATE` | once | scaled frame delta | animation, interaction, lifetimes, hit flash, game rules |
 | `LATE` | once | scaled frame delta | `CameraFollowSystem`, `ParticleSystem` |
+| render passes | once, before `RENDER` | (their own) | `Lighting`'s lightmap; anything added with `Renderer.addPass` ([Rendering and Camera](Rendering-and-Camera)) |
 | `RENDER` | once | real frame delta | `SpriteRenderSystem` and what is attached to it |
 
 - **While paused** (`time().setPaused(true)`), `FIXED` does not run. `UPDATE` and `LATE` systems are skipped unless they override `runsWhenPaused()`. `RENDER` and the UI keep running.

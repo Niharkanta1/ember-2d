@@ -82,6 +82,8 @@ context.renderer().addPass(glow);       // in enter(); passes run in the order a
 context.renderer().removePass(glow);    // in exit()
 ```
 Then draw the buffer's texture from a `LayerContent` in the world pass.
+
+**Redrawing the world into a pass:** `sprites.drawLayersBefore("layer", batch)` draws every layer before the given one again, into the batch you give. It draws layer content, then sprites in the same order and positions as the world pass, without material effects. Lighting uses it for its normal buffer.
 - **State:** after every pass the renderer puts the GL state back as the world pass expects it: no frame buffer, the default blend, colour mask and texture unit; no scissor, depth or stencil test; the batch ended, with no shader and a white colour.
 - **Image size:** `imageWidth()`/`imageHeight()` is the virtual size in the pixel-perfect modes, and the window's world area in `SMOOTH`.
 - **Failures:** if a pass throws, a dev run stops with the pass's name. A release build logs the error once and removes the pass.

@@ -35,7 +35,8 @@ The panel shows:
 - FPS, frame time and engine time (average and maximum over the last second);
 - fixed steps in the last frame and dropped steps;
 - the current scene's entity count;
-- draw calls.
+- draw calls, and the number of render passes and their time (when a scene has any);
+- with lighting: lights drawn out of the total, shadowed lights, lightmap draw calls, the lightmap's size and the lighting pass time.
 
 Debug shapes (world units, this frame only; free while hidden):
 ```java
@@ -77,6 +78,7 @@ Open the panels from the **Panels** menu:
 | Debug draw | the collider view |
 | Events | the last 200 events, filterable |
 | Assets | every asset with **Reload**, the reload history and the last error |
+| Lighting | the scene's lighting stats; lighting on or off; ambient colour and intensity; the sun's intensity and angle; light radii and occluder outlines drawn over the game (with F3 on) ([Lighting and Atmosphere](Lighting-and-Atmosphere)) |
 
 While a panel has focus, the game doesn't see that input. `ember-devtools` is refused in release packaging (`verifyReleaseClasspath`) and doesn't exist on Android.
 

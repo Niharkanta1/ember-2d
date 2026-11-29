@@ -313,6 +313,25 @@ world.addSystem(sprites);
 ```
 Doors, the elder and chests are `Solid`, so the player can't walk through them.
 
+### Lighting the cellar
+The cellar is lit with Ember2D's lighting (`CellarLights`):
+- a dark ambient light;
+- flickering torches on the walls;
+- a lantern on the knight that casts shadows;
+- a glow on the chest.
+
+The walls' and pillars' outlines come from the collision grid in one call. The pattern is in [Lighting and Atmosphere](Lighting-and-Atmosphere):
+```java
+lighting = new Lighting(world, context.renderer(), context.time(), new LightingSettings());
+lighting.environment().ambient.set(0.16f, 0.14f, 0.24f, 1f);
+Occluders.fromTileGrid(lighting.occluders(), map.collision(), 1);
+Light lantern = world.add(player, new Light());
+lantern.radius = 4f;
+lantern.priority = 10;
+lighting.attach(sprites);   // with a "lighting" render layer after floor and world
+```
+The town stays unlit: it is daytime.
+
 ## 9. Additional features: a cutscene with kit-novel
 The first visit to the cellar plays `ink/cellar.ink` over the game world:
 ```ink
