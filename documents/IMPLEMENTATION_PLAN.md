@@ -118,7 +118,7 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **S-05 spike** — done 2026-11-29: CPU-extruded alpha-mask shadows are fast enough with a per-light scissor; the normal pass is cheap (`spikes/S-05-lighting.md`)
 - **I-700 Render passes** — done 2026-11-29: `Renderer.addPass`, `RenderPass`, `RenderPassContext`; camera finalised before passes; GL state restored; failure handling; tests with a recording `GL20`
 - **I-710 Lighting core** — done 2026-11-29: `Lighting`, settings, environment and transitions, the lightmap, point and spot lights in one batched mesh, the directional light, `MULTIPLY` and `MULTIPLY_2X`, culling and budgets, bands, `LightingKit`
-- **I-720 Occluders and shadows** — `LightOccluder` shapes, the occluder index, alpha-mask shadows with penumbra fins, `BEHIND`/`FULL`, masks, the collider, tile and map adapters
+- **I-720 Occluders and shadows** — done 2026-11-29: `LightOccluder` shapes, the occluder index, alpha-mask shadows with penumbra fins, `BEHIND`/`FULL`, masks, the collider, tile and map adapters
 - **I-730 Normal maps** — normal regions on sprites and tilesets, the normal-buffer pass, N·L in the light shader (depends on S-05 part 2)
 - **I-740 Diagnostics, bench and demo** — `LightingStats`, F3 lines, the dev-tools Lighting panel, the `LightingBench` scene, emulator debug and release runs, budgets written into F-031, the RPG demo's cellar lit (chosen 2026-11-29)
 - **G-6 Lighting chapter** — `documents/guide/06-lighting.md` and the wiki page rewritten from the delivered API

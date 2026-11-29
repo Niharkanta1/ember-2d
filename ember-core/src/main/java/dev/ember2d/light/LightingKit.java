@@ -11,6 +11,7 @@ public final class LightingKit {
     }
 
     public static void register(ComponentRegistry registry) {
-        registry.register(Light.class, Light::new);
+        registry.register(Light.class, Light::new)
+                .register(LightOccluder.class, LightOccluder::new);
     }
 }

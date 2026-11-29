@@ -13,7 +13,8 @@ import dev.ember2d.light.LightType;
 /**
  * Chooses which lights are drawn this frame and writes their vertices (F-031); no GL, so it is tested headless.
  * Lights are culled against the view, ordered by priority (high first) then distance to the view's centre (near
- * first), cut to the budget, and the first {@code maxShadowed} lights that cast shadows are marked shadowed.
+ * first), cut to the budget, and the first {@code maxShadowed} lights that cast shadows are marked shadowed. Shadowed
+ * lights are written first (slots 0 .. {@link #shadowedCount} - 1), the others after them.
  *
  * <p>Vertex layout ({@link #VERTEX_FLOATS} floats): position (2), colour x intensity (4), light-space coordinates
  * -1..1 (2), cos inner, cos outer, falloff, spot flag (4), spot direction (2), radius and height (2).
@@ -49,6 +50,7 @@ public final class LightBuilder {
     private float[] cx = new float[16];
     private float[] cy = new float[16];
     private float[] dist2 = new float[16];
+    private boolean[] flag = new boolean[16];
     private final Vector2 position = new Vector2();
 
     /**
@@ -112,25 +114,33 @@ public final class LightBuilder {
             sort(world, n);   // shadows go to the most important lights
         }
         ensureDrawn(n);
+        // which lights get shadows: the first maxShadowed that cast them, in priority order
+        for (int i = 0; i < n; i++) {
+            Light l = world.get(candidates.get(order[i]), Light.class);
+            boolean gets = l.castShadows && shadowedCount < maxShadowed;
+            flag[i] = gets;
+            if (gets) {
+                shadowedCount++;
+            } else if (l.castShadows) {
+                shadowsOverBudget++;
+            }
+        }
+        // shadowed lights first (drawn one by one), then the rest (drawn together in one call)
+        int nextShadowed = 0;
+        int nextPlain = shadowedCount;
         for (int i = 0; i < n; i++) {
             int k = order[i];
             int e = candidates.get(k);
             Light l = world.get(e, Light.class);
-            boolean wantsShadow = l.castShadows;
-            boolean gets = wantsShadow && shadowedCount < maxShadowed;
-            if (gets) {
-                shadowedCount++;
-            } else if (wantsShadow) {
-                shadowsOverBudget++;
-            }
-            entity[i] = e;
-            x[i] = cx[k];
-            y[i] = cy[k];
-            radius[i] = l.radius;
-            shadowed[i] = gets;
-            light[i] = l;
+            int slot = flag[i] ? nextShadowed++ : nextPlain++;
+            entity[slot] = e;
+            x[slot] = cx[k];
+            y[slot] = cy[k];
+            radius[slot] = l.radius;
+            shadowed[slot] = flag[i];
+            light[slot] = l;
             float rotation = l.followRotation ? world.get(e, Transform.class).interpolatedRotation(alpha) : 0f;
-            write(i, l, cx[k], cy[k], rotation);
+            write(slot, l, cx[k], cy[k], rotation);
         }
         drawn = n;
     }
@@ -204,6 +214,7 @@ public final class LightBuilder {
             cx = new float[size];
             cy = new float[size];
             dist2 = new float[size];
+            flag = new boolean[size];
         }
     }
 

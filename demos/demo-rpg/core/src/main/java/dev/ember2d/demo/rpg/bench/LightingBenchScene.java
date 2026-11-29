@@ -15,6 +15,7 @@ import dev.ember2d.ecs.Transform;
 import dev.ember2d.ecs.World;
 import dev.ember2d.light.CompositeMode;
 import dev.ember2d.light.Light;
+import dev.ember2d.light.LightOccluder;
 import dev.ember2d.light.LightType;
 import dev.ember2d.light.Lighting;
 import dev.ember2d.light.LightingSettings;
@@ -76,6 +77,8 @@ public final class LightingBenchScene extends Scene {
     private float[] baseX;
     private float[] baseY;
     private int[] lightEntities;
+    private int lightEntityLast;
+    private final java.util.List<float[]> boxList = new java.util.ArrayList<>();
 
     @Override
     protected void enter(EngineContext context) {
@@ -104,6 +107,22 @@ public final class LightingBenchScene extends Scene {
                 lighting.environment().ambient.set(Color.WHITE);   // light 1 = the art's own colour; the lamp adds up to 2
                 addLight(world, viewW / 2f, viewH / 2f, viewH * 0.4f, Color.WHITE, 1f);
             }
+            case "shadow" -> {
+                lighting.environment().ambient.set(Color.BLACK);
+                addLight(world, viewW * 0.3f, viewH / 2f, viewH * 0.8f, Color.WHITE, 1f);
+                world.get(lightEntityLast, Light.class).castShadows = true;
+                world.get(lightEntityLast, Light.class).sourceRadius = 0f;   // hard edges, to sample exactly
+                box(world, viewW / 2f - 1f, viewH / 2f - 1f, 2f, 2f);
+            }
+            case "sun" -> {
+                lighting.environment().ambient.set(0.25f, 0.27f, 0.4f, 1f);
+                lighting.environment().sun.enabled = true;
+                lighting.environment().sun.intensity = 0.8f;
+                lighting.environment().sun.angle = 300f;
+                lighting.environment().sun.shadowLength = viewW / 20f * 1.5f;
+                lighting.environment().sun.sourceSpread = viewW / 20f * 0.3f;
+                boxes(world, prop("boxes", 60));
+            }
             default -> stress(world);
         }
 
@@ -114,6 +133,12 @@ public final class LightingBenchScene extends Scene {
                 if (layer.equals("floor")) {
                     batch.draw(floor, 0f, 0f, viewW, viewH, 0, 0, Math.round(viewW * 16), Math.round(viewH * 16),
                             false, false);
+                } else if (layer.equals("world")) {
+                    batch.setColor(0.55f, 0.5f, 0.45f, 1f);
+                    for (float[] b : boxList) {
+                        batch.draw(white, b[0], b[1], b[2], b[3]);
+                    }
+                    batch.setColor(Color.WHITE);
                 }
             }
         });
@@ -130,6 +155,8 @@ public final class LightingBenchScene extends Scene {
     private void stress(World world) {
         lighting.environment().ambient.set(0.12f, 0.12f, 0.2f, 1f);
         int n = prop("lights", 64);
+        int shadowedLights = prop("shadowed", 32);
+        boxes(world, prop("boxes", 1250));
         Random rnd = new Random(5);
         float unit = viewW / 20f;
         baseX = new float[n];
@@ -137,9 +164,11 @@ public final class LightingBenchScene extends Scene {
         lightEntities = new int[n];
         for (int i = 0; i < n; i++) {
             Color c = new Color().fromHsv(rnd.nextFloat() * 360f, 0.5f, 1f);
-            int e = addLight(world, rnd.nextFloat() * viewW, rnd.nextFloat() * viewH, unit * (2f + rnd.nextFloat() * 3f),
-                    c, 0.8f + rnd.nextFloat() * 0.6f);
+            int e = addLight(world, rnd.nextFloat() * viewW, rnd.nextFloat() * viewH, unit * (1.5f + rnd.nextFloat() * 2f),
+                    c, 0.5f + rnd.nextFloat() * 0.5f);
             Light l = world.get(e, Light.class);
+            l.castShadows = i < shadowedLights;
+            l.sourceRadius = unit * 0.15f;
             if (i % 4 == 3) {
                 l.type = LightType.SPOT;
                 l.innerAngle = 20f;
@@ -160,7 +189,27 @@ public final class LightingBenchScene extends Scene {
         l.intensity = intensity;
         l.castShadows = false;
         lightCount++;
+        lightEntityLast = e;
         return e;
+    }
+
+    /** Random static boxes over twice the view, drawn as stone blocks, each a static occluder. */
+    private void boxes(World world, int count) {
+        Random rnd = new Random(11);
+        float unit = viewW / 20f;
+        for (int i = 0; i < count; i++) {
+            box(world, rnd.nextFloat() * viewW * 2f - viewW / 2f, rnd.nextFloat() * viewH * 2f - viewH / 2f,
+                    unit * (0.15f + rnd.nextFloat() * 0.4f), unit * (0.15f + rnd.nextFloat() * 0.4f));
+        }
+    }
+
+    private void box(World world, float x, float y, float w, float h) {
+        int e = world.create();
+        world.add(e, new Transform()).teleport(x, y);
+        LightOccluder o = world.add(e, new LightOccluder());
+        o.box.set(0f, 0f, w, h);
+        o.isStatic = true;
+        boxList.add(new float[] {x, y, w, h});
     }
 
     @Override
@@ -181,9 +230,10 @@ public final class LightingBenchScene extends Scene {
         acc += Gdx.graphics.getDeltaTime();
         if (acc >= 2f) {
             LOG.info(String.format("frame %.2f ms (%d fps) | lighting pass %.2f ms | lights %d visible %d drawn %d "
-                    + "shadowed %d | draws %d | lightmap %dx%d", acc * 1000f / frames, Math.round(frames / acc),
-                    buildSum / frames, s.lights, s.visible, s.drawn, s.shadowed, s.drawCalls, s.lightmapWidth,
-                    s.lightmapHeight));
+                    + "shadowed %d | draws %d | quads %d fins %d tested %d static %d | lightmap %dx%d",
+                    acc * 1000f / frames, Math.round(frames / acc), buildSum / frames, s.lights, s.visible, s.drawn,
+                    s.shadowed, s.drawCalls, s.shadowQuads, s.fins, s.segmentsTested, s.staticSegments,
+                    s.lightmapWidth, s.lightmapHeight));
             acc = 0f;
             frames = 0;
             buildSum = 0f;
