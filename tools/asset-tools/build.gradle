@@ -49,4 +49,10 @@ tasks.register('makeClips', JavaExec) {
 
 tasks.named('test', Test) {
     systemProperty 'ember.repo', rootDir.absolutePath
+    // The tests read the demos' assets: declare them, so a changed asset folder reruns the tests instead of reusing
+    // a cached result.
+    ['demo-platformer', 'demo-shooter', 'demo-rpg', 'demo-novel'].each { demo ->
+        inputs.dir(rootProject.file("demos/${demo}/core/assets")).withPathSensitivity(PathSensitivity.RELATIVE)
+                .withPropertyName("${demo}Assets")
+    }
 }

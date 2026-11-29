@@ -39,5 +39,7 @@
   {"id": "level/goal", "path": "prefabs/level/goal.json", "type": "prefab", "group": "global"},
   {"id": "platform/moving", "path": "prefabs/platform/moving.json", "type": "prefab", "group": "global"},
   {"id": "tex.level_crate", "path": "gfx/level/crate.png", "type": "texture", "group": "global"},
-  {"id": "map.crates", "path": "maps/crates.tmx", "type": "map", "group": "crates"}
+  {"id": "map.crates", "path": "maps/crates.tmx", "type": "map", "group": "crates"},
+  {"id": "map.s02-level", "path": "spike/s02-level.tmj", "type": "map", "group": "s02-level"},
+  {"id": "map.s02-level_2", "path": "spike/s02-level.tmx", "type": "map", "group": "s02-level"}
 ] }
