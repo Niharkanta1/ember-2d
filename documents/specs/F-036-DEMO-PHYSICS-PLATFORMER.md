@@ -1,0 +1,116 @@
+# F-036 — Demo: physics platformer
+
+- Status: Draft, expanded to template depth (2026-11-29); waiting for the developer's approval
+- Phase: demos (ADR-018)
+- Module: `demos/demo-physics-platformer` (created with `./gradlew newGame`, F-027)
+- Depends on: F-032 (Box2D motor), F-033 (joints, water, breakables), F-031 (lighting), F-034 (post-processing),
+  F-035 (sprite materials), F-014 (particles), F-015 (platformer kit), F-029's audio patterns (positional sound)
+- Tasks: I-860, I-870
+
+## Goal
+A short, polished physics platformer that shows Ember2D can make a good-looking HD-lit game, and proves F-031 to F-035
+together on desktop and Android. It is also the measure for spike S-06: if the hero feels right here, the motor is done.
+
+## Scope
+**Three levels**, each a Tiled map with a scene sidecar (lighting, post chain, weather):
+
+| Level | Mood | Physics | Looks |
+|---|---|---|---|
+| 1. Sunset Woods | warm dusk | crates to push and stack, a seesaw, a rope bridge, rolling logs, a one-way canopy | low sun with long tile shadows, wind-swayed grass and leaves (`material.wind`), bloom on fireflies, a warm grade, parallax |
+| 2. Flooded Mine | dark, lantern-lit | water that floats crates and the hero (swim state), breakable boards, a rope swing, a piston elevator | the hero's lantern with shadows, swinging chain lamps, god rays through cracks, water ripples and reflections (`material.water`), dripping particles |
+| 3. Night Storm | cold, windy | rolling barrels down slopes, a breakable bridge, a weighted lever door (prismatic joint), knockback from falling debris | rain and lightning (an environment flash), swinging lamps casting moving shadows, a cold grade with a vignette, chromatic aberration on hits |
+
+**Hero:** run, jump (coyote time, buffer, variable height), wall jump, push, grab ropes, swim, climb ladders; health
+with knockback; checkpoint respawn.
+
+**Enemies:** two kinds from the art pack, on `CollisionMotor` (showing that mixed motors work); they can be crushed by
+crates (a contact impulse above a threshold).
+
+**Collectibles:** fruit (score) and a key per level; the level ends at a flag.
+
+**Menus:** title, level select, pause, settings (volume, post-processing quality: off / low / high, lights on/off) and
+input rebinding (from the shared kits).
+
+**Audio:** music per level; positional sound for crates, water, lamps and rain (F-031-era audio patterns).
+
+**Android:** touch controls (the existing on-screen pad), a quality preset by default (post-processing low).
+
+**Art:**
+- the developer's Pixel Adventure pack in `assets/platformer-pixel-adventure` (open question 1);
+- normal maps for terrain and crates generated with the asset tools or drawn;
+- licences recorded in the demo's `CREDITS.md`, as for Gold in Shadows.
+
+## Non-goals
+- More than three levels, bosses, a save system beyond the unlocked level and best score.
+- A level editor (Tiled is the editor).
+
+## User-facing behaviour
+- Start the demo, pick Sunset Woods.
+- Push a crate onto the seesaw to launch it, cross the swaying rope bridge, and reach the flag at dusk with the sun
+  low.
+- In the mine, the lantern lights the way, crates float, and a board breaks under a dropped crate.
+- In the storm, lightning lights the whole level for a moment and barrels roll down at the hero.
+
+## API sketch
+No engine API. The demo's own code:
+- **`PhysicsPlatformerGame`** (bootstrap);
+- **`LevelScene`** (map, physics, motor, lighting, post chain and weather from the sidecar);
+- **`LevelSidecar`** (JSON: ambient, sun, post effects, weather, music);
+- **`HeroController`:** swim and rope states on top of the kit;
+- **`Hazards`:** crush and debris;
+- **`StormSystem`:** lightning flashes on the lighting environment;
+- **menus** from the shared UI kit.
+
+## Data model
+- Levels: `maps/level1.tmx` and so on, plus `maps/level1.json` (the sidecar).
+- Prefabs: hero, crate (small and heavy), barrel, plank, seesaw, bridge plank, chain link, lamp, water, board.
+- Tiled properties carry joint anchors and `Buoyancy`/`Breakable` fields (F-033's data model).
+
+## Dependencies
+- The engine: `ember-core`, `ember-box2d`, `ember-desktop`, `ember-android`, `ember-devtools` (dev only).
+- Kits: `kit-platformer`, `kit-platformer-box2d`, the shared kits (UI, input, audio).
+- Nothing new from outside.
+
+## Lifecycle/resource ownership
+- Each level scene owns its physics world, lighting, post chain and passes, and disposes them on exit.
+- Assets load per level group (F-008).
+
+## Error handling
+- As the engine: a missing sidecar uses defaults (no lights, no post) with a dev-mode warning.
+- A broken map fails loading with the file and line (F-009).
+
+## Performance considerations
+**Budgets:**
+- desktop: 60 fps at 1080p with post-processing high;
+- API 23 emulator: 60 fps at 720p with post-processing low, in the busiest spot of each level (about 150 bodies, 12
+  lights, 6 shadowed);
+- a real phone is measured by the developer.
+
+The bench numbers from S-06 set the per-level body and light counts.
+
+## Worked example
+Not applicable (a demo). Its README walks through how Sunset Woods' sidecar, prefabs and Tiled properties build the
+level.
+
+## Acceptance criteria
+1. All three levels can be completed with keyboard, pad and touch.
+2. Each physics feature of F-033 appears at least once and behaves as specified; the hero meets F-032's feel targets.
+3. Each built-in post effect and material appears at least once.
+4. The budgets above are met; the emulator runs debug and release builds cleanly.
+5. Settings switch post-processing quality and lights at run time.
+6. `CREDITS.md` lists every asset and its licence.
+
+## Tests
+- **Smoke tests:** each level loads headless, and its prefabs and sidecar validate.
+- **A scripted run of level 1** (input log) reaches the flag (catches physics regressions).
+- **Screenshot checks** of one spot per level (manual review).
+
+## Risks/open questions
+1. **Art:**
+   - The Pixel Adventure pack (16 px, ready, already in `assets/`): pixel-art lighting looks good, as the RPG cellar
+     shows.
+   - HD art: shows "HD games with beautiful lighting" better, but none is available yet.
+
+   Proposal: Pixel Adventure now, an HD scene later if art is found.
+2. **A new demo vs extending `demo-platformer`:** the proposal is a new demo, so `demo-platformer` stays the simple,
+   kinematic reference.

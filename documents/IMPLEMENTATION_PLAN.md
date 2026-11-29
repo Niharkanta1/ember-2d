@@ -22,6 +22,7 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 | S-02 | Does the kinematic mover handle a Tiled platformer map (tile seams, one-way, moving platform) without snagging? Does the libGDX loader resolve object templates and class-typed properties, or must Ember2D resolve them? | 2 days | Phase 2 — done: yes, with conditions (`spikes/S-02-collision-tiled.md`) |
 | S-03 | Does blade-ink load an Inky-compiled story and save/restore its state on desktop and Android? | 0.5 day | Start of Phase 5 |
 | S-05 | Lighting (F-031): are CPU-extruded alpha-mask shadows with penumbra fins fast enough at 1080p and 320×180 (32 shadowed lights, 5,000 segments) on desktop and the API 23 emulator, or are GPU polar shadow maps needed? What does a normal-buffer pass cost, and can `SpriteRenderSystem` redraw a layer range with normal regions? | 2 days | Phase 6 — done 2026-11-29: yes, with a per-light scissor (`spikes/S-05-lighting.md`) |
+| S-06 | Physics platformer (F-032, F-034): does a velocity-driven Box2D hero with zero friction, a chamfered bottom and ground snapping match the kinematic motor's feel (jump height, run speed, slopes) without catching on tile seams and crate corners? Is the one-tick contact latency felt? What do 200 bodies plus lighting and a low post-processing chain cost on the API 23 emulator? | 2 days | Phase 6 — waiting for approval of ADR-024 |
 
 ## Sequence
 
@@ -123,6 +124,18 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-740 Diagnostics, bench and demo** — done 2026-11-29 (a real-phone run is still open: it needs a device): `LightingStats`, F3 lines, the dev-tools Lighting panel, the `LightingBench` scene, emulator debug and release runs, budgets written into F-031, the RPG demo's cellar lit (chosen 2026-11-29)
 - **I-745 Box2D occluders** — done 2026-11-29 (change request to F-031): `OccludersFromRigidBodies` in `ember-box2d`; the platformer's Crates scene is lit (two lamps, crates and tiles casting shadows, a Lights toggle)
 - **G-6 Lighting chapter** — draft written 2026-11-29, waiting for the developer's review: `documents/guide/06-lighting.md` and the wiki page rewritten from the delivered API
+
+**Physics platformer (ADR-024, F-032 to F-036) — drafted 2026-11-29, waiting for the developer's approval.** In this order:
+- **S-06 spike** — Box2D motor feel and corner catching, contact latency, body and post-processing costs on the emulator
+- **I-800 Motor seam** — `PlatformerMotor`, `CollisionMotor`, the new `PlatformerSystem` constructor; replay regression through both constructors (F-032)
+- **I-810 Box2D body API and one-way fixtures** — velocity, impulses, forces, gravity scale, kinematic switch, contact lists, box and ray queries, `RigidBody.oneWay`, `dropThrough`, one-way tiles (F-033)
+- **I-820 Box2D motor** — new module `kit-platformer-box2d`: `Box2dMotor`, grounding and walls from contacts, snapping, pushing, riding, ladders and ropes (F-032)
+- **I-830 Joints, chains, water, breakables** — joint components, `Box2dChains.rope`, `Grabbable`, `Buoyancy`, `Breakable`, events, debug draw (F-033)
+- **I-840 Post-processing** — `renderer.post()`, stages, the built-in effects, the merged grading pass, the dev-tools Post panel, bench modes (F-034)
+- **I-850 Custom sprite materials** — material assets, per-sprite params, tile-layer materials, the built-in materials, `WaterReflection`, hot reload (F-035)
+- **I-860 Physics platformer demo: Sunset Woods** — the demo module, hero, menus, level 1 (F-036)
+- **I-870 Physics platformer demo: Flooded Mine and Night Storm** — levels 2 and 3, Android tuning, budgets, `CREDITS.md` (F-036)
+- **G-7 Physics platformer chapter** — a user guide chapter from the delivered code and demo; developer review required
 
 - **G-6 Guide chapters** — one chapter per adopted extra in `documents/guide/`; developer review and approval required. Drafts written 2026-11-28 (particles, materials, Box2D, gamepad, project and asset tools); waiting for review
 
