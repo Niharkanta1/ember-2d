@@ -31,8 +31,19 @@ public final class RpgDemo {
         config.saveFolder = "demo-rpg";
         config.components = new RpgComponents();
         config.devMode = devMode;
+        // S-05 SPIKE (branch only)
+        if (System.getProperty("spike.bench") != null || SPIKE_ANDROID) {
+            config.firstScene = dev.ember2d.demo.rpg.spike.BenchScene::new;
+            boolean hd = Integer.parseInt(System.getProperty("spike.hd", SPIKE_ANDROID ? SPIKE_ANDROID_HD : "0")) == 1;
+            config.virtualWidth = hd ? 1920 : 320;
+            config.virtualHeight = hd ? 1080 : 180;
+            config.renderMode = hd ? dev.ember2d.render.RenderMode.SMOOTH : dev.ember2d.render.RenderMode.PIXEL_PERFECT;
+        }
         return config;
     }
+
+    static final boolean SPIKE_ANDROID = true;   // S-05 spike: set true for the emulator APK
+    static final String SPIKE_ANDROID_HD = "1";
 
     static String version() {
         return version;
