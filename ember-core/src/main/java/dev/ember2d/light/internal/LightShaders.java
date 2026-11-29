@@ -60,15 +60,58 @@ public final class LightShaders {
                 }
                 if (u_normals > 0.5) {
                     vec4 packed = texture2D(u_normalMap, v_screen);
-                    vec3 normal = normalize(packed.xyz * 2.0 - 1.0);
+                    vec2 nxy = packed.rg * 2.0 - 1.0;
+                    vec3 normal = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
                     vec3 toLight = normalize(vec3(-v_local * v_extra.x, v_extra.y));
                     float lambert = max(dot(normal, toLight), 0.0);
-                    a *= mix(1.0, lambert, packed.a);
+                    a *= mix(1.0, lambert, packed.b);
                 }
                 if (u_bands > 0.0) {
                     a = floor(a * u_bands + 0.5) / u_bands;
                 }
                 gl_FragColor = vec4(v_color.rgb * a * u_scale, 0.0);
+            }
+            """;
+
+    public static final String NORMAL_VERTEX = """
+            attribute vec4 a_position;
+            attribute vec4 a_color;
+            attribute vec2 a_texCoord0;
+            uniform mat4 u_projTrans;
+            varying vec4 v_color;
+            varying vec2 v_uv;
+            void main() {
+                v_color = a_color;
+                v_uv = a_texCoord0;
+                gl_Position = u_projTrans * a_position;
+            }
+            """;
+
+    /**
+     * The normal buffer (I-730): red/green = the normal's x/y (0.5 = flat), turned by the sprite's rotation and flips;
+     * blue = how much of the pixel is normal-mapped (0 = flat, lit as without normal maps); alpha = coverage. The
+     * colour from {@link NormalBatch}: red = normal-mapped, green = rotation / 360, blue = flips.
+     */
+    public static final String NORMAL_FRAGMENT = """
+            #ifdef GL_ES
+            precision mediump float;
+            #endif
+            varying vec4 v_color;
+            varying vec2 v_uv;
+            uniform sampler2D u_texture;
+            void main() {
+                vec4 t = texture2D(u_texture, v_uv);
+                float w = v_color.r;
+                vec2 n = t.rg * 2.0 - 1.0;
+                float fx = step(0.4, v_color.b);
+                float fy = step(0.2, v_color.b - fx * 0.5);
+                n.x *= 1.0 - 2.0 * fx;
+                n.y *= 1.0 - 2.0 * fy;
+                float angle = v_color.g * 6.2831853;
+                float c = cos(angle);
+                float s = sin(angle);
+                n = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+                gl_FragColor = vec4(mix(vec2(0.5), n * 0.5 + 0.5, w), w, t.a * v_color.a);
             }
             """;
 
@@ -119,8 +162,9 @@ public final class LightShaders {
                 float a = 1.0;
                 if (u_normals > 0.5) {
                     vec4 packed = texture2D(u_normalMap, v_screen);
-                    vec3 normal = normalize(packed.xyz * 2.0 - 1.0);
-                    a = mix(1.0, max(dot(normal, u_dir), 0.0), packed.a);
+                    vec2 nxy = packed.rg * 2.0 - 1.0;
+                    vec3 normal = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
+                    a = mix(1.0, max(dot(normal, normalize(u_dir)), 0.0), packed.b);
                 }
                 gl_FragColor = vec4(u_color * a, 0.0);
             }

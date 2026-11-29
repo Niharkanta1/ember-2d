@@ -78,6 +78,10 @@ public final class LightingBenchScene extends Scene {
     private float[] baseY;
     private int[] lightEntities;
     private int lightEntityLast;
+    private Texture floorNormals;
+    private Texture ball;
+    private Texture ballNormals;
+    private final com.badlogic.gdx.utils.IntArray spinners = new com.badlogic.gdx.utils.IntArray();
     private final java.util.List<float[]> boxList = new java.util.ArrayList<>();
 
     @Override
@@ -96,6 +100,7 @@ public final class LightingBenchScene extends Scene {
         LightingSettings settings = new LightingSettings();
         settings.mode = mode.equals("twox") || mode.equals("stress") ? CompositeMode.MULTIPLY_2X : CompositeMode.MULTIPLY;
         settings.lightmapScale = prop("scale", 100) / 100f;
+        settings.normalMaps = mode.equals("normals") || prop("normals", 0) == 1;
         lighting = new Lighting(world, r, context.time(), settings);
         switch (mode) {
             case "identity" -> lighting.environment().ambient.set(Color.WHITE);
@@ -123,6 +128,12 @@ public final class LightingBenchScene extends Scene {
                 lighting.environment().sun.sourceSpread = viewW / 20f * 0.3f;
                 boxes(world, prop("boxes", 60));
             }
+            case "normals" -> {
+                lighting.environment().ambient.set(0.15f, 0.15f, 0.22f, 1f);
+                addLight(world, viewW * 0.25f, viewH * 0.5f, viewH * 0.6f, new Color(1f, 0.85f, 0.6f, 1f), 1.2f);
+                world.get(lightEntityLast, Light.class).height = viewW / 20f * 0.6f;
+                spheres(world);
+            }
             default -> stress(world);
         }
 
@@ -144,12 +155,35 @@ public final class LightingBenchScene extends Scene {
         });
         world.addSystem(sprites);
         lighting.attach(sprites);
+        if (settings.normalMaps) {
+            floorNormals = bevelNormals();
+            lighting.setNormalMap(floor, floorNormals);
+            if (ballNormals != null) {
+                lighting.setNormalMap(ball, ballNormals);
+            }
+        }
         font = new BitmapFont();
         Label label = new Label("UI is not lit", new Label.LabelStyle(font, Color.WHITE));
         ui().root().top().left().pad(8f).add(label);
         LOG.info("lighting bench: " + mode + ", " + context.config().virtualWidth + "x" + context.config().virtualHeight
                 + " " + context.config().renderMode + ", " + lightCount + " lights, lightmap scale "
                 + settings.lightmapScale + ", " + settings.mode);
+    }
+
+    /** Spheres with a sphere normal map, turning, to check that normals turn with the sprite. */
+    private void spheres(World world) {
+        ball = solidCircle();
+        ballNormals = sphereNormals();
+        float unit = viewW / 20f;
+        for (int i = 0; i < 6; i++) {
+            int e = world.create();
+            world.add(e, new Transform()).teleport(viewW * (0.45f + i * 0.09f), viewH * (0.3f + (i % 2) * 0.4f));
+            dev.ember2d.render.Sprite sprite = world.add(e, new dev.ember2d.render.Sprite());
+            sprite.region = new com.badlogic.gdx.graphics.g2d.TextureRegion(ball);
+            sprite.origin.set(32f, 32f);
+            world.get(e, Transform.class).scale.set(unit * 16f / 64f * 2f, unit * 16f / 64f * 2f);
+            spinners.add(e);
+        }
     }
 
     private void stress(World world) {
@@ -215,6 +249,10 @@ public final class LightingBenchScene extends Scene {
     @Override
     protected void update(float delta) {
         time += delta;
+        for (int i = 0; i < spinners.size; i++) {
+            Transform t = world().get(spinners.get(i), Transform.class);
+            t.rotation = time * 30f + i * 60f;
+        }
         if (lightEntities != null) {
             float unit = viewW / 20f;
             for (int i = 0; i < lightEntities.length; i++) {
@@ -255,6 +293,61 @@ public final class LightingBenchScene extends Scene {
         return t;
     }
 
+    /** Normals for the checker floor: each 16-pixel cell is a raised tile with 4-pixel bevels. */
+    private static Texture bevelNormals() {
+        Pixmap p = new Pixmap(64, 64, Pixmap.Format.RGBA8888);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                int cx = x % 16;
+                int cy = 15 - (y % 16);   // pixmap rows go down; normals use y up
+                float nx = cx < 4 ? -0.7f : cx > 11 ? 0.7f : 0f;
+                float ny = cy < 4 ? -0.7f : cy > 11 ? 0.7f : 0f;
+                float nz = (float) Math.sqrt(Math.max(0.0, 1.0 - nx * nx - ny * ny));
+                float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                p.setColor(nx / len * 0.5f + 0.5f, ny / len * 0.5f + 0.5f, nz / len * 0.5f + 0.5f, 1f);
+                p.drawPixel(x, y);
+            }
+        }
+        Texture t = new Texture(p);
+        p.dispose();
+        t.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
+        return t;
+    }
+
+    private static Texture solidCircle() {
+        Pixmap p = new Pixmap(64, 64, Pixmap.Format.RGBA8888);
+        p.setColor(0.8f, 0.75f, 0.7f, 1f);
+        p.fillCircle(32, 32, 30);
+        Texture t = new Texture(p);
+        p.dispose();
+        return t;
+    }
+
+    /** A sphere's normals, with a notch on one side so turning is visible. */
+    private static Texture sphereNormals() {
+        Pixmap p = new Pixmap(64, 64, Pixmap.Format.RGBA8888);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                float nx = (x - 31.5f) / 30f;
+                float ny = (31.5f - y) / 30f;
+                float d = nx * nx + ny * ny;
+                if (d > 1f) {
+                    p.setColor(0.5f, 0.5f, 1f, 0f);
+                } else {
+                    float nz = (float) Math.sqrt(1f - d);
+                    if (nx > 0.3f && Math.abs(ny) < 0.15f) {
+                        nx = -nx;   // a notch facing the other way
+                    }
+                    p.setColor(nx * 0.5f + 0.5f, ny * 0.5f + 0.5f, nz * 0.5f + 0.5f, 1f);
+                }
+                p.drawPixel(x, y);
+            }
+        }
+        Texture t = new Texture(p);
+        p.dispose();
+        return t;
+    }
+
     private static Texture solid(float v) {
         Pixmap p = new Pixmap(4, 4, Pixmap.Format.RGBA8888);
         p.setColor(v, v, v, 1f);
@@ -269,6 +362,13 @@ public final class LightingBenchScene extends Scene {
     protected void exit() {
         lighting.dispose();
         floor.dispose();
+        if (floorNormals != null) {
+            floorNormals.dispose();
+        }
+        if (ball != null) {
+            ball.dispose();
+            ballNormals.dispose();
+        }
         white.dispose();
         font.dispose();
     }

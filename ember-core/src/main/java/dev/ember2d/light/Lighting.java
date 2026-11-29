@@ -17,6 +17,10 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.maps.tiled.TiledMapTile;
+import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
+import com.badlogic.gdx.utils.ObjectMap;
+import dev.ember2d.assets.Assets;
 import dev.ember2d.core.Log;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.core.Time;
@@ -26,6 +30,7 @@ import dev.ember2d.ecs.World;
 import dev.ember2d.light.internal.Contour;
 import dev.ember2d.light.internal.LightBuilder;
 import dev.ember2d.light.internal.LightShaders;
+import dev.ember2d.light.internal.NormalBatch;
 import dev.ember2d.light.internal.ShadowBuilder;
 import dev.ember2d.render.LayerContent;
 import dev.ember2d.render.RenderLayer;
@@ -34,6 +39,7 @@ import dev.ember2d.render.RenderPass;
 import dev.ember2d.render.RenderPassContext;
 import dev.ember2d.render.Renderer;
 import dev.ember2d.render.SpriteRenderSystem;
+import dev.ember2d.tilemap.TileMap;
 import java.util.Objects;
 
 /**
@@ -100,6 +106,11 @@ public final class Lighting implements Disposable {
     private Mesh flatMesh;
     private final float[] flat = new float[6 * 3];
     private FrameBuffer lightmap;
+    private final ObjectMap<Texture, Texture> normalMaps = new ObjectMap<>();
+    private ShaderProgram normalShader;
+    private NormalBatch normalBatch;
+    private FrameBuffer normalBuffer;
+    private boolean normalsThisFrame;
     private boolean ready;
     private boolean disposed;
 
@@ -154,6 +165,50 @@ public final class Lighting implements Disposable {
         return stats;
     }
 
+    // ---- normal maps (I-730) ----
+
+    /**
+     * Gives a texture a normal map with the same layout (a sprite sheet, an atlas page or a tileset image and its
+     * normal map, drawn the same size): every region drawn from {@code texture} in a lit layer is lit by the
+     * direction of each light. Needs {@link LightingSettings#normalMaps}. {@code null} removes it.
+     *
+     * <p>Format: tangent-space normals, red = x (right), green = y (up, the OpenGL convention), blue = z (towards the
+     * viewer); alpha = coverage, like the texture. Use Nearest filtering for pixel art.
+     */
+    public void setNormalMap(Texture texture, Texture normalMap) {
+        Objects.requireNonNull(texture, "texture");
+        if (normalMap == null) {
+            normalMaps.remove(texture);
+        } else {
+            normalMaps.put(texture, normalMap);
+        }
+    }
+
+    /** {@link #setNormalMap(Texture, Texture)} with texture asset IDs. */
+    public void setNormalMap(Assets assets, String textureId, String normalMapId) {
+        setNormalMap(assets.get(textureId, Texture.class), assets.get(normalMapId, Texture.class));
+    }
+
+    /**
+     * Uses the normal maps named by the map's tilesets: a tileset property {@code normalMap} holds the texture asset ID
+     * of a normal map with the same layout as the tileset image. Returns the number of tilesets with one.
+     */
+    public int normalMapsFromTilesets(TileMap map, Assets assets) {
+        int count = 0;
+        for (TiledMapTileSet set : map.tiled().getTileSets()) {
+            String id = set.getProperties().get("normalMap", null, String.class);
+            if (id == null) {
+                continue;
+            }
+            for (TiledMapTile tile : set) {
+                setNormalMap(tile.getTextureRegion().getTexture(), assets.get(id, Texture.class));
+                count++;
+                break;
+            }
+        }
+        return count;
+    }
+
     // ---- the pass ----
 
     private void build(RenderPassContext context) {
@@ -171,6 +226,10 @@ public final class Lighting implements Disposable {
         int height = Math.max(1, Math.round(context.imageHeight() * settings.lightmapScale));
         resizeLightmap(width, height, context.mode());
         float alpha = time.alpha();
+        normalsThisFrame = settings.normalMaps && sprites != null;
+        if (normalsThisFrame) {
+            drawNormals(width, height, context.mode());
+        }
         syncOccluders(alpha);
         builder.build(world, lights, alpha, view, settings.maxLights, settings.maxShadowedLights);
         buildShadows();
@@ -268,7 +327,7 @@ public final class Lighting implements Disposable {
         lightShader.setUniformMatrix("u_proj", projection);
         lightShader.setUniformf("u_scale", k);
         lightShader.setUniformf("u_bands", settings.bands);
-        lightShader.setUniformf("u_normals", 0f);
+        bindNormals(lightShader);
         lightMesh.render(lightShader, GL20.GL_TRIANGLES, first * 6, count * 6);
         stats.drawCalls++;
     }
@@ -432,9 +491,51 @@ public final class Lighting implements Disposable {
         float e = MathUtils.clamp(sun.elevation, 0f, 1f);
         flatShader.setUniformf("u_dir", -MathUtils.cosDeg(sun.angle) * (1f - e),
                 -MathUtils.sinDeg(sun.angle) * (1f - e), Math.max(e, 0.001f));
-        flatShader.setUniformf("u_normals", 0f);
+        bindNormals(flatShader);
         flatMesh.setVertices(v, 0, 18);
         flatMesh.render(flatShader, GL20.GL_TRIANGLES, 0, 6);
+        stats.drawCalls++;
+    }
+
+    /** The normal buffer on texture unit 1 for this shader, or normal mapping off. */
+    private void bindNormals(ShaderProgram shader) {
+        if (normalsThisFrame) {
+            normalBuffer.getColorBufferTexture().bind(1);
+            Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
+            shader.setUniformi("u_normalMap", 1);
+            shader.setUniformf("u_normals", 1f);
+        } else {
+            shader.setUniformf("u_normals", 0f);
+        }
+    }
+
+    /** Redraws the lit layers into the normal buffer, with each texture swapped for its normal map. */
+    private void drawNormals(int width, int height, RenderMode mode) {
+        if (normalBuffer == null || normalBuffer.getWidth() != width || normalBuffer.getHeight() != height) {
+            if (normalBuffer != null) {
+                normalBuffer.dispose();
+            }
+            normalBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
+            boolean crisp = settings.lightmapScale == 1f && mode != RenderMode.SMOOTH;
+            Texture.TextureFilter filter = crisp ? Texture.TextureFilter.Nearest : Texture.TextureFilter.Linear;
+            normalBuffer.getColorBufferTexture().setFilter(filter, filter);
+        }
+        if (normalShader == null) {
+            normalShader = compile("normal", LightShaders.NORMAL_VERTEX, LightShaders.NORMAL_FRAGMENT);
+            normalBatch = new NormalBatch(renderer.batch(), normalMaps);
+        }
+        Batch batch = renderer.batch();
+        normalBuffer.begin();
+        Gdx.gl.glClearColor(0.5f, 0.5f, 0f, 0f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        batch.setShader(normalShader);
+        batch.setProjectionMatrix(projection.setToOrtho2D(view.x, view.y, view.width, view.height));
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        batch.begin();
+        sprites.drawLayersBefore(settings.compositeLayer, normalBatch);
+        batch.end();
+        batch.setShader(null);
+        normalBuffer.end();
         stats.drawCalls++;
     }
 
@@ -543,6 +644,12 @@ public final class Lighting implements Disposable {
         }
         if (lightmap != null) {
             lightmap.dispose();
+        }
+        if (normalBuffer != null) {
+            normalBuffer.dispose();
+        }
+        if (normalShader != null) {
+            normalShader.dispose();
         }
         if (lightShader != null) {
             lightShader.dispose();

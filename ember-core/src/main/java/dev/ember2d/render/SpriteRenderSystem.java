@@ -41,6 +41,8 @@ public final class SpriteRenderSystem extends EntitySystem {
     private final Array<IntArray> buckets = new Array<>(true, 4);
     private final Array<FloatArray> keys = new Array<>(true, 4);
     private final EntitySort sorter = new EntitySort();
+    private final Array<IntArray> redrawBuckets = new Array<>();
+    private final Array<FloatArray> redrawKeys = new Array<>();
     private final ObjectSet<String> warnedLayers = new ObjectSet<>();
     private final Vector2 position = new Vector2();
     private final Array<LayerContent> contents = new Array<>(true, 2, LayerContent[]::new);
@@ -136,7 +138,84 @@ public final class SpriteRenderSystem extends EntitySystem {
         batch.setColor(Color.WHITE);
     }
 
+    /**
+     * Draws every layer before {@code layer} again into another batch (F-031, I-730): layer content, then the sprites in
+     * the same order and at the same positions as the world pass, without material effects. For passes that need the
+     * lit layers' shapes, such as the normal buffer of lighting. The batch must be begun; call it during the frame (in
+     * a render pass), after the camera is final.
+     *
+     * @throws IllegalArgumentException if there is no layer named {@code layer}
+     */
+    public void drawLayersBefore(String layer, Batch batch) {
+        List<RenderLayer> all = renderer.layers();
+        int until = -1;
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).name().equals(layer)) {
+                until = i;
+                break;
+            }
+        }
+        if (until < 0) {
+            throw new IllegalArgumentException("No render layer named \"" + layer + "\"");
+        }
+        while (redrawBuckets.size < until) {
+            redrawBuckets.add(new IntArray(true, 64));
+            redrawKeys.add(new FloatArray(true, 64));
+        }
+        for (int i = 0; i < until; i++) {
+            redrawBuckets.get(i).clear();
+            redrawKeys.get(i).clear();
+        }
+        int fallback = 0;
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).name().equals("world")) {
+                fallback = i;
+            }
+        }
+        IntArray entities = family().entities();
+        for (int i = 0; i < entities.size; i++) {
+            int e = entities.get(i);
+            Sprite sprite = world().get(e, Sprite.class);
+            int l = indexOf(sprite.layer, all, fallback);
+            if (l >= until) {
+                continue;
+            }
+            redrawBuckets.get(l).add(e);
+            redrawKeys.get(l).add(switch (all.get(l).sort()) {
+                case Z -> sprite.z;
+                case Y_SORT -> -world().get(e, Transform.class).position.y;
+                case NONE -> 0f;
+            });
+        }
+        for (int l = 0; l < until; l++) {
+            String name = all.get(l).name();
+            for (int c = 0; c < contents.size; c++) {
+                contents.items[c].drawLayer(name, batch);
+            }
+            IntArray bucket = redrawBuckets.get(l);
+            if (all.get(l).sort() != SortMode.NONE) {
+                sorter.sort(bucket, redrawKeys.get(l));
+            }
+            for (int i = 0; i < bucket.size; i++) {
+                draw(batch, bucket.get(i), false);
+            }
+        }
+    }
+
+    private static int indexOf(String name, List<RenderLayer> all, int fallback) {
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).name().equals(name)) {
+                return i;
+            }
+        }
+        return fallback;
+    }
+
     private void draw(Batch batch, int entity) {
+        draw(batch, entity, true);
+    }
+
+    private void draw(Batch batch, int entity, boolean materialsOn) {
         Sprite sprite = world().get(entity, Sprite.class);
         if (!sprite.visible) {
             return;   // hidden (fog of war, I-610): skipped, keeps its region and tint
@@ -183,7 +262,7 @@ public final class SpriteRenderSystem extends EntitySystem {
             y = Math.round(y * ppu) / ppu;
         }
         // Materials (F-026): only sprites with an effect switch shaders; the rest keep batching.
-        boolean material = sprite.hasMaterial() && renderer.materials().begin(batch, sprite, region,
+        boolean material = materialsOn && sprite.hasMaterial() && renderer.materials().begin(batch, sprite, region,
                 sprite.paletteId == null || assets == null ? null : assets.get(sprite.paletteId, Texture.class));
         batch.setColor(sprite.tint);
         batch.draw(region.getTexture(), x, y, originX, originY,

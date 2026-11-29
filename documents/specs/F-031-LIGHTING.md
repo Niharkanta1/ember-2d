@@ -94,10 +94,13 @@ It should be fast enough for production: many lights, hundreds of occluders, on 
 - **Sprites:** sprites don't cast shadows automatically (non-goal). A game adds a `LightOccluder` shaped to the sprite's footprint.
 
 **Normal maps (I-730; S-05 part 2: feasible, 0.12 ms for 2,000 sprites at 1080p on desktop):**
-- `Sprite.normalRegionId` / `normalRegion`, and normal tilesets for tile maps.
-- `SpriteRenderSystem` moves its bucketing and sorting into an early render pass, so the sort is shared. A render pass then draws the normal-mapped layers' normal regions into a normal buffer, in the same order and positions as the world pass.
+- **Normal maps attach per texture** (I-730, changed from per-sprite fields): `lighting.setNormalMap(texture, normalMap)`, `setNormalMap(assets, textureId, normalMapId)`, and `normalMapsFromTilesets(map, assets)` (tileset property `normalMap`). The normal map has the same layout as the texture (sheet, atlas page or tileset image), so animation frames and tiles pick up their normals with no per-sprite data.
+- **The normal pass:** `SpriteRenderSystem.drawLayersBefore(layer, batch)` redraws the lit layers (layer content, then sprites in the world pass's order and positions, without material effects) into the normal buffer through a wrapping batch. The wrapper swaps each texture for its normal map and encodes rotation and flips; textures without one are drawn flat. The redraw sorts the sprites again (changed from a shared sort: no change to the world pass, and the cost is small: S-05 measured 0.12 ms for 2,000 sprites).
+- **Limits:**
+  - tile flips (Tiled's flip flags) are not applied to tile normals;
+  - region-based draws (bullets, particles, text) are flat in the normal buffer.
 - The light shader reads it for N·L. Lights get a `height` (z) field.
-- **Format:** tangent-space normal maps, RGB = XYZ × 0.5 + 0.5, Y up (OpenGL convention), unfiltered for pixel art.
+- **Format:** tangent-space normal maps, RGB = XYZ × 0.5 + 0.5, Y up (OpenGL convention), alpha = coverage, unfiltered for pixel art. The normal buffer stores x/y in red/green, the normal-mapped weight in blue, and coverage in alpha; z is rebuilt in the light shader.
 - Off by default (`settings.normalMaps`). Sprites without a normal region use a flat normal.
 
 **Diagnostics (I-740):**

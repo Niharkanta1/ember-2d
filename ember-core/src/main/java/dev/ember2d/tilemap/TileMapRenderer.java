@@ -42,6 +42,8 @@ public final class TileMapRenderer implements LayerContent {
     private final MapLayer[] layers;
     private final String[] targets;
     private final ObjectSet<String> warned = new ObjectSet<>();
+    private OrthogonalTiledMapRenderer other;
+    private Batch otherBatch;
 
     public TileMapRenderer(TileMap map, Renderer renderer, Time time) {
         this.map = Objects.requireNonNull(map, "map");
@@ -83,12 +85,29 @@ public final class TileMapRenderer implements LayerContent {
                 setViewBounds();
                 viewSet = true;
             }
+            OrthogonalTiledMapRenderer r = rendererFor(batch);
             if (mapLayer instanceof TiledMapTileLayer tileLayer) {
-                tiles.renderTileLayer(tileLayer);
+                r.renderTileLayer(tileLayer);
             } else if (mapLayer instanceof TiledMapImageLayer imageLayer) {
-                tiles.renderImageLayer(imageLayer);
+                r.renderImageLayer(imageLayer);
             }
         }
+    }
+
+    /**
+     * The tile renderer drawing into {@code batch}: the shared one for the engine's batch, and a second one for another
+     * batch (a redraw for the normal buffer of lighting, I-730), so tiles go wherever the caller draws.
+     */
+    private OrthogonalTiledMapRenderer rendererFor(Batch batch) {
+        if (batch == renderer.batch()) {
+            return tiles;
+        }
+        if (other == null || otherBatch != batch) {
+            other = new OrthogonalTiledMapRenderer(map.tiled(), 1f / renderer.pixelsPerUnit(), batch);
+            otherBatch = batch;
+        }
+        other.getViewBounds().set(tiles.getViewBounds());
+        return other;
     }
 
     /**
