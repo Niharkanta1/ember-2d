@@ -132,11 +132,11 @@ def prefabs():
         'Hazard': {},
     })
     prefab('props/ramp', {
-        'Transform': {'scale': [3, 1.5]},
+        'Transform': {'scale': [6.8, 1.5]},
         'Sprite': {'regionId': 'tex.props_plank-grey', 'origin': [16, 4], 'z': 0},
-        'RigidBody': {'type': 'STATIC', 'width': 6, 'height': 0.6, 'friction': 0.4},
+        'RigidBody': {'type': 'STATIC', 'width': 13.6, 'height': 0.6, 'friction': 0.4},
     })
-    prefab('props/spawner', {'Spawner': {'prefab': 'props/ball', 'interval': 6, 'max': 3}})
+    prefab('props/spawner', {'Spawner': {'prefab': 'props/ball', 'interval': 6, 'max': 3, 'velocityX': -4}})
     prefab('items/apple', {
         'Sprite': {'regionId': 'tex.items_apple', 'origin': [16, 16], 'z': 1},
         'Collider': {'box': {'x': -0.4, 'y': -0.4, 'width': 0.8, 'height': 0.8}, 'trigger': True},

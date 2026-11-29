@@ -133,8 +133,8 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-830 Joints, chains, water, breakables** — done 2026-11-29 (changes in F-033's change notes; rope grabbing in `kit-platformer-box2d`) — joint components, `Box2dChains.rope`, `Grabbable`, `Buoyancy`, `Breakable`, events, debug draw (F-033)
 - **I-840 Post-processing** — done 2026-11-29 (changes in F-034's change notes; emulator run with I-870) — `renderer.post()`, stages, the built-in effects, the merged grading pass, the dev-tools Post panel, bench modes (F-034)
 - **I-850 Custom sprite materials** — done 2026-11-29 (changes in F-035's change notes; emulator run with I-870) — material assets, per-sprite params, tile-layer materials, the built-in materials, `WaterReflection`, hot reload (F-035)
-- **I-860 Physics platformer demo** — in progress 2026-11-29: `demos/demo-physics-platformer` with all three levels playable on desktop, the S-06 physics bench kept as a scene (main menu Bench, `-Dbench.physics=1`), smoke tests per level; open: the emulator runs and budgets (I-870) — the demo module, hero, menus, level 1 (F-036)
-- **I-870 Physics platformer demo: Flooded Mine and Night Storm** — levels 2 and 3, Android tuning, budgets, `CREDITS.md` (F-036)
+- **I-860 Physics platformer demo** — done 2026-11-29: `demos/demo-physics-platformer`, three levels, menus, settings (effects quality, lights), the S-06 bench scene, smoke tests per level (changes in F-036's change notes)
+- **I-870 Physics platformer demo: Android and budgets** — done 2026-11-29: the API 23 emulator runs in debug and release at the frame cap in every level with every effect (F-036's performance section). Still open: completing each level by hand (keyboard, pad, touch) and a real phone, both with the developer
 - **G-7 Physics platformer chapter** — a user guide chapter from the delivered code and demo; developer review required
 
 - **G-6 Guide chapters** — one chapter per adopted extra in `documents/guide/`; developer review and approval required. Drafts written 2026-11-28 (particles, materials, Box2D, gamepad, project and asset tools); waiting for review

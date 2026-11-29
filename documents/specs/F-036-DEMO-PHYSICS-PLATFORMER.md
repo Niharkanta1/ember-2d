@@ -88,6 +88,23 @@ No engine API. The demo's own code:
 
 The bench numbers from S-06 set the per-level body and light counts.
 
+**Measured 2026-11-29 (I-870):**
+- **Desktop (RTX 4070):** Night Storm runs at about 178 fps with post-processing high. The worst frame after the
+  first three seconds is 5.7–8.8 ms.
+- **API 23 emulator** (host GPU, 1920x1080 window, virtual 320x180 pixel-perfect), a busy spot in each level, 20 s
+  runs:
+  - every level holds the emulator's frame cap of about 56.6 fps, debug and release, post-processing low and high;
+  - the worst frame after start-up is about 20 ms (27 ms once in release);
+  - the debug overlay shows the engine's work at 2.8–4.6 ms per frame (worst 6 ms) and post-processing at 7 passes,
+    0.24–0.48 ms;
+  - visible lights in those spots: 5 of 8 (woods), 3 of 7 with 3 shadowed (mine), 2 of 5 (storm). The levels use
+    fewer lights than the budget's 12 and 6 shadowed.
+- **Start-up:** each level's first three seconds include one hitch of about 170 ms (loading and shader compilation).
+- **No errors:** no shader or GL errors on GLES 2, in debug or release (R8).
+- **The physics bench** (S-06's measurement, kept as a scene): 200 bodies cost 0.47–0.70 ms per step on desktop
+  with lighting.
+- **A real phone** is still to be measured by the developer.
+
 ## Worked example
 Not applicable (a demo). Its README walks through how Sunset Woods' sidecar, prefabs and Tiled properties build the
 level.
@@ -104,6 +121,30 @@ level.
 - **Smoke tests:** each level loads headless, and its prefabs and sidecar validate.
 - **A scripted run of level 1** (input log) reaches the flag (catches physics regressions).
 - **Screenshot checks** of one spot per level (manual review).
+
+## Change notes (I-860, I-870, 2026-11-29)
+Implemented with these differences:
+1. **Credits** are in `core/assets/ART-CREDITS.txt`, as in the other demos, not in `CREDITS.md`.
+2. **No scripted run of level 1.** `LevelSmokeTest` loads each level headless (its objects from the TMX through the
+   real prefabs, the real physics, motor and rules) and checks that:
+   - everything settles, the hero stands and joints hold;
+   - the hero pushes the first crate;
+   - the mine's light crates float at the surface;
+   - the storm's spawner rolls spiked balls.
+
+   Completing each level by hand (keyboard, pad, touch) is still to be done (acceptance 1).
+3. **The key is a golden fruit;** the goal needs it in every level.
+4. **Weather is a demo class** (`WeatherSystem`: rain streaks, cave drips, lightning flashes on the ambient light and
+   the grade), not engine particles.
+5. **No sun shadows, and no lamp shadows outdoors.** Shadows are drawn on the flat image, so a sun or an outdoor lamp
+   cast shadows across the sky backdrop that matched no visible light. Only Flooded Mine keeps lamp shadows (the cave
+   wall catches them).
+   - Engine follow-up: let a layer receive light without shadows.
+6. **No normal maps for terrain or crates** (optional in the scope).
+7. **The S-06 physics bench is kept as a scene** (main menu Bench, or `-Dbench.physics=1`).
+8. **Measuring options:**
+   - `demo.level`, `demo.at`, `demo.fps` and `demo.post` (desktop `-D`, Android intent extras);
+   - `FrameLog` logs frame times under the category `fps`.
 
 ## Risks/open questions
 1. **Art:**

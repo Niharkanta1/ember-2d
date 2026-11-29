@@ -20,6 +20,10 @@ final class Quality {
     }
 
     static int post(SaveData global) {
+        String forced = System.getProperty("demo.post");   // measuring runs: 0, 1 or 2 regardless of the setting
+        if (forced != null) {
+            return Integer.parseInt(forced.trim());
+        }
         boolean phone = Gdx.app != null && Gdx.app.getType() == Application.ApplicationType.Android;
         return global.getInt(POST, phone ? LOW : HIGH);
     }

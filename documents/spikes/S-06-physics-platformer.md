@@ -60,5 +60,7 @@
     crates feel sticky.
   - Climbing keeps the body dynamic (the kit sets its velocity, with gravity already off), so floors still stop it.
     A kinematic body would pass through static floors.
-- **Emulator measurements:** with lighting and post-processing, these move to I-870, where the demo's levels give a
-  real scene. The engine features they need (F-034) do not exist yet.
+- **Emulator measurements** (done in I-870, 2026-11-29; F-036's performance section):
+  - every level of the demo holds the API 23 emulator's frame cap (about 56.6 fps) with lighting and post-processing
+    low or high, in debug and release builds;
+  - the engine's work is 2.8–4.6 ms per frame.

@@ -68,8 +68,11 @@ final class PhysicsBenchScene extends Scene {
         return "level1";
     }
 
+    private FrameLog frames;
+
     @Override
     protected void enter(EngineContext context) {
+        frames = new FrameLog("bench");
         World world = world();
         context.renderer().setLayers(new RenderLayer("world", SortMode.Z), new RenderLayer("lighting", SortMode.NONE));
         TileGrid grid = new TileGrid(W, H, 1f, 1f);
@@ -183,6 +186,7 @@ final class PhysicsBenchScene extends Scene {
 
     @Override
     protected void update(float delta) {
+        frames.frame();
         logTimer += delta;
         if (logTimer >= 2f && steps > 0) {
             int awake = 0;

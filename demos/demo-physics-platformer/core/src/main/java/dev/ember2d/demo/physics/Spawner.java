@@ -6,6 +6,9 @@ public final class Spawner {
     public String prefab = "props/ball";
     public float interval = 6f;
     public int max = 3;
+    /** The spawned body's start velocity (world units per second). */
+    public float velocityX;
+    public float velocityY;
     /** Seconds to the next spawn (runtime). */
     public float timer = 1f;
 }

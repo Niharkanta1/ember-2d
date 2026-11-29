@@ -283,9 +283,9 @@ def night_storm():
     # a hill with a ramp: spiked balls roll down it
     L.block(28, 40, 6)
     L.obj('props/spawner', 38, 4, at='centre')
-    L.obj('props/ramp', 24, 9, at='centre', rotation=35, dx=0.3)
-    L.block(17, 19, 11)
-    L.apples(18, 26, 9, 2)
+    # a ramp from the hill's edge (28, 12) down to the ground on the left: 13.6 units at 35 degrees
+    L.obj('props/ramp', 21, 9, at='centre', rotation=-35, dx=0.97, dy=-0.37)
+    L.apples(10, 16, 9, 2)
     L.obj('level/checkpoint', 44, 13)
     # boards across a gap
     L.clear(50, 58, 14, 16)

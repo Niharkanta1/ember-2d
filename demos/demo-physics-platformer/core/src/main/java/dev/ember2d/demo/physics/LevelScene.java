@@ -105,8 +105,11 @@ final class LevelScene extends Scene {
         return info.group();
     }
 
+    private FrameLog frames;
+
     @Override
     protected void enter(EngineContext context) {
+        frames = new FrameLog(info.title());
         World world = world();
         input = context.input();
         Renderer r = context.renderer();
@@ -364,6 +367,7 @@ final class LevelScene extends Scene {
 
     @Override
     protected void update(float delta) {
+        frames.frame();
         if ("gameplay".equals(input.topContext()) && (input.justPressed("pause") || input.justPressed("menu"))) {
             openPause();
         }

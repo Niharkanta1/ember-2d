@@ -30,6 +30,7 @@ final class PropsSystem extends EntitySystem {
     private final Family fireflies;
     private final IntArray found = new IntArray();
     private final IntArray spawned = new IntArray();
+    private final java.util.Map<String, Object> overrides = new java.util.HashMap<>();
     private float elapsed;
 
     private final Time time;
@@ -108,7 +109,10 @@ final class PropsSystem extends EntitySystem {
             }
             if (alive < s.max) {
                 Transform t = world().get(e, Transform.class);
-                spawned.add(prefabs.spawn(world(), s.prefab, t.position.x, t.position.y));
+                overrides.clear();
+                overrides.put("RigidBody.velocityX", s.velocityX);
+                overrides.put("RigidBody.velocityY", s.velocityY);
+                spawned.add(prefabs.spawn(world(), s.prefab, t.position.x, t.position.y, overrides));
             }
         }
     }

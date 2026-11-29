@@ -1645,6 +1645,16 @@
 				"value": 3
 			},
 			{
+				"name": "velocityX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "velocityY",
+				"type": "float",
+				"value": 0
+			},
+			{
 				"name": "timer",
 				"type": "float",
 				"value": 1
@@ -2471,7 +2481,7 @@
 				"propertyType": "RigidBody",
 				"value": {
 					"type": "STATIC",
-					"width": 6,
+					"width": 13.600000381469727,
 					"height": 0.6000000238418579,
 					"friction": 0.4000000059604645
 				}
@@ -2576,7 +2586,8 @@
 				"value": {
 					"prefab": "props/ball",
 					"interval": 6,
-					"max": 3
+					"max": 3,
+					"velocityX": -4
 				}
 			}
 		]

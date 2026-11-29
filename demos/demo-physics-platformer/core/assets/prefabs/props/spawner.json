@@ -4,7 +4,8 @@
   "Spawner": {
    "prefab": "props/ball",
    "interval": 6,
-   "max": 3
+   "max": 3,
+   "velocityX": -4
   }
  }
 }
