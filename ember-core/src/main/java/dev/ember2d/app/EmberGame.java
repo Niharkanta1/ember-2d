@@ -8,6 +8,7 @@ import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember2d.assets.internal.AssetManifest;
 import dev.ember2d.assets.internal.GdxAssets;
@@ -23,6 +24,7 @@ import dev.ember2d.event.AppResumed;
 import dev.ember2d.event.AppSuspended;
 import dev.ember2d.input.InputBindings;
 import dev.ember2d.input.internal.DefaultInput;
+import dev.ember2d.light.Lighting;
 import dev.ember2d.render.internal.GdxRenderer;
 import dev.ember2d.save.SaveStore;
 import dev.ember2d.save.internal.FileSaveStore;
@@ -48,6 +50,8 @@ import java.util.function.Function;
  */
 @PublicApi
 public class EmberGame implements ApplicationListener {
+
+    private final StringBuilder debugLine = new StringBuilder();
 
     private static final Log LOG = Log.get("core");
     /** The asset group loaded at boot (F-008). */
@@ -235,6 +239,12 @@ public class EmberGame implements ApplicationListener {
             if (renderer != null) {
                 debug.recordPasses(renderer.passCount(), renderer.passMillisLastFrame());
             }
+            Array<Lighting> lightings = Lighting.attached();
+            debugLine.setLength(0);
+            if (lightings.size > 0) {
+                lightings.first().describe(debugLine);   // F-031: the scene's lighting
+            }
+            debug.recordExtra(debugLine);
         }
     }
 

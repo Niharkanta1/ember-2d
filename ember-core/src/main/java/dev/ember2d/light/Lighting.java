@@ -60,6 +60,8 @@ import java.util.Objects;
 public final class Lighting implements Disposable {
 
     private static final Log LOG = Log.get("light");
+    /** Attached and not yet disposed, for diagnostics (the F3 overlay line, the dev tools' Lighting panel). */
+    private static final Array<Lighting> ATTACHED = new Array<>(false, 2, Lighting[]::new);
 
     private final World world;
     private final Renderer renderer;
@@ -145,6 +147,39 @@ public final class Lighting implements Disposable {
         this.sprites = Objects.requireNonNull(sprites, "sprites");
         renderer.addPass(pass);
         sprites.addLayerContent(composite);
+        ATTACHED.add(this);
+    }
+
+    /**
+     * Lighting instances attached and not yet disposed: a diagnostics hook for the engine's F3 overlay and the dev
+     * tools' Lighting panel. Games keep their own reference instead.
+     */
+    public static Array<Lighting> attached() {
+        return ATTACHED;
+    }
+
+    /**
+     * The occluder edges in a rectangle as x1, y1, x2, y2 quadruples (static ones and this frame's moving ones), for
+     * debug drawing. Adds to {@code out}.
+     */
+    public void outlines(float x0, float y0, float x1, float y1, com.badlogic.gdx.utils.FloatArray out) {
+        gather(x0, y0, x1, y1, ~0);
+        for (int i = 0; i < found.size; i++) {
+            Contour c = found.get(i);
+            for (int e = 0; e < c.edges(); e++) {
+                int j = (e + 1) % c.count;
+                out.add(c.x(e), c.y(e), c.x(j), c.y(j));
+            }
+        }
+    }
+
+    /** One line for the F3 overlay: light counts, shadows, draw calls and the pass time. */
+    public void describe(StringBuilder out) {
+        out.append("lights ").append(stats.drawn).append('/').append(stats.lights)
+                .append("   shadowed ").append(stats.shadowed)
+                .append("   draws ").append(stats.drawCalls)
+                .append("   lightmap ").append(stats.lightmapWidth).append('x').append(stats.lightmapHeight)
+                .append("   ").append(Math.round(stats.buildMillis * 100f) / 100f).append(" ms");
     }
 
     public LightingEnvironment environment() {
@@ -547,12 +582,17 @@ public final class Lighting implements Disposable {
         }
         int src = batch.getBlendSrcFunc();
         int dst = batch.getBlendDstFunc();
-        batch.setBlendFunction(GL20.GL_DST_COLOR,
-                settings.mode == CompositeMode.MULTIPLY_2X ? GL20.GL_SRC_COLOR : GL20.GL_ZERO);
+        int srcAlpha = batch.getBlendSrcFuncAlpha();
+        int dstAlpha = batch.getBlendDstFuncAlpha();
+        // Colour: world x light. Alpha: kept. The lightmap's alpha is the shadow mask; written into the world image it
+        // would make shadowed pixels transparent when the image is drawn to the window (pixel-perfect modes).
+        batch.setBlendFunctionSeparate(GL20.GL_DST_COLOR,
+                settings.mode == CompositeMode.MULTIPLY_2X ? GL20.GL_SRC_COLOR : GL20.GL_ZERO, GL20.GL_ZERO,
+                GL20.GL_ONE);
         Texture texture = lightmap.getColorBufferTexture();
         batch.draw(texture, view.x, view.y, view.width, view.height, 0, 0, texture.getWidth(), texture.getHeight(),
                 false, true);
-        batch.setBlendFunction(src, dst);
+        batch.setBlendFunctionSeparate(src, dst, srcAlpha, dstAlpha);
     }
 
     // ---- resources ----
@@ -638,6 +678,7 @@ public final class Lighting implements Disposable {
             return;
         }
         disposed = true;
+        ATTACHED.removeValue(this, true);
         renderer.removePass(pass);
         if (sprites != null) {
             sprites.removeLayerContent(composite);

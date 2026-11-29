@@ -76,6 +76,9 @@ final class Panels {
         if (state.assetsOpen.get()) {
             assets();
         }
+        if (state.lightingOpen.get()) {
+            lighting();
+        }
     }
 
     private void menuBar() {
@@ -89,6 +92,7 @@ final class Panels {
                 ImGui.menuItem("Debug draw", "", state.debugOpen);
                 ImGui.menuItem("Events", "", state.eventsOpen);
                 ImGui.menuItem("Assets", "", state.assetsOpen);
+                ImGui.menuItem("Lighting", "", state.lightingOpen);
                 ImGui.endMenu();
             }
             ImGui.textDisabled("F1 hides the dev tools");
@@ -433,6 +437,94 @@ final class Panels {
             }
         }
         ImGui.end();
+    }
+
+    // ---- Lighting (F-031) ----
+
+    private final com.badlogic.gdx.utils.FloatArray outlineBuffer = new com.badlogic.gdx.utils.FloatArray();
+    private final float[] colour = new float[3];
+    private final com.badlogic.gdx.graphics.Color lightColour = new com.badlogic.gdx.graphics.Color(1f, 0.9f, 0.3f, 1f);
+    private final com.badlogic.gdx.graphics.Color occluderColour = new com.badlogic.gdx.graphics.Color(0.3f, 0.8f, 1f, 1f);
+
+    private void lighting() {
+        ImGui.setNextWindowPos(1020, 30, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(340, 330, ImGuiCond.FirstUseEver);
+        if (ImGui.begin("Lighting", state.lightingOpen)) {
+            com.badlogic.gdx.utils.Array<dev.ember2d.light.Lighting> all = dev.ember2d.light.Lighting.attached();
+            if (all.size == 0) {
+                ImGui.textDisabled("No lighting in this scene");
+            } else {
+                dev.ember2d.light.Lighting lighting = all.first();
+                dev.ember2d.light.LightingStats s = lighting.stats();
+                ImGui.text(String.format(Locale.ROOT, "lights %d   visible %d   drawn %d   culled %d", s.lights, s.visible,
+                        s.drawn, s.culled));
+                ImGui.text(String.format(Locale.ROOT, "over budget %d   shadowed %d (%d over budget)", s.overBudget,
+                        s.shadowed, s.shadowsOverBudget));
+                ImGui.text(String.format(Locale.ROOT, "edges tested %d   quads %d   fins %d   static edges %d",
+                        s.segmentsTested, s.shadowQuads, s.fins, s.staticSegments));
+                ImGui.text(String.format(Locale.ROOT, "draws %d   lightmap %d x %d   pass %.2f ms", s.drawCalls,
+                        s.lightmapWidth, s.lightmapHeight, s.buildMillis));
+                ImGui.separator();
+                dev.ember2d.light.LightingEnvironment env = lighting.environment();
+                if (ImGui.checkbox("Lighting on", env.enabled)) {
+                    env.enabled = !env.enabled;
+                }
+                colour[0] = env.ambient.r;
+                colour[1] = env.ambient.g;
+                colour[2] = env.ambient.b;
+                if (ImGui.colorEdit3("Ambient", colour)) {
+                    env.ambient.set(colour[0], colour[1], colour[2], 1f);
+                }
+                f1[0] = env.ambientIntensity;
+                if (ImGui.sliderFloat("Ambient intensity", f1, 0f, 2f)) {
+                    env.ambientIntensity = f1[0];
+                }
+                if (ImGui.checkbox("Sun", env.sun.enabled)) {
+                    env.sun.enabled = !env.sun.enabled;
+                }
+                f1[0] = env.sun.intensity;
+                if (ImGui.sliderFloat("Sun intensity", f1, 0f, 2f)) {
+                    env.sun.intensity = f1[0];
+                }
+                f1[0] = env.sun.angle;
+                if (ImGui.sliderFloat("Sun angle", f1, 0f, 360f)) {
+                    env.sun.angle = f1[0];
+                }
+                ImGui.checkbox("Draw lights and occluders (needs F3)", state.lightingDraw);
+                if (state.lightingDraw.get()) {
+                    drawLighting(lighting);
+                }
+            }
+        }
+        ImGui.end();
+    }
+
+    /** Light bounds and occluder outlines over the game, through the debug overlay. */
+    private void drawLighting(dev.ember2d.light.Lighting lighting) {
+        DebugOverlay debug = state.context.debug();
+        World world = state.world();
+        if (world == null || !debug.isVisible()) {
+            return;
+        }
+        com.badlogic.gdx.graphics.OrthographicCamera camera = state.context.renderer().worldCamera();
+        float w = camera.viewportWidth * camera.zoom;
+        float h = camera.viewportHeight * camera.zoom;
+        float x0 = camera.position.x - w / 2f;
+        float y0 = camera.position.y - h / 2f;
+        IntArray lights = world.family(dev.ember2d.light.Light.class, dev.ember2d.ecs.Transform.class).entities();
+        for (int i = 0; i < lights.size; i++) {
+            dev.ember2d.light.Light l = world.get(lights.get(i), dev.ember2d.light.Light.class);
+            com.badlogic.gdx.math.Vector2 p = world.get(lights.get(i), dev.ember2d.ecs.Transform.class).position;
+            if (l.enabled) {
+                debug.circle(p.x + l.offset.x, p.y + l.offset.y, l.radius, lightColour);
+            }
+        }
+        outlineBuffer.clear();
+        lighting.outlines(x0, y0, x0 + w, y0 + h, outlineBuffer);
+        for (int i = 0; i + 3 < outlineBuffer.size; i += 4) {
+            debug.line(outlineBuffer.get(i), outlineBuffer.get(i + 1), outlineBuffer.get(i + 2),
+                    outlineBuffer.get(i + 3), occluderColour);
+        }
     }
 
     // ---- Events ----

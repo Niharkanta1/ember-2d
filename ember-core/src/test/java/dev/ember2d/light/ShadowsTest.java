@@ -147,6 +147,11 @@ class ShadowsTest {
         assertThat(Math.max(a0, a1)).as("outer outline: counter-clockwise, 3 x 3").isEqualTo(18f);
         assertThat(Math.min(a0, a1)).as("hole: clockwise, 1 x 1").isEqualTo(-2f);
         assertThat(index.staticSegmentCount()).isEqualTo(8);
+        Contour hole = a0 < 0 ? found.get(0) : found.get(1);
+        assertThat(hole.solidInside).as("a light inside a hole (a room) is not skipped").isFalse();
+        shadows.reset();
+        shadows.point(found, 1.5f, 1.5f, 5f, 0f);   // inside the hole, inside the outer outline
+        assertThat(shadows.quads).as("a convex room: no edge faces away").isZero();
     }
 
     @Test

@@ -22,6 +22,8 @@ public final class Contour {
     public boolean alive = true;
     /** Query stamp, so a contour in several grid cells is visited once. */
     public int stamp;
+    /** Counter-clockwise: the inside is solid (an outer outline). False for holes. Set by {@link #bounds()}. */
+    public boolean solidInside = true;
 
     public void clear() {
         count = 0;
@@ -46,8 +48,9 @@ public final class Contour {
         return points[i * 2 + 1];
     }
 
-    /** Recomputes the bounds. */
+    /** Recomputes the bounds and the winding. */
     public void bounds() {
+        solidInside = !closed || signedArea2() >= 0f;
         minX = minY = Float.MAX_VALUE;
         maxX = maxY = -Float.MAX_VALUE;
         for (int i = 0; i < count; i++) {

@@ -156,6 +156,21 @@ class LightingCoreTest {
         assertThat(env.sun.enabled).isFalse();
     }
 
+    /** GLSL ES 1.00 reserves words desktop GLSL accepts (S-05 found "packed" only on the emulator). */
+    @Test
+    void shadersAvoidGlslEsReservedWords() throws Exception {
+        java.util.List<String> reserved = java.util.List.of("packed", "input", "output", "filter", "sizeof", "cast",
+                "namespace", "using", "class", "union", "enum", "typedef", "template", "this", "goto", "inline",
+                "noinline", "volatile", "public", "static", "extern", "external", "interface", "long", "short",
+                "double", "half", "fixed", "unsigned", "superp", "asm", "default", "switch", "hvec2", "fvec2");
+        for (java.lang.reflect.Field f : dev.ember2d.light.internal.LightShaders.class.getFields()) {
+            String source = (String) f.get(null);
+            for (String word : reserved) {
+                assertThat(source.matches("(?s).*\b" + word + "\b.*")).as(f.getName() + " uses " + word).isFalse();
+            }
+        }
+    }
+
     @Test
     void settingsAreValidated() {
         LightingSettings s = new LightingSettings();

@@ -59,12 +59,12 @@ public final class LightShaders {
                     a *= smoothstep(v_params.y, v_params.x, dot(n, v_dir));
                 }
                 if (u_normals > 0.5) {
-                    vec4 packed = texture2D(u_normalMap, v_screen);
-                    vec2 nxy = packed.rg * 2.0 - 1.0;
+                    vec4 nbuf = texture2D(u_normalMap, v_screen);
+                    vec2 nxy = nbuf.rg * 2.0 - 1.0;
                     vec3 normal = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
                     vec3 toLight = normalize(vec3(-v_local * v_extra.x, v_extra.y));
                     float lambert = max(dot(normal, toLight), 0.0);
-                    a *= mix(1.0, lambert, packed.b);
+                    a *= mix(1.0, lambert, nbuf.b);
                 }
                 if (u_bands > 0.0) {
                     a = floor(a * u_bands + 0.5) / u_bands;
@@ -161,10 +161,10 @@ public final class LightShaders {
             void main() {
                 float a = 1.0;
                 if (u_normals > 0.5) {
-                    vec4 packed = texture2D(u_normalMap, v_screen);
-                    vec2 nxy = packed.rg * 2.0 - 1.0;
+                    vec4 nbuf = texture2D(u_normalMap, v_screen);
+                    vec2 nxy = nbuf.rg * 2.0 - 1.0;
                     vec3 normal = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
-                    a = mix(1.0, max(dot(normal, normalize(u_dir)), 0.0), packed.b);
+                    a = mix(1.0, max(dot(normal, normalize(u_dir)), 0.0), nbuf.b);
                 }
                 gl_FragColor = vec4(u_color * a, 0.0);
             }

@@ -51,6 +51,8 @@ public final class DebugOverlay {
     private int renderCalls;
     private int passes;
     private float passMs;
+    /** An optional fifth line from a subsystem (lighting, F-031); empty hides it. */
+    private final StringBuilder extra = new StringBuilder();
 
     /**
      * @param available whether the overlay can be shown (dev mode, or allowed in release by config)
@@ -113,6 +115,14 @@ public final class DebugOverlay {
      * @param frameSeconds real time since the previous frame
      * @param engineNanos CPU time the engine spent on this frame
      */
+    /** A fifth panel line from a subsystem, such as lighting's light counts (F-031); empty hides it. */
+    public void recordExtra(CharSequence line) {
+        extra.setLength(0);
+        if (line != null) {
+            extra.append(line);
+        }
+    }
+
     /** Render passes this frame (I-700): how many, and their time in milliseconds; shown after the render calls. */
     public void recordPasses(int count, float millis) {
         passes = count;
@@ -180,8 +190,8 @@ public final class DebugOverlay {
         }
         screen.setToOrtho2D(0, 0, screenWidth, screenHeight);
         float lineHeight = canvas.lineHeight();
-        int lines = 4;
-        float width = 300f;
+        int lines = extra.length() > 0 ? 5 : 4;
+        float width = extra.length() > 0 ? 420f : 300f;
         float height = lines * lineHeight + 2 * PADDING;
         canvas.panel(0f, screenHeight - height, width, height, PANEL_BACKGROUND, screen);
         canvas.beginText(screen);
@@ -190,12 +200,19 @@ public final class DebugOverlay {
         canvas.text(line2(), PADDING, y - lineHeight, TEXT);
         canvas.text(line3(), PADDING, y - 2 * lineHeight, TEXT);
         canvas.text(line4(), PADDING, y - 3 * lineHeight, TEXT);
+        if (extra.length() > 0) {
+            canvas.text(extra, PADDING, y - 4 * lineHeight, TEXT);
+        }
         canvas.endText();
     }
 
     /** The panel's text lines (tests and dev tools). */
     public String[] panelLines() {
-        return new String[] {line1().toString(), line2().toString(), line3().toString(), line4().toString()};
+        String l4 = line4().toString();
+        String l3 = line3().toString();
+        String l2 = line2().toString();
+        String l1 = line1().toString();
+        return extra.length() > 0 ? new String[] {l1, l2, l3, l4, extra.toString()} : new String[] {l1, l2, l3, l4};
     }
 
     private CharSequence line1() {

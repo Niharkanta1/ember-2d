@@ -88,6 +88,7 @@ final class AreaScene extends Scene {
     private boolean cutsceneDue;
     private boolean touch;
     private int focused = World.NONE;
+    private CellarLights lights;
 
     AreaScene(Game game) {
         this.game = game;
@@ -104,7 +105,8 @@ final class AreaScene extends Scene {
         input = context.input();
         audio = context.audio();
         touch = Gdx.app != null && Gdx.app.getType() == Application.ApplicationType.Android;
-        context.renderer().setLayers(new RenderLayer("floor", SortMode.NONE), new RenderLayer("world", SortMode.Y_SORT));
+        context.renderer().setLayers(new RenderLayer("floor", SortMode.NONE), new RenderLayer("world", SortMode.Y_SORT),
+                new RenderLayer("lighting", SortMode.NONE));   // the cellar's lightmap is applied here (F-031)
         float ppu = context.renderer().pixelsPerUnit();
         TileMap map = TileMap.load(context.assets(), "map." + game.area, ppu);
         Rectangle bounds = map.bounds(new Rectangle());
@@ -129,6 +131,10 @@ final class AreaScene extends Scene {
         SpriteRenderSystem sprites = new SpriteRenderSystem(world, context.renderer(), context.assets(), context.time());
         world.addSystem(sprites);
         new TileMapRenderer(map, context.renderer(), context.time()).attachTo(sprites);
+        if ("cellar".equals(game.area)) {
+            int chest = world.findByName("chest");
+            lights = new CellarLights(world, context, sprites, map, player, chest);
+        }
         world.addSystem(new CollisionDebugSystem(world, collision, context.debug(), context.renderer()));
 
         doors = world.family(Door.class);
@@ -297,6 +303,9 @@ final class AreaScene extends Scene {
 
     @Override
     protected void update(float delta) {
+        if (lights != null) {
+            lights.update(delta);
+        }
         if (cutsceneDue && !context().scenes().inTransition()) {
             startCutscene(context());
         }
@@ -363,6 +372,9 @@ final class AreaScene extends Scene {
 
     @Override
     protected void exit() {
+        if (lights != null) {
+            lights.dispose();
+        }
         context().saves().setSuspendSave(null);
         while (!"gameplay".equals(input.topContext())) {
             input.popContext();

@@ -28,6 +28,8 @@ public final class DevState {
     final ImBoolean debugOpen = new ImBoolean(false);
     final ImBoolean eventsOpen = new ImBoolean(false);
     final ImBoolean assetsOpen = new ImBoolean(false);
+    final ImBoolean lightingOpen = new ImBoolean(false);
+    final ImBoolean lightingDraw = new ImBoolean(false);
 
     DevState(EngineContext context, ManualReloadWatcher reloads) {
         this.context = context;

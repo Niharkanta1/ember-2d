@@ -1,6 +1,6 @@
 # F-031 — 2D lighting (`ember.light`)
 
-- Status: Ready (approved by the developer 2026-11-29, after spike S-05)
+- Status: Ready (approved by the developer 2026-11-29, after spike S-05); implemented I-700 to I-740 (2026-11-29), the Android phone budget still to be measured
 - Phase: 6 (optional extras; the roadmap lists "Lighting")
 - Module / package: `ember-core` / `dev.ember2d.light`, plus the render-pass hook in `dev.ember2d.render` (ADR-023)
 - Depends on: F-004 (renderer, layers, camera), F-003 (ECS), F-006 (collision, tile grids), F-009 (tile maps), F-010 (component registry)
@@ -299,7 +299,18 @@ package dev.ember2d.light;
   - pixel 320×180: 0.69 ms;
   - the normal-buffer pass: 0.12 ms for 2,000 sprites;
   - the API 23 emulator held 57 fps (display-capped).
-- **Benchmarks** (I-740 as a dev scene `LightingBench`): 0, 16, 64 and 256 lights; 0, 8 and 32 shadowed; 0, 500 and 5,000 occluder segments; HD (1920×1080, `SMOOTH`) and pixel (320×180), desktop and the API 23 emulator. Report frame time, build time and draw calls. **Budgets are set from these numbers, not assumed** (REQ-PERF-012).
+- **Measured in I-740** (the RPG demo's lighting bench, `-Dbench.lighting=1`; 64 lights, 32 shadowed, 5,000 static occluder edges, 1920×1080):
+
+  | Where | Lighting pass (CPU) | Frame | Draw calls |
+  |---|---|---|---|
+  | Desktop, RTX 4070 | 0.18 ms | 0.41 ms (2,440 fps, uncapped) | 65 |
+  | API 23 emulator (host GPU through translation) | 1.5 ms | 17.6 ms (57 fps, display-capped) | 65 |
+
+  Edges facing a light or out of its reach are not extruded, so far fewer shadow quads are made than in S-05 (about 1,800 instead of 5,100).
+- **Budgets:**
+  - **Desktop:** the defaults hold (`maxLights` 256, `maxShadowedLights` 32, lightmap scale 1).
+  - **Android:** start HD games at `lightmapScale` 0.5 and `maxShadowedLights` 16 until a real phone is measured. The emulator's numbers are the host GPU's, so **the phone measurement is still open** (it needs a device: the developer).
+- **Benchmarks** (the bench scene, modes `stress`, `shadow`, `sun`, `normals`, `identity`, `profile`, `twox`): 0, 16, 64 and 256 lights; 0, 8 and 32 shadowed; 0, 500 and 5,000 occluder segments; HD (1920×1080, `SMOOTH`) and pixel (320×180), desktop and the API 23 emulator. Report frame time, build time and draw calls. **Budgets are set from these numbers, not assumed** (REQ-PERF-012).
 
 ## Worked example
 ```java

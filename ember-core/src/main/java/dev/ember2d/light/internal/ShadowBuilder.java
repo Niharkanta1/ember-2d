@@ -14,7 +14,7 @@ import dev.ember2d.light.OccluderMode;
  *   <li><b>Directional light:</b> casting edges are extruded along the light's direction by the shadow length; fins
  *       widen to the spread at the end.</li>
  * </ul>
- * A closed outline containing the light casts nothing.
+ * A solid outline (counter-clockwise) containing the light casts nothing; a hole (clockwise, a room) still does.
  */
 public final class ShadowBuilder {
 
@@ -40,8 +40,8 @@ public final class ShadowBuilder {
         float r2 = radius * radius;
         for (int ci = 0; ci < contours.size; ci++) {
             Contour c = contours.get(ci);
-            if (c.closed && c.contains(lx, ly)) {
-                continue;
+            if (c.closed && c.solidInside && c.contains(lx, ly)) {
+                continue;   // a light inside a solid outline; inside a hole (a room) its walls still cast
             }
             int edges = c.edges();
             ensureCasts(edges);
