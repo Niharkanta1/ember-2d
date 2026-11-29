@@ -372,6 +372,8 @@ lighting.dispose();
    - (b) a lighting showcase scene with simple generated shapes and textures, enough for the bench and screenshots but not "beautiful";
    - (c) download a CC0 HD art pack (needs your approval);
    - (d) light the RPG demo's cellar (pixel art) as the first user, with HD validated by the bench.
+
+   **Chosen by the developer (2026-11-29): (d).** The RPG demo's cellar is the first scene lit, and HD is proven by the `LightingBench` scene at 1920×1080.
 2. **Spike S-05**, before I-710:
    - **Part 1:** alpha-mask shadows with fins at 1080p and 320×180, 32 shadowed lights and 5,000 segments, on desktop and the API 23 emulator. Is CPU extrusion fast enough, or do we need GPU polar shadow maps?
    - **Part 2:** the normal-buffer pass. Its cost, and whether `SpriteRenderSystem` can redraw a layer range with normal regions without duplicating its sort.
