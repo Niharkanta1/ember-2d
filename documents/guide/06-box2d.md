@@ -6,6 +6,7 @@ This chapter adds rigid-body physics (crates that tumble, balls that bounce, phy
 
 ## 1. When to use it
 Ember2D's own collision (`ember.collision`, chapter 02) moves characters precisely: platformer heroes, top-down players, enemies, bullets. Use Box2D only for things that should behave physically: stacks, piles, ragdoll props, rolling and bouncing objects.
+A platformer hero can also live in the Box2D world through the Box2D motor (chapter 07).
 
 The two systems are separate (ADR-005). A Box2D crate does not block a kinematic `Actor`, and an actor does not push crates. To connect them, give the actor a Box2D **sensor** body, which reports overlaps but pushes nothing.
 
@@ -36,7 +37,7 @@ world.addSystem(new Box2dDebugSystem(world, physics, context.debug()));   // F3 
 physics.dispose();                            // destroys the Box2D world and every body
 ```
 - **Gravity:** units per second²; the Crates scene uses −20 for a snappier fall than Earth's −9.8.
-- **Tiles:** solid tiles become static boxes, one per run of solid cells in a row. One-way tiles are not supported in Box2D.
+- **Tiles:** solid tiles become static boxes, one per run of solid cells in a row. One-way tiles become one-way fixtures (since F-033; joints, water, breakables and the body API are in chapter 07).
 
 ## 5. Bodies
 A body is a `RigidBody` component next to a `Transform`. The system makes the Box2D body on the next fixed step, at the entity's position and rotation:

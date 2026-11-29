@@ -135,7 +135,7 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-850 Custom sprite materials** — done 2026-11-29 (changes in F-035's change notes; emulator run with I-870) — material assets, per-sprite params, tile-layer materials, the built-in materials, `WaterReflection`, hot reload (F-035)
 - **I-860 Physics platformer demo** — done 2026-11-29: `demos/demo-physics-platformer`, three levels, menus, settings (effects quality, lights), the S-06 bench scene, smoke tests per level (changes in F-036's change notes)
 - **I-870 Physics platformer demo: Android and budgets** — done 2026-11-29: the API 23 emulator runs in debug and release at the frame cap in every level with every effect (F-036's performance section). Still open: completing each level by hand (keyboard, pad, touch) and a real phone, both with the developer
-- **G-7 Physics platformer chapter** — a user guide chapter from the delivered code and demo; developer review required
+- **G-7 Physics platformer chapter** — draft written 2026-11-29, waiting for the developer's review: `documents/guide/07-physics-platformer.md`; wiki pages Post-Processing and Guide-Physics-Platformer added, Physics-Box2D, Kit-Platformer, Sprite-Materials, Assets, Debugging, Home, Glossary and the sidebar updated
 
 - **G-6 Guide chapters** — one chapter per adopted extra in `documents/guide/`; developer review and approval required. Drafts written 2026-11-28 (particles, materials, Box2D, gamepad, project and asset tools); waiting for review
 

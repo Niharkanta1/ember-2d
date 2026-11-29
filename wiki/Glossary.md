@@ -48,3 +48,7 @@
 | **World** | the entities, components and systems of one scene |
 | **World flags** | persistent per-play-through state (`door.cellar = true`) |
 | **World unit** | the engine's game unit; one tile at the default scale |
+| **Material** | a shader with its own values that a sprite or tile layer draws with (`Sprite.materialId`, `material` assets) |
+| **Motor** | what moves a platformer body: `CollisionMotor` (kinematic) or `Box2dMotor` (in a Box2D world) |
+| **Post effect** | a screen effect over the lit world image before the UI (`renderer.post()`): bloom, grading, vignette, ... |
+| **Sidecar** | a level's JSON next to its map, with its look (lighting, post effects, weather), in the physics platformer |

@@ -41,6 +41,8 @@ Package `ember.assets` (`Assets`, `AsyncLoad`, `AssetReloaded`, `AssetReloadFail
 | `clips`, `asm` | `JsonValue` | animation clip sets and state machines |
 | `skin` | `Skin` | a Scene2D skin `.json` with its atlas |
 | `particle` | `ParticleEffect` | a libGDX `.p` effect; its images are next to it |
+| `shader` | `String` | GLSL source for [materials](Sprite-Materials) (`.frag`, `.vert`, `.glsl`) |
+| `material` | `JsonValue` | a sprite material: shaders by asset ID, uniforms, textures (`*.material.json`) |
 
 Check what a build supports with an unknown type: the error lists every valid type.
 

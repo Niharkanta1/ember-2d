@@ -8,7 +8,7 @@ Ember2D lights 2D worlds, pixel art or HD:
 - occluders that cast soft shadows;
 - normal maps.
 
-It costs nothing until a scene creates a `Lighting`. The second half of this page has **recipes** for atmosphere effects that are game code, not engine features: drifting mist, glow halos, selective bloom, and drop shadows of sprites.
+It costs nothing until a scene creates a `Lighting`. The second half of this page has **recipes** for atmosphere effects that are game code, not engine features: drifting mist, glow halos, selective bloom, and drop shadows of sprites. For bloom over the whole image, colour grading, a vignette or light shafts, the engine has [post-processing](Post-Processing).
 
 | The RPG demo's cellar (pixel art) | Sun shadows (HD bench) |
 |---|---|

@@ -85,5 +85,49 @@ Rules:
 
 ## 6. Cost and limits
 - Each sprite with an effect costs a batch flush. That's fine for dozens at a time. Don't put effects on every bullet. (Bullets are not sprites anyway; they draw in one pass.)
-- Outlines are 1 pixel. Custom shaders and post-processing are not part of F-026.
+- Outlines are 1 pixel. For your own shaders see section 7; for whole-screen effects, [Post-Processing](Post-Processing).
 - Checked on an API 23 emulator (GLES 2): flash, outline and palette all work. On desktop the shader was compiled into the build but not checked by hand.
+
+## 7. Custom materials (F-035)
+A sprite can draw with a material: a shader with its own values.
+```json
+"Sprite": { "regionId": "tex.props_grass", "origin": [8, 0], "materialId": "material.wind", "params": { "u_phase": 0.3 } }
+```
+```java
+sprite.materialId = MaterialLibrary.DISSOLVE;
+sprite.params.set("u_progress", 0.5f);
+```
+![Wind in the grass, a dissolving ball, a scrolling strip and water that mirrors them (bench)](images/materials-bench.png)
+
+| ID | Effect | Values |
+|---|---|---|
+| `material.wind` | the top of the sprite sways, the base stays; done on the CPU, so a field of grass still batches | `u_strength`, `u_speed`, `u_phase` |
+| `material.dissolve` | noise eats the sprite from 0 to 1, with a glowing edge | `u_progress`, `u_edgeColor`, `u_edgeWidth`, `u_noiseScale` |
+| `material.scroll` | the texture scrolls and waves (lava, waterfalls); the texture must repeat (its own image, Repeat wrap) | `u_speedX`, `u_speedY`, `u_wave`, `u_waveFreq` |
+| `material.water` | ripples and a tint; with a `WaterReflection`, mirrors what is above | `u_tint`, `u_waveAmp`, `u_waveFreq`, `u_reflectivity` |
+
+- **Batching:** sprites with the same material and no `params` of their own draw together. A sprite with its own
+  `params` (wind's do not count), or a `flash`, costs a flush.
+- **F-026 effects:** with a material, outline and palette swap are off. `flash` still works on the built-in
+  materials.
+- **Tile layers:** the Tiled layer property `material` (for example `material.scroll`) draws a whole layer with it.
+- **Reflections:** `WaterReflection` is a render pass that redraws the layers before the water layer, mirrored about
+  `waterLineY`, for the water material to sample. Reflections show no lighting or material effects.
+  ```java
+  WaterReflection reflection = new WaterReflection(renderer, sprites, "water", waterTop, 0.5f);
+  renderer.addPass(reflection);
+  // exit(): renderer.removePass(reflection); reflection.dispose();
+  ```
+
+**Your own material** is a `material` asset naming `shader` assets by ID:
+```json
+{ "version": 1, "fragment": "shader.glow.frag", "vertex": "shader.glow.vert",
+  "uniforms": { "u_strength": 0.5, "u_tint": "#ffcc88" }, "textures": { "u_noise": "tex.noise" } }
+```
+- **`assetManifest`** files `*.material.json` as `material.<name>` and `.frag`/`.vert`/`.glsl` as `shader.<file>`.
+- **The default vertex shader** gives fragment shaders `v_texCoords`, `v_color` and `v_worldPos`. The engine sets
+  `u_time`, `u_screen` (for screen-space effects) and `u_flash` when the shader has them.
+- **Hot reload:** saving a shader in a dev run rebuilds the material. A shader that stops compiling keeps the last
+  good one, and the error is logged.
+- **Code access:** `renderer.materialLibrary().get(id)` returns the `Material`; `setTexture(id, uniform, texture)`
+  binds extra textures.

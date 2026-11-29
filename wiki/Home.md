@@ -34,11 +34,12 @@ This wiki is the developer handbook. It has four parts:
 | `ember-box2d` | Optional rigid-body physics with Box2D ([Physics with Box2D](Physics-Box2D)) |
 | `kit-common` | Health, damage, hit and hurt boxes, triggers, spawners, pools, hit flash, the Ink dialogue runner |
 | `kit-platformer` | Platformer movement (coyote time, buffering, wall jump, dash, ladders), patrollers, moving platforms |
+| `kit-platformer-box2d` | The platformer hero inside a Box2D world (`Box2dMotor`), rope grabbing |
 | `kit-topdown` | Top-down movement, aiming and weapons, steering and A* paths, RPG interaction and inventories |
 | `kit-bullets` | Thousands of bullets, JSON patterns, grazing, bullet clearing |
 | `kit-novel` | Visual novels on Ink: staging tags, reader features, save anywhere, gallery |
 
-Five demos show the kits in real games:
+Six demos show the kits in real games:
 
 | Demo | Kits | What it is |
 | --- | --- | --- |
@@ -46,6 +47,7 @@ Five demos show the kits in real games:
 | `demos/demo-shooter` | top-down, bullets, common | A twin-stick dungeon room and a three-phase bullet-hell boss |
 | `demos/demo-rpg` | top-down (rpg), novel, common | A town and a cellar, an Ink conversation, a locked door, a chest, a cutscene |
 | `demos/demo-novel` | novel, common | "Kero and the Lost Cherries": one chapter with two endings |
+| `demos/demo-physics-platformer` | platformer (on Box2D), common | Three lit levels with crates, seesaws, rope bridges, water, breakables, post-processing and materials ([guide](Guide-Physics-Platformer)) |
 | `demos/demo-gold-in-shadows` | top-down (vision), bullets, common | A port of a finished libGDX game: three levels in a field of view and fog, four creatures, a campaign ([guide](Guide-Gold-in-Shadows)) |
 
 ## Conventions in this wiki

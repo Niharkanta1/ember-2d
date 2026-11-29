@@ -13,6 +13,32 @@ world.addSystem(new CollisionSystem(world, collision));                         
 ```
 All four run in `FIXED`.
 
+### On Box2D (F-032)
+`PlatformerSystem` moves bodies through a **motor**:
+- `CollisionMotor` is the engine's kinematic collision above, and what the old constructor uses.
+- `Box2dMotor`, in the bridge module **`kit-platformer-box2d`**, puts the hero in a Box2D world.
+  - The hero gets a dynamic `RigidBody` instead of `Collider` and `Actor`, and keeps every feel setting.
+  - With it the hero pushes crates (slower when heavy), rides lifts and seesaws, runs up slopes and swims.
+```java
+Box2dMotor motor = new Box2dMotor(physics);
+world.addSystem(new RopeGrabSystem(world, motor, input));                    // optional: ropes
+world.addSystem(new PlatformerSystem(world, motor, input, context.events()));
+world.addSystem(physics);                                                    // after: the step uses this tick's velocity
+```
+- **What the motor sets up:** fixed rotation, no friction, cut corners, and gravity scale 0 (the kit's own gravity).
+  It also sets the density for `PlatformerBody.mass`.
+- **Settings only it reads:** `maxPushMass` (heavier bodies block), `maxGroundAngle` (50°) and `snapDistance`
+  (stepping down onto ground).
+- **Contacts:** ground and walls come from the last step's contacts, so `Landed` is one step later than with
+  collision.
+- **Knockback:** set `vx`/`vy`.
+- **Ropes:** `RopeGrab` on the hero lets it grab `Grabbable` bodies. Hold up in the air; left and right pump the swing
+  up to `maxSwingSpeed`; jump lets go with `releaseJumpSpeed`.
+- **Mixing motors:** a level can mix them. The [physics platformer demo](Guide-Physics-Platformer)'s pigs keep the
+  kinematic motor.
+- **Measured:** spike S-06 found jump height and run speed within 2 % of the kinematic motor, with no catching on
+  tile seams.
+
 ## 2. `PlatformerBody`
 A player is an `Actor` with a `PlatformerBody`. Every field has a default, so `"PlatformerBody": {}` works. Units are tiles and seconds; "ticks" are fixed steps (1/60 s).
 

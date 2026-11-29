@@ -21,6 +21,7 @@
 - [Rendering and Camera](Rendering-and-Camera)
 - [Lighting and Atmosphere](Lighting-and-Atmosphere)
 - [Sprite Materials](Sprite-Materials)
+- [Post-Processing](Post-Processing)
 - [Animation](Animation)
 - [Collision](Collision)
 - [Physics with Box2D](Physics-Box2D)
@@ -48,6 +49,7 @@
 - [RPG](Guide-RPG)
 - [Visual Novel](Guide-Visual-Novel)
 - [Gold in Shadows (a port)](Guide-Gold-in-Shadows)
+- [Physics Platformer](Guide-Physics-Platformer)
 
 **Build and ship**
 - [Building for Desktop](Building-for-Desktop)
