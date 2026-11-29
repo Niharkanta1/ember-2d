@@ -1,489 +1,172 @@
 # Lighting and Atmosphere
 
-> **Ember2D has no lighting module yet.** There are no built-in `PointLight` or `DirectionalLight` classes. This page
-> shows how to build lighting, shadows, fog, mist, glow and bloom **in your own game** from what the engine already
-> has:
-> - kit-topdown's `VisionField`, which gives the shape of a light and its shadows;
-> - render layers and `LayerContent`;
-> - an extra libGDX `FrameBuffer`.
->
-> Every class below was compiled and run in Gold in Shadows while this page was written (desktop, libGDX 1.14.2).
-> Copy them into your game's package. On Android, it was not run.
+Package `ember.light` (`Lighting`, `LightingSettings`, `LightingEnvironment`, `DirectionalLight`, `Light`, `LightType`, `CompositeMode`, `LightOccluder`, `OccluderShape`, `OccluderMode`, `OccluderIndex`, `Occluders`, `OccludersFromColliders`, `LightingStats`, `LightingKit`). Spec F-031, ADR-023. The full walkthrough is the guide chapter `documents/guide/06-lighting.md`.
 
-| Unlit | Lit: ambient, a flashlight, point lights, shadows and glow |
+Ember2D lights 2D worlds, pixel art or HD:
+- ambient (universal) light and a directional sun;
+- point lights and spotlights;
+- occluders that cast soft shadows;
+- normal maps.
+
+It costs nothing until a scene creates a `Lighting`. The second half of this page has **recipes** for atmosphere effects that are game code, not engine features: drifting mist, glow halos, selective bloom, and drop shadows of sprites.
+
+| The RPG demo's cellar (pixel art) | Sun shadows (HD bench) |
 |---|---|
-| ![The scene without lighting](images/lighting-off.png) | ![The same scene lit](images/lighting-on.png) |
-
-Contents:
-1. [How it fits together](#1-how-it-fits-together)
-2. [Universal (ambient) light](#2-universal-ambient-light)
-3. [Point lights and spotlights](#3-point-lights-and-spotlights)
-4. [Light occluders and shadows](#4-light-occluders-and-shadows)
-5. [Directional light](#5-directional-light)
-6. [Fog and mist](#6-fog-and-mist)
-7. [Glow and bloom](#7-glow-and-bloom)
-8. [Putting it in a scene](#8-putting-it-in-a-scene)
-9. [Performance, Android and limits](#9-performance-android-and-limits)
-10. [The code](#10-the-code)
+| ![Torches, a lantern and pillar shadows in the cellar](images/lighting-cellar.png) | ![Sun shadows of blocks](images/lighting-sun.png) |
 
 ---
 
-## 1. How it fits together
-The engine draws each frame in phases: `INPUT`, `FIXED`, `UPDATE`, `LATE`, then `RENDER`. In the pixel-perfect
-modes, `RENDER` draws the world into a frame buffer at the virtual resolution, layer by layer, then scales it to the
-window. The UI is drawn after that, so **it is never lit**.
+## 1. How it works
+1. **A render pass builds a lightmap** every frame (see [Rendering and Camera → render passes](Rendering-and-Camera)):
+   - it is cleared to the ambient light, and the sun is added;
+   - each shadowed light is added through a mask of its shadows, scissored to the light's bounds (two draw calls);
+   - all other lights are added in **one** draw call.
+2. **In the world pass**, at the start of the **composite layer**, the lightmap is multiplied over everything drawn so far.
+   - The composite layer, the layers after it and the UI are not lit.
+   - Put glow and effects that should not be darkened after it.
 
-Lighting uses that order:
-
-| Step | When | What |
-|---|---|---|
-| Build the lightmap | `LATE` (`LightSystem`) | A frame buffer the size of the view, cleared to the **ambient** colour. Each light is added to it as a soft shape, cut by the walls. |
-| Draw the world | `RENDER` | As usual: tiles, sprites, bullets. |
-| Light the world | `RENDER`, a render layer above the lit ones (`LightSystem` is also `LayerContent`) | The lightmap is **multiplied** over the world: `glBlendFunc(GL_DST_COLOR, GL_ZERO)`. |
-| Glow | `RENDER`, after the lightmap | Additive halos and bloom, so glowing things are not darkened. |
-
-**Why the lightmap is drawn in `LATE`:** during `RENDER` the engine has its own frame buffer bound, and libGDX
-frame buffers do not nest. `FrameBuffer.end()` always goes back to the screen, so binding another frame buffer there
-would break the world pass. In `LATE` nothing is bound yet.
-
-**Layer order** decides what is lit. Everything drawn before the lightmap is lit; everything after it is not. Gold in
-Shadows' layers are `floor`, `world`, `bullets`, `hand`, `overhead` and `fog`; the lightmap goes on the last one:
+## 2. Setting up
 ```java
 context.renderer().setLayers(new RenderLayer("floor", SortMode.NONE), new RenderLayer("world", SortMode.Y_SORT),
-        new RenderLayer("overhead", SortMode.NONE),
-        new RenderLayer("light", SortMode.NONE));   // lightmap, then glow and bloom
+        new RenderLayer("lighting", SortMode.NONE));            // the lightmap is applied here
+
+LightingSettings settings = new LightingSettings();
+Lighting lighting = new Lighting(world, context.renderer(), context.time(), settings);
+lighting.environment().ambient.set(0.16f, 0.14f, 0.24f, 1f);    // a dark cellar
+lighting.attach(sprites);
+// exit(): lighting.dispose();
+```
+`LightingKit.register(registry)` in your `ComponentSetup` registers `Light` and `LightOccluder` for prefabs and Tiled.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `compositeLayer` | `"lighting"` | where the lightmap is applied |
+| `mode` | `MULTIPLY` | `MULTIPLY_2X`: lights brighten up to twice the art's colour (HD) |
+| `lightmapScale` | 1 | 1, 0.5 or 0.25 of the world image |
+| `maxLights` / `maxShadowedLights` | 256 / 32 | budgets: higher `priority` first, then nearest the view's centre |
+| `bands` | 0 | stepped light levels for a retro look |
+| `normalMaps` | false | §6 |
+
+**Pixel art:** `MULTIPLY`, scale 1. Light edges come out pixelated like the art, and fully lit pixels keep the palette.
+**HD:** `MULTIPLY_2X`, scale 0.5.
+
+## 3. Universal light and the sun
+```java
+LightingEnvironment env = lighting.environment();
+env.ambient.set(0.3f, 0.3f, 0.45f, 1f);
+env.sun.enabled = true;
+env.sun.intensity = 0.8f;
+env.sun.angle = 300f;          // the direction the light travels; shadows fall this way
+env.sun.shadowLength = 1.5f;   // world units
+env.sun.sourceSpread = 0.3f;   // soft edges
+env.transitionTo(night, 10f);  // fades on game time: day to night, entering a cave
 ```
 
-## 2. Universal (ambient) light
-The ambient colour is what a place with no light looks like. The lightmap is cleared to it every frame.
-```java
-lights.ambient.set(0.10f, 0.10f, 0.18f, 1f);   // night in a dungeon: dark blue
-lights.ambient.set(0.55f, 0.50f, 0.60f, 1f);   // dusk
-lights.ambient.set(1f, 1f, 1f, 1f);            // daylight: lighting has no effect
-lights.enabled = false;                        // skip the lightmap entirely (no cost)
-```
-**Day and night, or entering a cave:** lerp the colour in your scene's `update`:
-```java
-lights.ambient.lerp(underground ? CAVE : DAY, Math.min(1f, delta * 2f));   // about half a second
-```
-
-## 3. Point lights and spotlights
-A `Light` is a component, so a torch, a lamp or a glowing pick-up is an entity with a `Transform` and a `Light`:
+## 4. Point lights and spotlights
 ```java
 Light torch = world.add(entity, new Light());
-torch.color.set(1f, 0.7f, 0.35f, 1f);   // warm
-torch.radius = 3f;                       // world units
-torch.intensity = 0.9f;
-torch.offsetY = 0.5f;                    // the flame, above the entity's feet
+torch.color.set(1f, 0.62f, 0.3f, 1f);
+torch.radius = 5.5f;           // world units
+torch.intensity = 1f;
+torch.sourceRadius = 0.15f;    // shadow softness; 0 = hard
+torch.offset.set(0f, 0.5f);    // turns with the entity
+
+Light flashlight = world.add(player, new Light());
+flashlight.type = LightType.SPOT;
+flashlight.radius = 8f;
+flashlight.innerAngle = 15f;
+flashlight.outerAngle = 25f;
+flashlight.angle = aim.angle;  // or followRotation = true
 ```
-To put lights on prefabs, register the component (`registry.register(Light.class, Light::new)`), then:
 ```json
-"Light": { "radius": 3, "intensity": 0.9, "offsetY": 0.5 }
+"Light": { "type": "SPOT", "color": "ffd9a0", "radius": 7, "innerAngle": 18, "outerAngle": 28 }
 ```
-**Spotlight (flashlight):** set `spotDegrees`, the half angle of the cone, and turn it each frame:
+- **Falloff:** `(1 - (d/r)²)²`, raised to `falloff`.
+- **Flicker:** change `intensity` every frame.
+- **Never dropped by a budget:** give the light a high `priority` (the cellar's lantern has 10).
+
+## 5. Light occluders
+Shadows come from outlines. A light casts from the edges that face away from it, so a wall's face stays lit.
 ```java
-Light flashlight = world.add(beam, new Light());
-flashlight.radius = 7f;
-flashlight.spotDegrees = 28f;
-flashlight.aimDegrees = world.get(player, Aim.class).angle;   // in update()
+Occluders.fromTileGrid(lighting.occluders(), map.collision(), 1);       // merged outlines of solid tiles
+Occluders.fromMapObjects(lighting.occluders(), map, "occluders", 1);     // Tiled rectangles, polygons, lines, ellipses
+
+LightOccluder o = world.add(pillar, new LightOccluder());                // BOX, POLYGON, POLYLINE or CIRCLE
+o.box.set(-0.5f, 0f, 1f, 1f);
+o.isStatic = true;                                                       // indexed once
+world.addSystem(new OccludersFromColliders(world, 1 << CRATES, 1));     // occluders kept on colliders
 ```
-![A flashlight and a small light on the player](images/lighting-flashlight.png)
+- **`OccluderMode.BEHIND`** (default): the occluder itself is lit.
+- **`FULL`:** darkens its own area too.
+- **Masks:** `Light.shadowLayers` against `LightOccluder.layers`.
+- **Sprites** are not occluders. Give a character a small occluder at its feet, or use the drop-shadow recipe below.
 
-**Falloff:** each light is a fan of triangles from its centre. The centre gets the full colour and the edge gets
-`(1 - d / radius)^2`; the GPU blends between them. Change `edge()` in `LightSystem` for a different curve.
+## 6. Normal maps
+![Normal-mapped floor tiles and spheres](images/lighting-normals.png)
 
-**Flicker:** change `intensity` or `radius` every frame, for example
-`torch.intensity = 0.8f + 0.1f * MathUtils.sin(time * 13f) + MathUtils.random(-0.05f, 0.05f)`.
-Changing `radius` or `spotDegrees` rebuilds the light's shape, which costs a little; flicker with `intensity`.
-
-## 4. Light occluders and shadows
-Occluders are **colliders on the collision layers you give `LightSystem`** (`occluderMask`), including solid tile
-grids. Rays from each light stop at them, which casts the shadows. Each light casts `rayCount` rays: 96 for a point
-light, 180 for a spotlight. This is exactly how kit-topdown's field of view works, and a light's shape *is* a
-`VisionField`.
 ```java
-static final int WALLS = 3;          // walls: stop movement and light
-static final int PROPS = 0;          // crates: stop movement only, light passes over them
-static final int LIGHT_ONLY = 5;     // a pillar's shadow without blocking movement: a collider on this layer
-lights = new LightSystem(world, renderer, collision, (1 << WALLS) | (1 << LIGHT_ONLY), "light", 1);
+settings.normalMaps = true;
+lighting.setNormalMap(assets, "tex.hero", "tex.hero_n");   // same layout as the sheet: animation just works
+lighting.normalMapsFromTilesets(map, assets);               // tileset property "normalMap" = a texture asset ID
+torch.height = 0.6f;                                        // height above the surface
 ```
-- **A collider that blocks light but not movement:** put it on a layer that is in `occluderMask` but not in your
-  movement mask.
-- **A light without shadows:** `light.castShadows = false`. It is cheaper, and good for small glows.
-- **Lit wall faces:** rays go 6 px into the wall they hit (`wallPeek`), so the faces of walls are lit, not black.
-- **Moving occluders** (doors, crates) work as they are, because the rays are cast every frame. Sprites are not
-  occluders. To make an actor cast a shadow, use drop shadows (§5).
+**Format:**
+- tangent-space normals: red = x (right), green = y (up, OpenGL), blue = z (towards you);
+- alpha = coverage;
+- Nearest filtering for pixel art.
 
-## 5. Directional light
-In a 2D game, a directional light (the sun or the moon) is the **ambient colour** (§2) plus **drop shadows** that
-all fall the same way. `Atmosphere.DropShadows` draws each `CastsShadow` sprite dark, squashed and offset away from
-the sun. Add it as content of the actors' layer: layer content is drawn *before* that layer's sprites, so the
-shadows land under them.
+Rotated and flipped sprites are handled.
+
+## 7. Diagnostics and performance
+- **F3 overlay:** a lighting line (lights, shadowed lights, draw calls, lightmap size, time).
+- **Dev tools → Lighting:** stats, ambient and sun controls, light radii and occluder outlines.
+- **In code:** `lighting.stats()`.
+- **Bench:** `-Dbench.lighting=1 -Dbench.mode=stress|shadow|sun|normals` on the RPG demo's desktop dev run.
+
+| 1080p, 64 lights, 32 shadowed, 5,000 occluder edges | Lighting pass |
+|---|---|
+| Desktop, RTX 4070 | 0.18 ms |
+| API 23 emulator | 1.5 ms (57 fps, display-capped) |
+
+**Android:** GLSL ES 1.00 shaders, checked on the emulator in debug and release. A real phone has not been measured yet, so start HD games there at `lightmapScale` 0.5 and `maxShadowedLights` 16.
+
+---
+
+## 8. Atmosphere recipes (game code)
+These effects are **not** part of the engine. They are small classes you copy into your game. Each was compiled and run together with engine lighting in the RPG demo's bench while this page was written (desktop, libGDX 1.14.2); none was run on Android.
+
+![Mist, glow halos, bloom on glowing spheres, and drop shadows, with engine lighting](images/lighting-atmosphere.png)
+
+**Layer order**, back to front:
 ```java
-DropShadows sun = new DropShadows(world, renderer, "world");
-sun.sunDegrees = 135f;   // light comes from the top left
-sun.length = 0.25f;      // world units
-sprites.addLayerContent(sun);
-world.add(player, new CastsShadow());   // or "CastsShadow": {} in a prefab
+renderer.setLayers(floor, world, new RenderLayer("mist", SortMode.NONE),   // lit: darker in the dark
+        new RenderLayer("lighting", SortMode.NONE),                          // the lightmap
+        new RenderLayer("glow", SortMode.NONE));                             // halos and bloom: not darkened
 ```
-Turn `sunDegrees` and lengthen `length` over the day for long evening shadows. For **sun shafts through windows**,
-use a spotlight with a large radius and no flicker.
 
-## 6. Fog and mist
-There are two kinds:
-- **Fog of war:** what the hero cannot see is dark. Use kit-topdown's vision package as it is: `VisionField`,
-  `FogLayer` and `HiddenInFog` ([kit-topdown → Field of view and fog](Kit-Topdown)). It can be combined with
-  lighting: the lightmap decides how bright things are, and the fog decides what is hidden.
-- **Atmospheric mist:** `Atmosphere.Mist` draws two layers of tileable noise drifting at different speeds. The
-  texture coordinates follow the world, so the mist stays in place when the camera moves.
+| Effect | Class | Where |
+|---|---|---|
+| Drifting mist, smoke, cloud shadows | `Atmosphere.Mist`; call `update(delta)` each frame | layer content in `mist` |
+| Soft glow around point lights | `Atmosphere.Halos` (reads engine `Light`s) | layer content in `glow` |
+| Selective bloom of marked sprites | `BloomSystem` + `Emissive` component | system (`LATE`) and layer content in `glow` |
+| Drop shadows of sprites (sun-like) | `Atmosphere.DropShadows` + `CastsShadow` component | layer content in `world` (drawn before its sprites) |
+
 ```java
-Mist mist = new Mist(renderer, "light");   // add it BEFORE the lightmap: lights then show through it
-mist.color.set(0.75f, 0.8f, 0.9f, 1f);
-mist.opacity = 0.35f;
-mist.windX = 0.3f;  mist.windY = 0.1f;
+Atmosphere.Mist mist = new Atmosphere.Mist(renderer, "mist");
 sprites.addLayerContent(mist);
-// in update(): mist.update(delta);
-```
-![Mist under the lights](images/lighting-mist.png)
-
-The same class makes **cloud shadows** (dark colour, large `scale`), **smoke** (grey, faster wind) and **dust**
-(warm colour, low opacity). With the lightmap after it, the mist is dark in the dark and glows inside a light,
-which is what sells it.
-
-## 7. Glow and bloom
-**Cheap glow (halos):** `Atmosphere.Halos` draws a soft additive disc around each point light. There is no frame
-buffer, and it suits torches and lamps:
-```java
-Halos halos = new Halos(world, "light");   // AFTER the lightmap
-halos.strength = 0.35f;  halos.size = 0.6f;
+Atmosphere.Halos halos = new Atmosphere.Halos(world, "glow");
 sprites.addLayerContent(halos);
-```
-**Bloom (selective):** `BloomSystem` takes every sprite marked `Emissive`:
-1. draws it into a small buffer (a quarter of the view);
-2. blurs the buffer twice with a GLSL shader (a 9-tap Gaussian, horizontal then vertical);
-3. adds it over the lit world.
-
-Only what you mark glows, such as coins, magic, lava, neon or bullets. It doesn't need the engine's world image,
-which a game can't reach.
-```java
-BloomSystem bloom = new BloomSystem(world, renderer, "light", 4);   // 4 = quarter resolution
-bloom.intensity = 1.2f;
-world.addSystem(bloom);                 // LATE: renders and blurs
-sprites.addLayerContent(bloom);         // RENDER: adds the glow, AFTER the lightmap
-Emissive e = world.add(coin, new Emissive());
-e.color.set(1f, 0.8f, 0.4f, 1f);
-```
-**Full-screen bloom** of everything bright would need the engine's world frame buffer, which is internal today. Mark
-what glows instead; it also gives you more control.
-
-**Other screen effects** (CRT, vignette, colour grading) have the same limit: there is no public post-processing
-pass yet. A vignette can be faked with a large radial texture drawn dark (multiply) as the last layer content.
-
-## 8. Putting it in a scene
-```java
-// enter()
-lights = new LightSystem(world, renderer, collision, WALL_MASK, "light", 1);
-mist = new Atmosphere.Mist(renderer, "light");
-halos = new Atmosphere.Halos(world, "light");
-bloom = new BloomSystem(world, renderer, "light", 4);
-sprites.addLayerContent(new Atmosphere.DropShadows(world, renderer, "world"));
-sprites.addLayerContent(mist);      // lit
-sprites.addLayerContent(lights);    // the lightmap
-sprites.addLayerContent(halos);     // not darkened
-sprites.addLayerContent(bloom);     // not darkened
-world.addSystem(lights);            // add after your camera system, so the lightmap follows this frame's camera
+BloomSystem bloom = new BloomSystem(world, renderer, "glow", 4);
 world.addSystem(bloom);
-
-// update(delta)
-mist.update(delta);
-
-// exit(): frame buffers, textures and shaders are yours to free
-lights.dispose();  bloom.dispose();  halos.dispose();  mist.dispose();
+sprites.addLayerContent(bloom);
+sprites.addLayerContent(new Atmosphere.DropShadows(world, renderer, "world"));
+world.add(coin, new Emissive());
+world.add(knight, new Atmosphere.CastsShadow());
+// exit(): mist.dispose(); halos.dispose(); bloom.dispose();
 ```
+**Full-screen effects** (bloom of everything bright, colour grading, vignette, CRT) need the engine's world image, which is internal. A post-processing pass on the render-pass hook is a candidate for later.
 
-## 9. Performance, Android and limits
-- **Cost:**
-  - Each light casts its rays every frame, through `Collision`. Lights outside the view are skipped.
-  - The lightmap is one frame buffer at the virtual resolution: 160×144 is about 23,000 pixels.
-  - Bloom adds three draws into quarter-size buffers.
-  - Gold in Shadows with about 15 lights, mist, halos and bloom ran at about 180 FPS on a desktop. It was not
-    measured on a phone.
-- **Quality:** `quality = 1` gives one lightmap pixel per virtual pixel: crisp, pixel-art light edges. `2` gives
-  half resolution with linear filtering: smoother and cheaper.
-- **Android (OpenGL ES 2.0):**
-  - The shader is GLSL ES 1.00, and frame buffers are RGBA8888.
-  - A texture with `Repeat` wrapping must have power-of-two sizes: the mist's noise texture is 64×64.
-  - Frame buffers are rebuilt when the size changes.
-  - libGDX restores frame buffers after a lost graphics context, but their contents are redrawn the next frame
-    anyway.
-  - These recipes were not run on Android while writing this page.
-- **Limits:**
-  - Lights can only darken or keep the art's colours (multiply, clamped at 1). For lights that *brighten* past the
-    art, use the halos or bloom on top.
-  - No normal maps.
-  - Sprites don't block light (§5).
-  - The camera's shake offset is one frame behind in the lightmap. The lightmap is anchored in the world with a
-    margin, so it still lines up.
-
-## 10. The code
-Six classes. Put them in your game's package and register `Light`, `Emissive` and `Atmosphere.CastsShadow` in your
-`ComponentSetup` if prefabs use them.
-
-### Light.java
-```java
-import com.badlogic.gdx.graphics.Color;
-import dev.ember2d.kit.topdown.vision.VisionField;
-
-/** A light on an entity: a point light, or a spotlight when {@code spotDegrees > 0}. Game code (wiki recipe). */
-public final class Light {
-
-    public final Color color = new Color(1f, 0.85f, 0.6f, 1f);
-    /** How far the light reaches, in world units. */
-    public float radius = 4f;
-    /** 0..1 (or more for overbright cores; the lightmap clamps at 1). */
-    public float intensity = 1f;
-    /** 0 = point light; otherwise the spotlight's half angle in degrees. */
-    public float spotDegrees;
-    /** Spotlight direction in degrees (0 right, 90 up). */
-    public float aimDegrees;
-    /** Light offset from the entity's position (for example the eye or the torch flame), world units. */
-    public float offsetX;
-    public float offsetY;
-    /** Stopped by occluders (colliders on the light's occluder layers). */
-    public boolean castShadows = true;
-    public boolean enabled = true;
-
-    // Runtime: the light's shape, rebuilt when the radius or cone changes.
-    VisionField shape;
-    float shapeRadius;
-    float shapeSpot;
-    boolean shapeShadows;
-}
-```
-
-### LightSystem.java
-```java
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.Batch;
-import com.badlogic.gdx.graphics.glutils.FrameBuffer;
-import com.badlogic.gdx.math.Matrix4;
-import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.utils.Disposable;
-import dev.ember2d.collision.Collision;
-import dev.ember2d.core.Phase;
-import dev.ember2d.ecs.EntitySystem;
-import dev.ember2d.ecs.Transform;
-import dev.ember2d.ecs.World;
-import dev.ember2d.kit.topdown.vision.VisionField;
-import dev.ember2d.kit.topdown.vision.VisionSettings;
-import dev.ember2d.render.LayerContent;
-import dev.ember2d.render.Renderer;
-
-/**
- * 2D lighting as game code (wiki recipe): a lightmap the size of the view, cleared to the ambient colour, with every
- * {@link Light} added on top, then multiplied over the world in one render layer. Shadows come from kit-topdown's
- * {@link VisionField} (rays through {@link Collision} against the occluder layers).
- *
- * <p>The lightmap is drawn in {@code LATE}, before the engine binds its own frame buffer for the world pass (libGDX
- * frame buffers do not nest), and it is anchored in world space, so it lines up with the world even when the camera
- * shakes.
- */
-public final class LightSystem extends EntitySystem implements LayerContent, Disposable {
-
-    /** The universal light: what unlit places look like. Black = pitch dark, white = lighting off. */
-    public final Color ambient = new Color(0.1f, 0.1f, 0.18f, 1f);
-    public boolean enabled = true;
-
-    private final Renderer renderer;
-    private final Collision collision;
-    private final int occluderMask;
-    private final String layer;
-    private final int quality;
-    private final Matrix4 projection = new Matrix4();
-    private final float[] quad = new float[20];
-    private final Texture white;
-    private FrameBuffer lightmap;
-    private float left;
-    private float bottom;
-    private float width;
-    private float height;
-    private boolean drawn;
-
-    /**
-     * @param occluderMask collision layers that stop light, as a bit mask
-     * @param layer        the render layer the lightmap is multiplied in (above everything lit, below anything unlit)
-     * @param quality      lightmap pixels per virtual pixel divisor: 1 = one per virtual pixel, 2 = half (smoother)
-     */
-    public LightSystem(World world, Renderer renderer, Collision collision, int occluderMask, String layer,
-            int quality) {
-        super(Phase.LATE, world.family(Light.class, Transform.class));
-        this.renderer = renderer;
-        this.collision = collision;
-        this.occluderMask = occluderMask;
-        this.layer = layer;
-        this.quality = Math.max(1, quality);
-        Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pixel.setColor(Color.WHITE);
-        pixel.fill();
-        white = new Texture(pixel);   // managed: survives an Android context loss
-        pixel.dispose();
-    }
-
-    @Override
-    protected void begin() {
-        drawn = false;
-        if (!enabled) {
-            return;
-        }
-        float ppu = renderer.pixelsPerUnit();
-        float margin = 1f;   // a world unit of slack all round, for camera shake
-        float viewW = renderer.camera().viewWidth();
-        float viewH = renderer.camera().viewHeight();
-        if (viewW <= 0f || viewH <= 0f) {
-            return;   // before the first frame
-        }
-        float step = quality / ppu;   // one lightmap pixel in world units
-        left = MathUtils.floor((renderer.camera().position.x - viewW / 2f - margin) / step) * step;
-        bottom = MathUtils.floor((renderer.camera().position.y - viewH / 2f - margin) / step) * step;
-        int pw = MathUtils.ceil((viewW + 2f * margin) / step);
-        int ph = MathUtils.ceil((viewH + 2f * margin) / step);
-        width = pw * step;
-        height = ph * step;
-        if (lightmap == null || lightmap.getWidth() != pw || lightmap.getHeight() != ph) {
-            if (lightmap != null) {
-                lightmap.dispose();
-            }
-            lightmap = new FrameBuffer(Pixmap.Format.RGBA8888, pw, ph, false);
-            Texture.TextureFilter filter = quality > 1 ? Texture.TextureFilter.Linear : Texture.TextureFilter.Nearest;
-            lightmap.getColorBufferTexture().setFilter(filter, filter);
-        }
-        lightmap.begin();
-        Gdx.gl.glClearColor(ambient.r, ambient.g, ambient.b, 1f);
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-        Batch batch = renderer.batch();
-        projection.setToOrtho2D(left, bottom, width, height);
-        batch.setProjectionMatrix(projection);
-        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);   // lights add up
-        batch.begin();
-        drawn = true;
-    }
-
-    @Override
-    protected void process(int e, float delta) {
-        if (!drawn) {
-            return;
-        }
-        Light light = world().get(e, Light.class);
-        if (!light.enabled || light.intensity <= 0f || light.radius <= 0f) {
-            return;
-        }
-        Transform t = world().get(e, Transform.class);
-        float x = t.position.x + light.offsetX;
-        float y = t.position.y + light.offsetY;
-        if (x + light.radius < left || x - light.radius > left + width
-                || y + light.radius < bottom || y - light.radius > bottom + height) {
-            return;   // culled: nowhere near the view
-        }
-        VisionField shape = shape(light);
-        shape.update(x, y, light.aimDegrees);   // without castShadows the shape has no occluder layers
-        draw(renderer.batch(), light, shape, x, y);
-    }
-
-    @Override
-    protected void end() {
-        if (!drawn) {
-            return;
-        }
-        Batch batch = renderer.batch();
-        batch.end();
-        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-        lightmap.end();
-    }
-
-    /** A triangle fan from the light: bright at the centre, fading to nothing at the light's full reach. */
-    private void draw(Batch batch, Light light, VisionField shape, float x, float y) {
-        float centre = Color.toFloatBits(light.color.r * light.intensity, light.color.g * light.intensity,
-                light.color.b * light.intensity, 1f);
-        int rays = shape.rayCount();
-        for (int i = 0; i < rays; i++) {
-            int j = (i + 1) % rays;
-            float d1 = shape.distance(i);
-            float d2 = shape.distance(j);
-            if (d1 <= 0.001f && d2 <= 0.001f) {
-                continue;
-            }
-            vertex(0, x, y, centre);
-            vertex(1, x + shape.directionX(i) * d1, y + shape.directionY(i) * d1, edge(light, d1));
-            vertex(2, x + shape.directionX(j) * d2, y + shape.directionY(j) * d2, edge(light, d2));
-            vertex(3, x + shape.directionX(j) * d2, y + shape.directionY(j) * d2, edge(light, d2));
-            batch.draw(white, quad, 0, 20);
-        }
-    }
-
-    /** Brightness where a ray stops: quadratic falloff over the light's radius. */
-    private static float edge(Light light, float distance) {
-        float f = 1f - Math.min(1f, distance / light.radius);
-        f = f * f * light.intensity;
-        return Color.toFloatBits(light.color.r * f, light.color.g * f, light.color.b * f, 1f);
-    }
-
-    private void vertex(int index, float x, float y, float color) {
-        int o = index * 5;
-        quad[o] = x;
-        quad[o + 1] = y;
-        quad[o + 2] = color;
-        quad[o + 3] = 0.5f;
-        quad[o + 4] = 0.5f;
-    }
-
-    private VisionField shape(Light light) {
-        if (light.shape == null || light.shapeRadius != light.radius || light.shapeSpot != light.spotDegrees
-                || light.shapeShadows != light.castShadows) {
-            VisionSettings s = new VisionSettings();
-            s.coneRange = light.radius;
-            s.nearRadius = light.spotDegrees > 0f ? 0.05f : light.radius;   // a spotlight is all cone
-            s.coneHalfAngle = light.spotDegrees > 0f ? light.spotDegrees : 0f;
-            s.coneSoftness = light.spotDegrees > 0f ? 8f : 0f;
-            s.wallPeek = 6f / 16f;            // light the faces of the walls it hits
-            s.rayCount = light.spotDegrees > 0f ? 180 : 96;
-            light.shape = new VisionField(collision, light.castShadows ? occluderMask : 0, s);
-            light.shapeRadius = light.radius;
-            light.shapeSpot = light.spotDegrees;
-            light.shapeShadows = light.castShadows;
-        }
-        return light.shape;
-    }
-
-    /** Multiplies the lightmap over everything drawn so far in this frame's world pass. */
-    @Override
-    public void drawLayer(String layerName, Batch batch) {
-        if (!layer.equals(layerName) || !enabled || lightmap == null) {
-            return;
-        }
-        int src = batch.getBlendSrcFunc();
-        int dst = batch.getBlendDstFunc();
-        batch.setBlendFunction(GL20.GL_DST_COLOR, GL20.GL_ZERO);
-        Texture tex = lightmap.getColorBufferTexture();
-        batch.draw(tex, left, bottom, width, height, 0, 0, tex.getWidth(), tex.getHeight(), false, true);
-        batch.setBlendFunction(src, dst);
-    }
-
-    @Override
-    public void dispose() {
-        if (lightmap != null) {
-            lightmap.dispose();
-            lightmap = null;
-        }
-        white.dispose();
-    }
-}
-```
-
-### Atmosphere.java (halos, mist, drop shadows, generated textures)
+### Atmosphere.java
 ```java
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -493,6 +176,8 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Disposable;
+import dev.ember2d.light.Light;
+import dev.ember2d.light.LightType;
 import dev.ember2d.ecs.Family;
 import dev.ember2d.ecs.Transform;
 import dev.ember2d.ecs.World;
@@ -559,7 +244,7 @@ public final class Atmosphere {
         return t * t * (3f - 2f * t);
     }
 
-    /** A soft additive halo around every enabled {@link Light}: cheap glow, no frame buffer. */
+    /** A soft additive halo around every enabled point {@link Light} (the engine component): cheap glow, no frame buffer. */
     public static final class Halos implements LayerContent, Disposable {
         public float strength = 0.35f;
         public float size = 0.6f;   // fraction of the light's radius
@@ -585,13 +270,13 @@ public final class Atmosphere {
             for (int i = 0; i < lights.size(); i++) {
                 int e = lights.entities().get(i);
                 Light l = world.get(e, Light.class);
-                if (!l.enabled || l.spotDegrees > 0f) {
+                if (!l.enabled || l.type == LightType.SPOT) {
                     continue;
                 }
                 Transform t = world.get(e, Transform.class);
                 float r = l.radius * size;
                 batch.setColor(l.color.r, l.color.g, l.color.b, strength * Math.min(1f, l.intensity));
-                batch.draw(disc, t.position.x + l.offsetX - r, t.position.y + l.offsetY - r, 2f * r, 2f * r);
+                batch.draw(disc, t.position.x + l.offset.x - r, t.position.y + l.offset.y - r, 2f * r, 2f * r);
             }
             batch.setColor(Color.WHITE);
             batch.setBlendFunction(src, dst);
@@ -698,10 +383,10 @@ public final class Atmosphere {
                     continue;
                 }
                 Transform t = world.get(e, Transform.class);
-                float w = region.getRegionWidth() / ppu;
-                float h = region.getRegionHeight() / ppu;
-                float x = t.position.x - s.origin.x / ppu + dx;
-                float y = t.position.y - s.origin.y / ppu + dy;
+                float w = region.getRegionWidth() / ppu * Math.abs(t.scale.x);
+                float h = region.getRegionHeight() / ppu * Math.abs(t.scale.y);
+                float x = t.position.x - s.origin.x / ppu * Math.abs(t.scale.x) + dx;
+                float y = t.position.y - s.origin.y / ppu * Math.abs(t.scale.y) + dy;
                 batch.setColor(0f, 0f, 0f, world.get(e, CastsShadow.class).opacity);
                 boolean flip = s.flipX != region.isFlipX();
                 batch.draw(region.getTexture(), x, y, 0f, 0f, w, h * 0.6f, 1f, 1f, 0f, region.getRegionX(),
@@ -865,8 +550,10 @@ public final class BloomSystem extends EntitySystem implements LayerContent, Dis
         float ppu = renderer.pixelsPerUnit();
         Batch batch = renderer.batch();
         batch.setColor(glow.color.r, glow.color.g, glow.color.b, glow.strength);
-        batch.draw(region, t.position.x - sprite.origin.x / ppu, t.position.y - sprite.origin.y / ppu,
-                region.getRegionWidth() / ppu, region.getRegionHeight() / ppu);
+        float sx = t.scale.x;
+        float sy = t.scale.y;
+        batch.draw(region, t.position.x - sprite.origin.x / ppu * sx, t.position.y - sprite.origin.y / ppu * sy,
+                region.getRegionWidth() / ppu * sx, region.getRegionHeight() / ppu * sy);
     }
 
     @Override

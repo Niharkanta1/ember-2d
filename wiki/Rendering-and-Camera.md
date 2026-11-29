@@ -136,4 +136,4 @@ The demos place a `camera` object in Tiled whose `CameraFollow.target` property 
 - Use a separate layer for effects that should be drawn above every character (`fx`, `bullets`).
 - Keep tile layers in Tiled on named render layers (`renderLayer` property) rather than drawing them yourself.
 
-Lighting, shadows, fog, mist, glow and bloom built on render layers and `LayerContent` are in [Lighting and Atmosphere](Lighting-and-Atmosphere).
+2D lighting (ambient and sun, point lights and spotlights, occluders with soft shadows, normal maps) is the `ember.light` package, built on render passes; mist, glow and bloom recipes are on the same page: [Lighting and Atmosphere](Lighting-and-Atmosphere).
