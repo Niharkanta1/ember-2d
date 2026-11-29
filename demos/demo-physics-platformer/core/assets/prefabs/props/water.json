@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Water": {},
+  "Buoyancy": {
+   "density": 1.2,
+   "linearDrag": 2.5
+  }
+ }
+}

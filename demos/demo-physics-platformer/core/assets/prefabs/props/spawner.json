@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Spawner": {
+   "prefab": "props/ball",
+   "interval": 6,
+   "max": 3
+  }
+ }
+}

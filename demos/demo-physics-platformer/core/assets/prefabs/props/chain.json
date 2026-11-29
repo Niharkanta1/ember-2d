@@ -1,0 +1,23 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_chain",
+   "origin": [
+    4,
+    4
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "width": 0.5,
+   "height": 0.25,
+   "density": 0.6,
+   "category": 4,
+   "mask": 1,
+   "angularDamping": 0.4
+  },
+  "Grabbable": {}
+ }
+}

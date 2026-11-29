@@ -1,0 +1,23 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_plank",
+   "origin": [
+    16,
+    4
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "STATIC",
+   "width": 2,
+   "height": 0.5
+  },
+  "Breakable": {
+   "threshold": 30,
+   "shardPrefab": "props/shard",
+   "shards": 6
+  }
+ }
+}

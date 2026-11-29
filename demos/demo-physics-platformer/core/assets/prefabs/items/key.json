@@ -1,0 +1,37 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.items_orange",
+   "origin": [
+    16,
+    16
+   ],
+   "z": 1,
+   "tint": "#ffe066"
+  },
+  "Collider": {
+   "box": {
+    "x": -0.5,
+    "y": -0.5,
+    "width": 1,
+    "height": 1
+   },
+   "trigger": true
+  },
+  "Fruit": {
+   "key": true,
+   "points": 5
+  },
+  "Animator": {
+   "clipSet": "anim.items",
+   "clip": "orange"
+  },
+  "Light": {
+   "color": "#ffd060",
+   "radius": 2.5,
+   "intensity": 0.9,
+   "castShadows": false
+  }
+ }
+}

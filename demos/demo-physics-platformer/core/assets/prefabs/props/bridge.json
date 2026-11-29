@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_plank-grey",
+   "origin": [
+    16,
+    4
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "height": 0.35,
+   "density": 1,
+   "friction": 0.9
+  }
+ }
+}

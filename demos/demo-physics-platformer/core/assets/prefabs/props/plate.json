@@ -1,0 +1,23 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_plank-grey",
+   "origin": [
+    16,
+    0
+   ],
+   "z": 0
+  },
+  "Collider": {
+   "box": {
+    "x": -1,
+    "y": 0,
+    "width": 2,
+    "height": 0.6
+   },
+   "trigger": true
+  },
+  "Plate": {}
+ }
+}

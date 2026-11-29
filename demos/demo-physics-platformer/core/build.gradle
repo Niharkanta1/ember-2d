@@ -1,0 +1,28 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Physics Platformer: game code shared by all launchers.'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    // LevelSmokeTest steps real Box2D worlds headless (F-036).
+    testRuntimeOnly variantOf(libs.gdx.box2d.platform) { classifier('natives-desktop') }
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+    api project(':ember-core')
+    api project(':ember-box2d')            // physics props (F-033)
+    api project(':kits:kit-platformer-box2d')   // the hero on Box2D (F-032)
+    api project(':kits:kit-common')
+    api project(':kits:kit-platformer')
+}
+
+// Writes the prefab and component types into the Tiled project (F-009, I-245). Run by hand after changing prefabs or
+// components, then commit the result: ./gradlew :demos:demo-physics-platformer:core:tiledTypes
+tasks.register('tiledTypes', JavaExec) {
+    description = 'Writes prefab and component types into assets/maps/platformer.tiled-project (F-009).'
+    group = 'ember2d'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember2d.data.TiledTypes'
+    args 'dev.ember2d.demo.physics.DemoPhysicsPlatformerComponents', file('assets').path,
+            file('assets/maps/platformer.tiled-project').path
+}

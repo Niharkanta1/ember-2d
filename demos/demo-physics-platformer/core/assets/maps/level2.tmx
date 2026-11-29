@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="150" height="18" tilewidth="16" tileheight="16" infinite="0" nextlayerid="4" nextobjectid="54">
+ <properties>
+  <property name="title" value="Flooded Mine"/>
+ </properties>
+ <tileset firstgid="1" source="terrain.tsx"/>
+ <imagelayer id="1" name="sky" parallaxx="0.3" parallaxy="0.3" repeatx="1" repeaty="1">
+  <properties><property name="renderLayer" value="background"/></properties>
+  <image source="bg-mine.png" width="64" height="64"/>
+ </imagelayer>
+ <layer id="2" name="ground" width="150" height="18">
+  <data encoding="csv">
+102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,
+124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,101,102,102,102,103,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,125,0,0,0,0,0,0,0,0,40,41,41,42,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,103,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,101,102,102,102,102,102,102,124,124,124,124,124,103,0,0,0,0,0,0,0,101,102,102,102,103,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,101,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,
+124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,124,124,124,124,124,124,124,124,125,0,0,0,0,0,0,0,123,124,124,124,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,
+124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,124,124,124,124,124,124,124,124,125,0,0,0,0,0,0,0,123,124,124,124,125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,123,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,
+124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,124,124,124,124,124,124,124,124,124,124,124,124,124,102,102,102,102,102,102,102,124,124,124,124,124,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124,124
+</data>
+ </layer>
+ <objectgroup id="3" name="objects">
+  <object id="1" name="player" type="player" x="72" y="224">
+   <point/>
+  </object>
+  <object id="2" name="camera" type="camera" x="0" y="0">
+   <properties><property name="CameraFollow.target" type="object" value="1"/></properties>
+   <point/>
+  </object>
+  <object id="3" name="start_3" type="level/start" x="120" y="224">
+   <point/>
+  </object>
+  <object id="4" name="waterfall-tall_4" type="deco/waterfall-tall" x="216" y="224">
+   <point/>
+  </object>
+  <object id="5" name="apple_5" type="items/apple" x="152" y="168">
+   <point/>
+  </object>
+  <object id="6" name="apple_6" type="items/apple" x="184" y="168">
+   <point/>
+  </object>
+  <object id="7" name="apple_7" type="items/apple" x="216" y="168">
+   <point/>
+  </object>
+  <object id="8" name="lamp_8" type="props/lamp" x="305.6" y="104">
+   <point/>
+  </object>
+  <object id="9" name="anchor_9" type="props/anchor" x="296" y="24">
+   <properties><property name="RopeAnchor.segments" type="int" value="5"/><property name="RopeAnchor.slack" type="float" value="1.0"/><property name="RopeAnchor.segment" type="string" value="props/chain"/><property name="RopeAnchor.to" type="object" value="8"/></properties>
+   <point/>
+  </object>
+  <object id="10" name="pool" type="props/water" x="520" y="272">
+   <properties><property name="Water.width" type="float" value="21.0"/><property name="Water.height" type="float" value="3.2"/></properties>
+   <point/>
+  </object>
+  <object id="11" name="crate-light_11" type="props/crate-light" x="424" y="216">
+   <point/>
+  </object>
+  <object id="12" name="crate-light_12" type="props/crate-light" x="504" y="216">
+   <point/>
+  </object>
+  <object id="13" name="crate-light_13" type="props/crate-light" x="584" y="216">
+   <point/>
+  </object>
+  <object id="14" name="lamp_14" type="props/lamp" x="529.6" y="120">
+   <point/>
+  </object>
+  <object id="15" name="anchor_15" type="props/anchor" x="520" y="24">
+   <properties><property name="RopeAnchor.segments" type="int" value="6"/><property name="RopeAnchor.slack" type="float" value="1.0"/><property name="RopeAnchor.segment" type="string" value="props/chain"/><property name="RopeAnchor.to" type="object" value="14"/></properties>
+   <point/>
+  </object>
+  <object id="16" name="checkpoint_16" type="level/checkpoint" x="744" y="224">
+   <point/>
+  </object>
+  <object id="17" name="crate-heavy_17" type="props/crate-heavy" x="856" y="137.92">
+   <point/>
+  </object>
+  <object id="18" name="board_18" type="props/board" x="920" y="219.2">
+   <point/>
+  </object>
+  <object id="19" name="board_19" type="props/board" x="952" y="219.2">
+   <point/>
+  </object>
+  <object id="20" name="board_20" type="props/board" x="984" y="219.2">
+   <point/>
+  </object>
+  <object id="21" name="apple_21" type="items/apple" x="920" y="248">
+   <point/>
+  </object>
+  <object id="22" name="apple_22" type="items/apple" x="952" y="248">
+   <point/>
+  </object>
+  <object id="23" name="apple_23" type="items/apple" x="984" y="248">
+   <point/>
+  </object>
+  <object id="24" name="spikes_24" type="hazard/spikes" x="1096" y="272">
+   <point/>
+  </object>
+  <object id="25" name="spikes_25" type="hazard/spikes" x="1112" y="272">
+   <point/>
+  </object>
+  <object id="26" name="spikes_26" type="hazard/spikes" x="1128" y="272">
+   <point/>
+  </object>
+  <object id="27" name="spikes_27" type="hazard/spikes" x="1144" y="272">
+   <point/>
+  </object>
+  <object id="28" name="spikes_28" type="hazard/spikes" x="1160" y="272">
+   <point/>
+  </object>
+  <object id="29" name="spikes_29" type="hazard/spikes" x="1176" y="272">
+   <point/>
+  </object>
+  <object id="30" name="spikes_30" type="hazard/spikes" x="1192" y="272">
+   <point/>
+  </object>
+  <object id="31" name="spikes_31" type="hazard/spikes" x="1208" y="272">
+   <point/>
+  </object>
+  <object id="32" name="spikes_32" type="hazard/spikes" x="1224" y="272">
+   <point/>
+  </object>
+  <object id="33" name="spikes_33" type="hazard/spikes" x="1240" y="272">
+   <point/>
+  </object>
+  <object id="34" name="spikes_34" type="hazard/spikes" x="1256" y="272">
+   <point/>
+  </object>
+  <object id="35" name="spikes_35" type="hazard/spikes" x="1272" y="272">
+   <point/>
+  </object>
+  <object id="36" name="spikes_36" type="hazard/spikes" x="1288" y="272">
+   <point/>
+  </object>
+  <object id="37" name="spikes_37" type="hazard/spikes" x="1304" y="272">
+   <point/>
+  </object>
+  <object id="38" name="spikes_38" type="hazard/spikes" x="1320" y="272">
+   <point/>
+  </object>
+  <object id="39" name="anchor_39" type="props/anchor" x="1208" y="24">
+   <properties><property name="RopeAnchor.segments" type="int" value="10"/><property name="RopeAnchor.slack" type="float" value="1.0"/><property name="RopeAnchor.segment" type="string" value="props/chain"/><property name="RopeAnchor.length" type="float" value="8.5"/></properties>
+   <point/>
+  </object>
+  <object id="40" name="crack" type="fx/firefly" x="1208" y="56">
+   <properties><property name="Light.radius" type="float" value="5.0"/><property name="Light.color" type="string" value="#a8d8ff"/><property name="Light.intensity" type="float" value="1.4"/></properties>
+   <point/>
+  </object>
+  <object id="41" name="lamp_41" type="props/lamp" x="1425.6" y="104">
+   <point/>
+  </object>
+  <object id="42" name="anchor_42" type="props/anchor" x="1416" y="24">
+   <properties><property name="RopeAnchor.segments" type="int" value="5"/><property name="RopeAnchor.slack" type="float" value="1.0"/><property name="RopeAnchor.segment" type="string" value="props/chain"/><property name="RopeAnchor.to" type="object" value="41"/></properties>
+   <point/>
+  </object>
+  <object id="43" name="waterfall-tall_43" type="deco/waterfall-tall" x="1480" y="224">
+   <point/>
+  </object>
+  <object id="44" name="pig_44" type="enemy/pig" x="1544" y="224">
+   <point/>
+  </object>
+  <object id="45" name="checkpoint_45" type="level/checkpoint" x="1608" y="224">
+   <point/>
+  </object>
+  <object id="46" name="crate_46" type="props/crate" x="1656" y="217.92">
+   <point/>
+  </object>
+  <object id="47" name="door_47" type="props/door" x="1832" y="192">
+   <point/>
+  </object>
+  <object id="48" name="plate_48" type="props/plate" x="1736" y="224">
+   <properties><property name="Plate.door" type="object" value="47"/></properties>
+   <point/>
+  </object>
+  <object id="49" name="lamp_49" type="props/lamp" x="2001.6" y="104">
+   <point/>
+  </object>
+  <object id="50" name="anchor_50" type="props/anchor" x="1992" y="24">
+   <properties><property name="RopeAnchor.segments" type="int" value="5"/><property name="RopeAnchor.slack" type="float" value="1.0"/><property name="RopeAnchor.segment" type="string" value="props/chain"/><property name="RopeAnchor.to" type="object" value="49"/></properties>
+   <point/>
+  </object>
+  <object id="51" name="key_51" type="items/key" x="2088" y="200">
+   <point/>
+  </object>
+  <object id="52" name="pig_52" type="enemy/pig" x="2152" y="224">
+   <point/>
+  </object>
+  <object id="53" name="goal_53" type="level/goal" x="2328" y="224">
+   <point/>
+  </object>
+ </objectgroup>
+</map>

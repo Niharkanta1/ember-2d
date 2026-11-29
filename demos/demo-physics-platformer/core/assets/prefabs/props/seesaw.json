@@ -1,0 +1,31 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    2,
+    1
+   ]
+  },
+  "Sprite": {
+   "regionId": "tex.props_plank",
+   "origin": [
+    16,
+    4
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "width": 4,
+   "height": 0.5,
+   "friction": 0.8,
+   "density": 1
+  },
+  "RevoluteJoint": {
+   "limit": true,
+   "lower": -18,
+   "upper": 18
+  }
+ }
+}

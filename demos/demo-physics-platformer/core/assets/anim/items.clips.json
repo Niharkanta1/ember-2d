@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "defaults": {
+  "frameDuration": 0.05
+ },
+ "clips": {
+  "apple": {
+   "sheet": "tex.items_apple",
+   "frameWidth": 32,
+   "frameHeight": 32,
+   "frames": [
+    0,
+    16
+   ]
+  },
+  "orange": {
+   "sheet": "tex.items_orange",
+   "frameWidth": 32,
+   "frameHeight": 32,
+   "frames": [
+    0,
+    16
+   ]
+  },
+  "collected": {
+   "sheet": "tex.items_collected",
+   "frameWidth": 32,
+   "frameHeight": 32,
+   "frames": [
+    0,
+    5
+   ],
+   "mode": "once"
+  }
+ }
+}

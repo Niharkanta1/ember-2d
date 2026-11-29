@@ -1,0 +1,35 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.frog_jump",
+   "origin": [
+    16,
+    0
+   ],
+   "z": 2
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "width": 0.875,
+   "height": 1.375,
+   "offset": [
+    0,
+    0.6875
+   ],
+   "category": 2,
+   "fixedRotation": true
+  },
+  "PlatformerBody": {},
+  "RopeGrab": {
+   "handY": 1.2
+  },
+  "Animator": {
+   "clipSet": "anim.frog",
+   "clip": "idle"
+  },
+  "AnimationStateMachine": {
+   "definition": "asm.frog"
+  }
+ }
+}

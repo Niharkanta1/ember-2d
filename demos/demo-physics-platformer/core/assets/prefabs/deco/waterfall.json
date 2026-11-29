@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_waterfall",
+   "origin": [
+    8,
+    0
+   ],
+   "z": -1,
+   "materialId": "material.scroll",
+   "params": {
+    "u_speedX": 0,
+    "u_speedY": -1.2,
+    "u_wave": 0.02
+   }
+  }
+ }
+}

@@ -57,3 +57,8 @@ include 'tools:asset-tools'         // manifest and clip generators (I-590)
 include 'demos:demo-gold-in-shadows:core'
 include 'demos:demo-gold-in-shadows:desktop'
 include 'demos:demo-gold-in-shadows:android'
+
+// demo-physics-platformer (created by newGame, F-027)
+include 'demos:demo-physics-platformer:core'
+include 'demos:demo-physics-platformer:desktop'
+include 'demos:demo-physics-platformer:android'

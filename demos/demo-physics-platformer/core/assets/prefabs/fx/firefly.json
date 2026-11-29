@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "components": {
+  "Light": {
+   "color": "#d8ff70",
+   "radius": 1.6,
+   "intensity": 1.6,
+   "castShadows": false,
+   "sourceRadius": 0
+  },
+  "Firefly": {}
+ }
+}

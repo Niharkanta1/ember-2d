@@ -1,0 +1,29 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_lantern",
+   "origin": [
+    6,
+    8
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "width": 0.75,
+   "height": 1,
+   "density": 1,
+   "category": 4,
+   "mask": 1,
+   "angularDamping": 0.2
+  },
+  "Light": {
+   "color": "#ffcc88",
+   "radius": 7,
+   "intensity": 1.1,
+   "castShadows": true,
+   "sourceRadius": 0.25
+  }
+ }
+}

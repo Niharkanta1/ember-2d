@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_crate",
+   "origin": [
+    14,
+    12
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "width": 1.25,
+   "height": 1.25,
+   "friction": 0.6,
+   "density": 1
+  }
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "RigidBody": {
+   "type": "STATIC",
+   "width": 0.3,
+   "height": 0.3,
+   "sensor": true
+  }
+ }
+}

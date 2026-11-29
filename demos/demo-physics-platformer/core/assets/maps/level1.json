@@ -1,0 +1,42 @@
+{
+ "ambient": [
+  0.55,
+  0.38,
+  0.45
+ ],
+ "sun": {
+  "color": [
+   1.0,
+   0.62,
+   0.35
+  ],
+  "intensity": 0.9,
+  "angle": 200,
+  "shadowLength": 7,
+  "spread": 1.4
+ },
+ "post": [
+  {
+   "type": "Bloom",
+   "threshold": 0.72,
+   "intensity": 1.2
+  },
+  {
+   "type": "ColorGrade",
+   "temperature": 0.45,
+   "saturation": 1.12,
+   "contrast": 1.05
+  },
+  {
+   "type": "Vignette",
+   "intensity": 0.35
+  }
+ ],
+ "weather": "none",
+ "heroLight": false,
+ "background": [
+  0.32,
+  0.18,
+  0.28
+ ]
+}

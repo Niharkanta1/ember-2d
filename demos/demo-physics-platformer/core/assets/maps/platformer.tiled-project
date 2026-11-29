@@ -1,0 +1,2612 @@
+{
+"automappingRulesFile": "",
+"commands": [],
+"extensionsPath": "extensions",
+"folders": [
+	"."
+],
+"propertyTypes": [
+	{
+		"id": 1,
+		"name": "Sprite",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "tint",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "visible",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "layer",
+				"type": "string",
+				"value": "world"
+			},
+			{
+				"name": "z",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "flash",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "flashColor",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "outline",
+				"type": "color",
+				"value": "#00000000"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"name": "Text",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "text",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "color",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "scale",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "align",
+				"type": "string",
+				"propertyType": "TextAlign",
+				"value": "LEFT"
+			},
+			{
+				"name": "wrapWidth",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "layer",
+				"type": "string",
+				"value": "world"
+			}
+		]
+	},
+	{
+		"id": 3,
+		"name": "Collider",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "layer",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "mask",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "trigger",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 4,
+		"name": "Actor",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "dropThroughTicks",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "hitX",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "hitY",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "hitEntityX",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "hitEntityY",
+				"type": "int",
+				"value": -1
+			}
+		]
+	},
+	{
+		"id": 5,
+		"name": "Solid",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "oneWay",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 6,
+		"name": "Animator",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "speed",
+				"type": "float",
+				"value": 1
+			}
+		]
+	},
+	{
+		"id": 7,
+		"name": "AnimationStateMachine",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
+	},
+	{
+		"id": 8,
+		"name": "PlatformerBody",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "moveAxis",
+				"type": "string",
+				"value": "move"
+			},
+			{
+				"name": "jumpAction",
+				"type": "string",
+				"value": "jump"
+			},
+			{
+				"name": "dashAction",
+				"type": "string",
+				"value": "dash"
+			},
+			{
+				"name": "maxSpeed",
+				"type": "float",
+				"value": 8
+			},
+			{
+				"name": "groundAccel",
+				"type": "float",
+				"value": 60
+			},
+			{
+				"name": "groundDecel",
+				"type": "float",
+				"value": 70
+			},
+			{
+				"name": "airAccel",
+				"type": "float",
+				"value": 35
+			},
+			{
+				"name": "airDecel",
+				"type": "float",
+				"value": 20
+			},
+			{
+				"name": "gravity",
+				"type": "float",
+				"value": 40
+			},
+			{
+				"name": "fallMultiplier",
+				"type": "float",
+				"value": 1.600000023841858
+			},
+			{
+				"name": "maxFall",
+				"type": "float",
+				"value": 25
+			},
+			{
+				"name": "jumpSpeed",
+				"type": "float",
+				"value": 16
+			},
+			{
+				"name": "jumpCut",
+				"type": "float",
+				"value": 0.44999998807907104
+			},
+			{
+				"name": "coyoteTicks",
+				"type": "int",
+				"value": 6
+			},
+			{
+				"name": "bufferTicks",
+				"type": "int",
+				"value": 6
+			},
+			{
+				"name": "airJumps",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "airJumpSpeed",
+				"type": "float",
+				"value": 14
+			},
+			{
+				"name": "dash",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "dashSpeed",
+				"type": "float",
+				"value": 20
+			},
+			{
+				"name": "dashTicks",
+				"type": "int",
+				"value": 10
+			},
+			{
+				"name": "dashCooldownTicks",
+				"type": "int",
+				"value": 30
+			},
+			{
+				"name": "airDashes",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "wallSlide",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "wallSlideSpeed",
+				"type": "float",
+				"value": 3
+			},
+			{
+				"name": "wallJump",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "wallJumpX",
+				"type": "float",
+				"value": 9
+			},
+			{
+				"name": "wallJumpY",
+				"type": "float",
+				"value": 15
+			},
+			{
+				"name": "wallJumpLockTicks",
+				"type": "int",
+				"value": 8
+			},
+			{
+				"name": "ladders",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "climbSpeed",
+				"type": "float",
+				"value": 5
+			},
+			{
+				"name": "inheritPlatformVelocity",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "mass",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "maxPushMass",
+				"type": "float",
+				"value": 6
+			},
+			{
+				"name": "maxGroundAngle",
+				"type": "float",
+				"value": 50
+			},
+			{
+				"name": "snapDistance",
+				"type": "float",
+				"value": 0.25
+			},
+			{
+				"name": "vx",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "vy",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "locked",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 9,
+		"name": "Patroller",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "speed",
+				"type": "float",
+				"value": 6
+			},
+			{
+				"name": "minX",
+				"type": "float",
+				"value": -12
+			},
+			{
+				"name": "maxX",
+				"type": "float",
+				"value": 12
+			},
+			{
+				"name": "range",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "direction",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "gravity",
+				"type": "float",
+				"value": 40
+			},
+			{
+				"name": "artFacesLeft",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "turnAtLedges",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "vy",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 10,
+		"name": "MovingPlatform",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "speed",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "distance",
+				"type": "float",
+				"value": 6
+			},
+			{
+				"name": "vertical",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "direction",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "travelled",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 11,
+		"name": "Ladder",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
+	},
+	{
+		"id": 12,
+		"name": "CameraFollow",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "smoothing",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 13,
+		"name": "Enemy",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "defeatSeconds",
+				"type": "float",
+				"value": 0.4000000059604645
+			},
+			{
+				"name": "stompBounce",
+				"type": "float",
+				"value": 12
+			},
+			{
+				"name": "defeated",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "defeatedTime",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 14,
+		"name": "Hazard",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
+	},
+	{
+		"id": 15,
+		"name": "Checkpoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "active",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 16,
+		"name": "Goal",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
+	},
+	{
+		"id": 17,
+		"name": "TextAlign",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"LEFT",
+			"CENTER",
+			"RIGHT"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 18,
+		"name": "camera",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "CameraFollow",
+				"type": "class",
+				"propertyType": "CameraFollow",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 19,
+		"name": "enemy/pig",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {}
+			},
+			{
+				"name": "Actor",
+				"type": "class",
+				"propertyType": "Actor",
+				"value": {}
+			},
+			{
+				"name": "Patroller",
+				"type": "class",
+				"propertyType": "Patroller",
+				"value": {
+					"speed": 2.5,
+					"range": 3,
+					"artFacesLeft": true
+				}
+			},
+			{
+				"name": "Enemy",
+				"type": "class",
+				"propertyType": "Enemy",
+				"value": {}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 20,
+		"name": "hazard/spikes",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"trigger": true
+				}
+			}
+		]
+	},
+	{
+		"id": 21,
+		"name": "level/checkpoint",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -1
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"trigger": true
+				}
+			},
+			{
+				"name": "Checkpoint",
+				"type": "class",
+				"propertyType": "Checkpoint",
+				"value": {}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 22,
+		"name": "level/goal",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -1
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"trigger": true
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 23,
+		"name": "level/start",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -1
+				}
+			},
+			{
+				"name": "Text",
+				"type": "class",
+				"propertyType": "Text",
+				"value": {
+					"text": "",
+					"align": "CENTER",
+					"color": "#fffff2cc"
+				}
+			}
+		]
+	},
+	{
+		"id": 25,
+		"name": "player",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 2
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 0.875,
+					"height": 1.375,
+					"category": 2,
+					"fixedRotation": true
+				}
+			},
+			{
+				"name": "PlatformerBody",
+				"type": "class",
+				"propertyType": "PlatformerBody",
+				"value": {}
+			},
+			{
+				"name": "RopeGrab",
+				"type": "class",
+				"propertyType": "RopeGrab",
+				"value": {
+					"handY": 1.2000000476837158
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 26,
+		"name": "ParticleSource",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "effect",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "offsetX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "offsetY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "despawnWhenDone",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "finished",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 27,
+		"name": "RigidBody",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "type",
+				"type": "string",
+				"propertyType": "BodyType",
+				"value": "DYNAMIC"
+			},
+			{
+				"name": "shape",
+				"type": "string",
+				"propertyType": "BodyShape",
+				"value": "BOX"
+			},
+			{
+				"name": "width",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "height",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "radius",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "density",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "friction",
+				"type": "float",
+				"value": 0.4000000059604645
+			},
+			{
+				"name": "restitution",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "sensor",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "fixedRotation",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "chamfer",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "oneWay",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "bullet",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "gravityScale",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "linearDamping",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "angularDamping",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "category",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "mask",
+				"type": "int",
+				"value": 65535
+			},
+			{
+				"name": "group",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "velocityX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "velocityY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "angularVelocity",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 28,
+		"name": "BodyType",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"STATIC",
+			"KINEMATIC",
+			"DYNAMIC"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 29,
+		"name": "BodyShape",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"BOX",
+			"CIRCLE"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 30,
+		"name": "RevoluteJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "limit",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "lower",
+				"type": "float",
+				"value": -45
+			},
+			{
+				"name": "upper",
+				"type": "float",
+				"value": 45
+			},
+			{
+				"name": "motor",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "motorSpeed",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "maxMotorTorque",
+				"type": "float",
+				"value": 100
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 31,
+		"name": "DistanceJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "length",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "frequency",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "damping",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 32,
+		"name": "RopeJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "maxLength",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 33,
+		"name": "PrismaticJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "limit",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "lower",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "upper",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "motor",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "motorSpeed",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "maxMotorForce",
+				"type": "float",
+				"value": 100
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 34,
+		"name": "WeldJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "frequency",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "damping",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 35,
+		"name": "WheelJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "frequency",
+				"type": "float",
+				"value": 4
+			},
+			{
+				"name": "damping",
+				"type": "float",
+				"value": 0.699999988079071
+			},
+			{
+				"name": "motor",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "motorSpeed",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "maxMotorTorque",
+				"type": "float",
+				"value": 50
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 36,
+		"name": "Buoyancy",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "density",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "linearDrag",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "angularDrag",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "flowX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "flowY",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 37,
+		"name": "Breakable",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "threshold",
+				"type": "float",
+				"value": 8
+			},
+			{
+				"name": "shards",
+				"type": "int",
+				"value": 4
+			}
+		]
+	},
+	{
+		"id": 38,
+		"name": "Grabbable",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
+	},
+	{
+		"id": 39,
+		"name": "RopeGrab",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "autoGrab",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "handX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "handY",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "swingForce",
+				"type": "float",
+				"value": 18
+			},
+			{
+				"name": "maxSwingSpeed",
+				"type": "float",
+				"value": 9
+			},
+			{
+				"name": "releaseJumpSpeed",
+				"type": "float",
+				"value": 10
+			},
+			{
+				"name": "regrabTicks",
+				"type": "int",
+				"value": 20
+			}
+		]
+	},
+	{
+		"id": 40,
+		"name": "Light",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "type",
+				"type": "string",
+				"propertyType": "LightType",
+				"value": "POINT"
+			},
+			{
+				"name": "color",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "intensity",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "radius",
+				"type": "float",
+				"value": 4
+			},
+			{
+				"name": "falloff",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "angle",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "innerAngle",
+				"type": "float",
+				"value": 20
+			},
+			{
+				"name": "outerAngle",
+				"type": "float",
+				"value": 30
+			},
+			{
+				"name": "followRotation",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "castShadows",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "sourceRadius",
+				"type": "float",
+				"value": 0.20000000298023224
+			},
+			{
+				"name": "shadowLayers",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "priority",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "height",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "enabled",
+				"type": "bool",
+				"value": true
+			}
+		]
+	},
+	{
+		"id": 41,
+		"name": "LightOccluder",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "shape",
+				"type": "string",
+				"propertyType": "OccluderShape",
+				"value": "BOX"
+			},
+			{
+				"name": "radius",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "mode",
+				"type": "string",
+				"propertyType": "OccluderMode",
+				"value": "BEHIND"
+			},
+			{
+				"name": "layers",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "isStatic",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "enabled",
+				"type": "bool",
+				"value": true
+			}
+		]
+	},
+	{
+		"id": 42,
+		"name": "RopeAnchor",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "segments",
+				"type": "int",
+				"value": 8
+			},
+			{
+				"name": "slack",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "segment",
+				"type": "string",
+				"value": "props/chain"
+			},
+			{
+				"name": "length",
+				"type": "float",
+				"value": 6
+			}
+		]
+	},
+	{
+		"id": 43,
+		"name": "Water",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "width",
+				"type": "float",
+				"value": 4
+			},
+			{
+				"name": "height",
+				"type": "float",
+				"value": 2
+			}
+		]
+	},
+	{
+		"id": 44,
+		"name": "Plate",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "pressed",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 45,
+		"name": "Spawner",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "prefab",
+				"type": "string",
+				"value": "props/ball"
+			},
+			{
+				"name": "interval",
+				"type": "float",
+				"value": 6
+			},
+			{
+				"name": "max",
+				"type": "int",
+				"value": 3
+			},
+			{
+				"name": "timer",
+				"type": "float",
+				"value": 1
+			}
+		]
+	},
+	{
+		"id": 46,
+		"name": "Fruit",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "key",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "points",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "taken",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "takenTime",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 47,
+		"name": "Firefly",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "range",
+				"type": "float",
+				"value": 1.2000000476837158
+			},
+			{
+				"name": "speed",
+				"type": "float",
+				"value": 0.6000000238418579
+			},
+			{
+				"name": "homeX",
+				"type": "float",
+				"value": NaN
+			},
+			{
+				"name": "homeY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "phase",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 48,
+		"name": "Shard",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "life",
+				"type": "float",
+				"value": 2.5
+			},
+			{
+				"name": "age",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 49,
+		"name": "Mover",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "dx",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "dy",
+				"type": "float",
+				"value": 4
+			},
+			{
+				"name": "speed",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "startX",
+				"type": "float",
+				"value": NaN
+			},
+			{
+				"name": "startY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "t",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "direction",
+				"type": "int",
+				"value": 1
+			}
+		]
+	},
+	{
+		"id": 50,
+		"name": "LightType",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"POINT",
+			"SPOT"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 51,
+		"name": "OccluderShape",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"BOX",
+			"POLYGON",
+			"POLYLINE",
+			"CIRCLE"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 52,
+		"name": "OccluderMode",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"BEHIND",
+			"FULL"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 53,
+		"name": "deco/grass",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -0.5
+				}
+			}
+		]
+	},
+	{
+		"id": 54,
+		"name": "deco/waterfall",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -1
+				}
+			}
+		]
+	},
+	{
+		"id": 55,
+		"name": "deco/waterfall-tall",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -1
+				}
+			}
+		]
+	},
+	{
+		"id": 56,
+		"name": "fx/firefly",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Light",
+				"type": "class",
+				"propertyType": "Light",
+				"value": {
+					"color": "#ffd8ff70",
+					"radius": 1.600000023841858,
+					"intensity": 1.600000023841858,
+					"castShadows": false,
+					"sourceRadius": 0
+				}
+			},
+			{
+				"name": "Firefly",
+				"type": "class",
+				"propertyType": "Firefly",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 57,
+		"name": "items/apple",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"trigger": true
+				}
+			},
+			{
+				"name": "Fruit",
+				"type": "class",
+				"propertyType": "Fruit",
+				"value": {}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 58,
+		"name": "items/key",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1,
+					"tint": "#ffffe066"
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"trigger": true
+				}
+			},
+			{
+				"name": "Fruit",
+				"type": "class",
+				"propertyType": "Fruit",
+				"value": {
+					"key": true,
+					"points": 5
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Light",
+				"type": "class",
+				"propertyType": "Light",
+				"value": {
+					"color": "#ffffd060",
+					"radius": 2.5,
+					"intensity": 0.8999999761581421,
+					"castShadows": false
+				}
+			}
+		]
+	},
+	{
+		"id": 59,
+		"name": "props/anchor",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "RopeAnchor",
+				"type": "class",
+				"propertyType": "RopeAnchor",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 60,
+		"name": "props/ball",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"shape": "CIRCLE",
+					"radius": 0.800000011920929,
+					"density": 2,
+					"friction": 0.8999999761581421
+				}
+			}
+		]
+	},
+	{
+		"id": 61,
+		"name": "props/board",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "STATIC",
+					"width": 2,
+					"height": 0.5
+				}
+			},
+			{
+				"name": "Breakable",
+				"type": "class",
+				"propertyType": "Breakable",
+				"value": {
+					"threshold": 30,
+					"shards": 6
+				}
+			}
+		]
+	},
+	{
+		"id": 62,
+		"name": "props/bridge",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"height": 0.3499999940395355,
+					"density": 1,
+					"friction": 0.8999999761581421
+				}
+			}
+		]
+	},
+	{
+		"id": 63,
+		"name": "props/chain",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 0.5,
+					"height": 0.25,
+					"density": 0.6000000238418579,
+					"category": 4,
+					"mask": 1,
+					"angularDamping": 0.4000000059604645
+				}
+			}
+		]
+	},
+	{
+		"id": 64,
+		"name": "props/crate",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 1.25,
+					"height": 1.25,
+					"friction": 0.6000000238418579,
+					"density": 1
+				}
+			}
+		]
+	},
+	{
+		"id": 65,
+		"name": "props/crate-heavy",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 1.25,
+					"height": 1.25,
+					"friction": 0.6000000238418579,
+					"density": 3
+				}
+			}
+		]
+	},
+	{
+		"id": 66,
+		"name": "props/crate-light",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 1.25,
+					"height": 1.25,
+					"friction": 0.6000000238418579,
+					"density": 0.44999998807907104
+				}
+			}
+		]
+	},
+	{
+		"id": 67,
+		"name": "props/door",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 1,
+					"height": 3,
+					"density": 2,
+					"fixedRotation": true
+				}
+			},
+			{
+				"name": "PrismaticJoint",
+				"type": "class",
+				"propertyType": "PrismaticJoint",
+				"value": {
+					"limit": true,
+					"lower": 0,
+					"upper": 3,
+					"motor": true,
+					"motorSpeed": -2,
+					"maxMotorForce": 600
+				}
+			}
+		]
+	},
+	{
+		"id": 68,
+		"name": "props/lamp",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 0.75,
+					"height": 1,
+					"density": 1,
+					"category": 4,
+					"mask": 1,
+					"angularDamping": 0.20000000298023224
+				}
+			},
+			{
+				"name": "Light",
+				"type": "class",
+				"propertyType": "Light",
+				"value": {
+					"color": "#ffffcc88",
+					"radius": 7,
+					"intensity": 1.100000023841858,
+					"castShadows": true,
+					"sourceRadius": 0.25
+				}
+			}
+		]
+	},
+	{
+		"id": 69,
+		"name": "props/lift",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "KINEMATIC",
+					"width": 3,
+					"height": 0.5,
+					"friction": 0.800000011920929
+				}
+			},
+			{
+				"name": "Mover",
+				"type": "class",
+				"propertyType": "Mover",
+				"value": {
+					"dy": 6,
+					"speed": 2
+				}
+			}
+		]
+	},
+	{
+		"id": 70,
+		"name": "props/plate",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"trigger": true
+				}
+			},
+			{
+				"name": "Plate",
+				"type": "class",
+				"propertyType": "Plate",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 71,
+		"name": "props/post",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "STATIC",
+					"width": 0.30000001192092896,
+					"height": 0.30000001192092896,
+					"sensor": true
+				}
+			}
+		]
+	},
+	{
+		"id": 72,
+		"name": "props/ramp",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "STATIC",
+					"width": 6,
+					"height": 0.6000000238418579,
+					"friction": 0.4000000059604645
+				}
+			}
+		]
+	},
+	{
+		"id": 73,
+		"name": "props/seesaw",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 4,
+					"height": 0.5,
+					"friction": 0.800000011920929,
+					"density": 1
+				}
+			},
+			{
+				"name": "RevoluteJoint",
+				"type": "class",
+				"propertyType": "RevoluteJoint",
+				"value": {
+					"limit": true,
+					"lower": -18,
+					"upper": 18
+				}
+			}
+		]
+	},
+	{
+		"id": 74,
+		"name": "props/shard",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "RigidBody",
+				"type": "class",
+				"propertyType": "RigidBody",
+				"value": {
+					"type": "DYNAMIC",
+					"width": 0.5,
+					"height": 0.375,
+					"density": 0.5,
+					"category": 8,
+					"mask": 1
+				}
+			},
+			{
+				"name": "Shard",
+				"type": "class",
+				"propertyType": "Shard",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 75,
+		"name": "props/spawner",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Spawner",
+				"type": "class",
+				"propertyType": "Spawner",
+				"value": {
+					"prefab": "props/ball",
+					"interval": 6,
+					"max": 3
+				}
+			}
+		]
+	},
+	{
+		"id": 76,
+		"name": "props/water",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Water",
+				"type": "class",
+				"propertyType": "Water",
+				"value": {}
+			},
+			{
+				"name": "Buoyancy",
+				"type": "class",
+				"propertyType": "Buoyancy",
+				"value": {
+					"density": 1.2000000476837158,
+					"linearDrag": 2.5
+				}
+			}
+		]
+	}
+]
+}

@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_spiked-ball",
+   "origin": [
+    14,
+    14
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "CIRCLE",
+   "radius": 0.8,
+   "density": 2,
+   "friction": 0.9
+  },
+  "Hazard": {}
+ }
+}

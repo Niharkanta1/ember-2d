@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="150" height="18" tilewidth="16" tileheight="16" infinite="0" nextlayerid="4" nextobjectid="117">
+ <properties>
+  <property name="title" value="Sunset Woods"/>
+ </properties>
+ <tileset firstgid="1" source="terrain.tsx"/>
+ <imagelayer id="1" name="sky" parallaxx="0.3" parallaxy="0.3" repeatx="1" repeaty="1">
+  <properties><property name="renderLayer" value="background"/></properties>
+  <image source="bg-dusk.png" width="64" height="64"/>
+ </imagelayer>
+ <layer id="2" name="ground" width="150" height="18">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,40,41,41,41,42,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,95,96,96,96,96,96,96,96,96,96,97,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,40,41,41,41,41,41,42,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,95,96,96,96,96,96,97,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,
+96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,118,118,118,118,118,118,118,118,118,118,118,96,97,0,0,0,0,0,0,0,0,0,0,95,96,96,96,96,96,96,97,0,0,0,0,0,0,0,0,0,0,0,0,0,0,95,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,97,0,0,0,0,0,0,0,0,0,0,0,0,0,95,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,118,118,118,118,118,118,118,96,96,96,96,96,96,96,96,96,
+118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,
+118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,96,96,96,96,96,96,96,96,96,96,118,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,117,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,
+118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,96,96,96,96,96,96,96,96,96,96,96,96,96,96,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,96,96,96,96,96,96,96,96,96,96,96,96,96,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118,118
+</data>
+ </layer>
+ <objectgroup id="3" name="objects">
+  <object id="1" name="player" type="player" x="72" y="224">
+   <point/>
+  </object>
+  <object id="2" name="camera" type="camera" x="0" y="0">
+   <properties><property name="CameraFollow.target" type="object" value="1"/></properties>
+   <point/>
+  </object>
+  <object id="3" name="start_3" type="level/start" x="120" y="224">
+   <point/>
+  </object>
+  <object id="4" name="grass_4" type="deco/grass" x="43.2" y="224">
+   <point/>
+  </object>
+  <object id="5" name="grass_5" type="deco/grass" x="54.4" y="224">
+   <point/>
+  </object>
+  <object id="6" name="grass_6" type="deco/grass" x="73.6" y="224">
+   <point/>
+  </object>
+  <object id="7" name="grass_7" type="deco/grass" x="84.8" y="224">
+   <point/>
+  </object>
+  <object id="8" name="grass_8" type="deco/grass" x="104" y="224">
+   <point/>
+  </object>
+  <object id="9" name="grass_9" type="deco/grass" x="123.2" y="224">
+   <point/>
+  </object>
+  <object id="10" name="grass_10" type="deco/grass" x="134.4" y="224">
+   <point/>
+  </object>
+  <object id="11" name="grass_11" type="deco/grass" x="153.6" y="224">
+   <point/>
+  </object>
+  <object id="12" name="grass_12" type="deco/grass" x="164.8" y="224">
+   <point/>
+  </object>
+  <object id="13" name="grass_13" type="deco/grass" x="184" y="224">
+   <point/>
+  </object>
+  <object id="14" name="grass_14" type="deco/grass" x="203.2" y="224">
+   <point/>
+  </object>
+  <object id="15" name="grass_15" type="deco/grass" x="214.4" y="224">
+   <point/>
+  </object>
+  <object id="16" name="grass_16" type="deco/grass" x="233.6" y="224">
+   <point/>
+  </object>
+  <object id="17" name="grass_17" type="deco/grass" x="244.8" y="224">
+   <point/>
+  </object>
+  <object id="18" name="grass_18" type="deco/grass" x="264" y="224">
+   <point/>
+  </object>
+  <object id="19" name="grass_19" type="deco/grass" x="283.2" y="224">
+   <point/>
+  </object>
+  <object id="20" name="grass_20" type="deco/grass" x="294.4" y="224">
+   <point/>
+  </object>
+  <object id="21" name="grass_21" type="deco/grass" x="313.6" y="224">
+   <point/>
+  </object>
+  <object id="22" name="grass_22" type="deco/grass" x="324.8" y="224">
+   <point/>
+  </object>
+  <object id="23" name="grass_23" type="deco/grass" x="344" y="224">
+   <point/>
+  </object>
+  <object id="24" name="grass_24" type="deco/grass" x="363.2" y="224">
+   <point/>
+  </object>
+  <object id="25" name="apple_25" type="items/apple" x="152" y="184">
+   <point/>
+  </object>
+  <object id="26" name="apple_26" type="items/apple" x="184" y="184">
+   <point/>
+  </object>
+  <object id="27" name="apple_27" type="items/apple" x="216" y="184">
+   <point/>
+  </object>
+  <object id="28" name="apple_28" type="items/apple" x="248" y="184">
+   <point/>
+  </object>
+  <object id="29" name="crate_29" type="props/crate" x="232" y="217.92">
+   <point/>
+  </object>
+  <object id="30" name="crate-heavy_30" type="props/crate-heavy" x="296" y="217.92">
+   <point/>
+  </object>
+  <object id="31" name="grass_31" type="deco/grass" x="393.6" y="160">
+   <point/>
+  </object>
+  <object id="32" name="grass_32" type="deco/grass" x="424" y="160">
+   <point/>
+  </object>
+  <object id="33" name="grass_33" type="deco/grass" x="454.4" y="160">
+   <point/>
+  </object>
+  <object id="34" name="grass_34" type="deco/grass" x="484.8" y="160">
+   <point/>
+  </object>
+  <object id="35" name="grass_35" type="deco/grass" x="523.2" y="160">
+   <point/>
+  </object>
+  <object id="36" name="grass_36" type="deco/grass" x="553.6" y="160">
+   <point/>
+  </object>
+  <object id="37" name="apple_37" type="items/apple" x="424" y="136">
+   <point/>
+  </object>
+  <object id="38" name="apple_38" type="items/apple" x="456" y="136">
+   <point/>
+  </object>
+  <object id="39" name="apple_39" type="items/apple" x="488" y="136">
+   <point/>
+  </object>
+  <object id="40" name="apple_40" type="items/apple" x="520" y="136">
+   <point/>
+  </object>
+  <object id="41" name="seesaw_41" type="props/seesaw" x="672" y="200">
+   <point/>
+  </object>
+  <object id="42" name="crate-light_42" type="props/crate-light" x="632" y="168">
+   <point/>
+  </object>
+  <object id="43" name="grass_43" type="deco/grass" x="763.2" y="224">
+   <point/>
+  </object>
+  <object id="44" name="grass_44" type="deco/grass" x="774.4" y="224">
+   <point/>
+  </object>
+  <object id="45" name="grass_45" type="deco/grass" x="793.6" y="224">
+   <point/>
+  </object>
+  <object id="46" name="grass_46" type="deco/grass" x="804.8" y="224">
+   <point/>
+  </object>
+  <object id="47" name="grass_47" type="deco/grass" x="824" y="224">
+   <point/>
+  </object>
+  <object id="48" name="grass_48" type="deco/grass" x="843.2" y="224">
+   <point/>
+  </object>
+  <object id="49" name="checkpoint_49" type="level/checkpoint" x="840" y="224">
+   <point/>
+  </object>
+  <object id="50" name="spikes_50" type="hazard/spikes" x="888" y="272">
+   <point/>
+  </object>
+  <object id="51" name="spikes_51" type="hazard/spikes" x="904" y="272">
+   <point/>
+  </object>
+  <object id="52" name="spikes_52" type="hazard/spikes" x="920" y="272">
+   <point/>
+  </object>
+  <object id="53" name="spikes_53" type="hazard/spikes" x="936" y="272">
+   <point/>
+  </object>
+  <object id="54" name="spikes_54" type="hazard/spikes" x="952" y="272">
+   <point/>
+  </object>
+  <object id="55" name="spikes_55" type="hazard/spikes" x="968" y="272">
+   <point/>
+  </object>
+  <object id="56" name="spikes_56" type="hazard/spikes" x="984" y="272">
+   <point/>
+  </object>
+  <object id="57" name="spikes_57" type="hazard/spikes" x="1000" y="272">
+   <point/>
+  </object>
+  <object id="58" name="spikes_58" type="hazard/spikes" x="1016" y="272">
+   <point/>
+  </object>
+  <object id="59" name="spikes_59" type="hazard/spikes" x="1032" y="272">
+   <point/>
+  </object>
+  <object id="60" name="spikes_60" type="hazard/spikes" x="1048" y="272">
+   <point/>
+  </object>
+  <object id="61" name="spikes_61" type="hazard/spikes" x="1064" y="272">
+   <point/>
+  </object>
+  <object id="62" name="spikes_62" type="hazard/spikes" x="1080" y="272">
+   <point/>
+  </object>
+  <object id="63" name="spikes_63" type="hazard/spikes" x="1096" y="272">
+   <point/>
+  </object>
+  <object id="64" name="post_64" type="props/post" x="1107.2" y="209.6">
+   <point/>
+  </object>
+  <object id="65" name="anchor_65" type="props/anchor" x="872" y="216">
+   <properties><property name="RopeAnchor.segments" type="int" value="12"/><property name="RopeAnchor.slack" type="float" value="1.06"/><property name="RopeAnchor.segment" type="string" value="props/bridge"/><property name="RopeAnchor.to" type="object" value="64"/></properties>
+   <point/>
+  </object>
+  <object id="66" name="apple_66" type="items/apple" x="936" y="168">
+   <point/>
+  </object>
+  <object id="67" name="apple_67" type="items/apple" x="984" y="168">
+   <point/>
+  </object>
+  <object id="68" name="apple_68" type="items/apple" x="1032" y="168">
+   <point/>
+  </object>
+  <object id="69" name="apple_69" type="items/apple" x="1208" y="104">
+   <point/>
+  </object>
+  <object id="70" name="apple_70" type="items/apple" x="1240" y="104">
+   <point/>
+  </object>
+  <object id="71" name="apple_71" type="items/apple" x="1272" y="104">
+   <point/>
+  </object>
+  <object id="72" name="apple_72" type="items/apple" x="1304" y="104">
+   <point/>
+  </object>
+  <object id="73" name="apple_73" type="items/apple" x="1336" y="104">
+   <point/>
+  </object>
+  <object id="74" name="apple_74" type="items/apple" x="1368" y="104">
+   <point/>
+  </object>
+  <object id="75" name="firefly_75" type="fx/firefly" x="1160" y="152">
+   <point/>
+  </object>
+  <object id="76" name="firefly_76" type="fx/firefly" x="1224" y="168">
+   <point/>
+  </object>
+  <object id="77" name="firefly_77" type="fx/firefly" x="1288" y="184">
+   <point/>
+  </object>
+  <object id="78" name="firefly_78" type="fx/firefly" x="1352" y="152">
+   <point/>
+  </object>
+  <object id="79" name="firefly_79" type="fx/firefly" x="1416" y="168">
+   <point/>
+  </object>
+  <object id="80" name="firefly_80" type="fx/firefly" x="1480" y="184">
+   <point/>
+  </object>
+  <object id="81" name="firefly_81" type="fx/firefly" x="1544" y="152">
+   <point/>
+  </object>
+  <object id="82" name="spikes_82" type="hazard/spikes" x="1544" y="272">
+   <point/>
+  </object>
+  <object id="83" name="spikes_83" type="hazard/spikes" x="1560" y="272">
+   <point/>
+  </object>
+  <object id="84" name="spikes_84" type="hazard/spikes" x="1576" y="272">
+   <point/>
+  </object>
+  <object id="85" name="spikes_85" type="hazard/spikes" x="1592" y="272">
+   <point/>
+  </object>
+  <object id="86" name="spikes_86" type="hazard/spikes" x="1608" y="272">
+   <point/>
+  </object>
+  <object id="87" name="spikes_87" type="hazard/spikes" x="1624" y="272">
+   <point/>
+  </object>
+  <object id="88" name="spikes_88" type="hazard/spikes" x="1640" y="272">
+   <point/>
+  </object>
+  <object id="89" name="spikes_89" type="hazard/spikes" x="1656" y="272">
+   <point/>
+  </object>
+  <object id="90" name="spikes_90" type="hazard/spikes" x="1672" y="272">
+   <point/>
+  </object>
+  <object id="91" name="spikes_91" type="hazard/spikes" x="1688" y="272">
+   <point/>
+  </object>
+  <object id="92" name="spikes_92" type="hazard/spikes" x="1704" y="272">
+   <point/>
+  </object>
+  <object id="93" name="spikes_93" type="hazard/spikes" x="1720" y="272">
+   <point/>
+  </object>
+  <object id="94" name="spikes_94" type="hazard/spikes" x="1736" y="272">
+   <point/>
+  </object>
+  <object id="95" name="anchor_95" type="props/anchor" x="1640" y="40">
+   <properties><property name="RopeAnchor.segments" type="int" value="9"/><property name="RopeAnchor.slack" type="float" value="1.0"/><property name="RopeAnchor.segment" type="string" value="props/chain"/><property name="RopeAnchor.length" type="int" value="8"/></properties>
+   <point/>
+  </object>
+  <object id="96" name="grass_96" type="deco/grass" x="1753.6" y="224">
+   <point/>
+  </object>
+  <object id="97" name="grass_97" type="deco/grass" x="1764.8" y="224">
+   <point/>
+  </object>
+  <object id="98" name="grass_98" type="deco/grass" x="1784" y="224">
+   <point/>
+  </object>
+  <object id="99" name="grass_99" type="deco/grass" x="1803.2" y="224">
+   <point/>
+  </object>
+  <object id="100" name="grass_100" type="deco/grass" x="1814.4" y="224">
+   <point/>
+  </object>
+  <object id="101" name="grass_101" type="deco/grass" x="1833.6" y="224">
+   <point/>
+  </object>
+  <object id="102" name="grass_102" type="deco/grass" x="1844.8" y="224">
+   <point/>
+  </object>
+  <object id="103" name="grass_103" type="deco/grass" x="1864" y="224">
+   <point/>
+  </object>
+  <object id="104" name="grass_104" type="deco/grass" x="1883.2" y="224">
+   <point/>
+  </object>
+  <object id="105" name="grass_105" type="deco/grass" x="1894.4" y="224">
+   <point/>
+  </object>
+  <object id="106" name="checkpoint_106" type="level/checkpoint" x="1800" y="224">
+   <point/>
+  </object>
+  <object id="107" name="pig_107" type="enemy/pig" x="1928" y="224">
+   <point/>
+  </object>
+  <object id="108" name="pig_108" type="enemy/pig" x="2056" y="224">
+   <point/>
+  </object>
+  <object id="109" name="key_109" type="items/key" x="2200" y="136">
+   <point/>
+  </object>
+  <object id="110" name="grass_110" type="deco/grass" x="2264" y="224">
+   <point/>
+  </object>
+  <object id="111" name="grass_111" type="deco/grass" x="2283.2" y="224">
+   <point/>
+  </object>
+  <object id="112" name="grass_112" type="deco/grass" x="2294.4" y="224">
+   <point/>
+  </object>
+  <object id="113" name="grass_113" type="deco/grass" x="2313.6" y="224">
+   <point/>
+  </object>
+  <object id="114" name="grass_114" type="deco/grass" x="2324.8" y="224">
+   <point/>
+  </object>
+  <object id="115" name="grass_115" type="deco/grass" x="2344" y="224">
+   <point/>
+  </object>
+  <object id="116" name="goal_116" type="level/goal" x="2328" y="224">
+   <point/>
+  </object>
+ </objectgroup>
+</map>

@@ -1,0 +1,32 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_door",
+   "origin": [
+    8,
+    24
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "width": 1,
+   "height": 3,
+   "density": 2,
+   "fixedRotation": true
+  },
+  "PrismaticJoint": {
+   "axis": [
+    0,
+    1
+   ],
+   "limit": true,
+   "lower": 0,
+   "upper": 3,
+   "motor": true,
+   "motorSpeed": -2,
+   "maxMotorForce": 600
+  }
+ }
+}

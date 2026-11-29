@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.props_shard",
+   "origin": [
+    4,
+    3
+   ],
+   "z": 1
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "width": 0.5,
+   "height": 0.375,
+   "density": 0.5,
+   "category": 8,
+   "mask": 1
+  },
+  "Shard": {}
+ }
+}
