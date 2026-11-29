@@ -81,21 +81,21 @@ It should be fast enough for production: many lights, hundreds of occluders, on 
   - static occluders sit in a uniform grid of segments;
   - dynamic ones are collected each frame;
   - each light asks only for the segments within its radius whose layers match its `shadowLayers`.
-- **Shadow technique** (per shadowed light, all into the lightmap):
-  1. set the alpha channel to 1 in the light's bounds;
-  2. multiply alpha by each shadow quad (silhouette edges extruded away from the light to past its radius) and by soft penumbra fins at silhouette vertices (vertex alpha 0 to 1, width from `sourceRadius`);
+- **Shadow technique** (per shadowed light, all into the lightmap, **scissored to the light's bounds** in lightmap pixels; S-05 found the scissor essential):
+  1. clear the alpha channel to 1 (`glColorMask(false, false, false, true)`, then a scissored `glClear`);
+  2. multiply alpha by each shadow quad (back edges extruded away from the light to 1.5 × its radius) and by soft penumbra fins at silhouette vertices (vertex alpha 0 to 1, width from `sourceRadius`);
   3. add the light with blend `(GL_DST_ALPHA, GL_ONE)`.
 
-  This needs no stencil, no depth texture and no float texture. Shadowed lights are batched by the order they are drawn in. Unshadowed lights skip steps 1–2.
+  That is two draws per shadowed light. It needs no stencil, no depth texture and no float texture. Unshadowed lights skip steps 1–2 and are drawn together in one call.
 - **Adapters:**
   - `OccludersFromColliders(world, layerMask)`: a system that adds and keeps `LightOccluder` boxes in step with colliders on those layers. Colliders without `Actor` are treated as static;
   - `Occluders.fromTileGrid(grid, layers)`: merged outlines of solid tiles as static polylines (a contour trace, so a wall of 50 tiles is a few long segments);
   - `Occluders.fromMapObjects(map, layerName)`: rectangles and polygons drawn in Tiled.
 - **Sprites:** sprites don't cast shadows automatically (non-goal). A game adds a `LightOccluder` shaped to the sprite's footprint.
 
-**Normal maps (I-730, after spike S-05 part 2):**
+**Normal maps (I-730; S-05 part 2: feasible, 0.12 ms for 2,000 sprites at 1080p on desktop):**
 - `Sprite.normalRegionId` / `normalRegion`, and normal tilesets for tile maps.
-- A render pass draws the normal-mapped layers' normal regions into a normal buffer, in the same order and positions as the world pass.
+- `SpriteRenderSystem` moves its bucketing and sorting into an early render pass, so the sort is shared. A render pass then draws the normal-mapped layers' normal regions into a normal buffer, in the same order and positions as the world pass.
 - The light shader reads it for N·L. Lights get a `height` (z) field.
 - **Format:** tangent-space normal maps, RGB = XYZ × 0.5 + 0.5, Y up (OpenGL convention), unfiltered for pixel art.
 - Off by default (`settings.normalMaps`). Sprites without a normal region use a flat normal.
@@ -286,11 +286,17 @@ package dev.ember2d.light;
 - **Unshadowed lights:** one draw call in total. CPU work is building 4 vertices per light.
 - **Shadowed lights:**
   - CPU: segments in range × silhouette test. Static segments come from the grid, so it doesn't scan the whole level. Shadow quads and fins go into one mesh per light.
-  - GPU: three small draws per shadowed light, inside the light's bounds.
+  - GPU: two draws per shadowed light, scissored to the light's bounds (without the scissor, overdraw dominated: S-05).
   - `maxShadowedLights` caps the cost.
 - **Fill rate:** the lightmap at ¼ scale is 1/16 of the pixels. HD games on phones should start at ½.
 - **No steady-state allocation:** meshes and arrays grow to their peak and are reused. Light sorting for budgets uses a reused int array.
-- **Benchmarks** (S-05, then I-740 as a dev scene `LightingBench`): 0, 16, 64 and 256 lights; 0, 8 and 32 shadowed; 0, 500 and 5,000 occluder segments; HD (1920×1080, `SMOOTH`) and pixel (320×180), desktop and the API 23 emulator. Report frame time, build time and draw calls. **Budgets are set from these numbers, not assumed** (REQ-PERF-012).
+- **Measured in S-05** (`spikes/S-05-lighting.md`, RTX 4070, scissor on):
+  - 64 lights with 32 shadowed at 1080p: 0.87 ms;
+  - a stress case of 64 shadowed lights testing 75,000 edges: 3.0 ms, of which 2.1 ms is CPU extrusion;
+  - pixel 320×180: 0.69 ms;
+  - the normal-buffer pass: 0.12 ms for 2,000 sprites;
+  - the API 23 emulator held 57 fps (display-capped).
+- **Benchmarks** (I-740 as a dev scene `LightingBench`): 0, 16, 64 and 256 lights; 0, 8 and 32 shadowed; 0, 500 and 5,000 occluder segments; HD (1920×1080, `SMOOTH`) and pixel (320×180), desktop and the API 23 emulator. Report frame time, build time and draw calls. **Budgets are set from these numbers, not assumed** (REQ-PERF-012).
 
 ## Worked example
 ```java
@@ -340,7 +346,7 @@ lighting.dispose();
    - passes see this frame's camera;
    - the GL state is restored after each pass;
    - a throwing pass is handled as specified in dev and release.
-10. **Android:** the lighting bench runs on the API 23 emulator, debug and release (R8), without GL errors. Shaders compile as GLSL ES 1.00.
+10. **Android:** the lighting bench runs on the API 23 emulator, debug and release (R8), without GL errors. Shaders compile as GLSL ES 1.00. The bench is also run on a real Android phone, and its numbers set the Android budgets.
 11. Benchmarks are recorded and budgets written into this spec.
 12. A demo uses it (see Risks/open questions), and the G-6 lighting chapter and wiki page are written from the delivered code.
 
@@ -374,9 +380,9 @@ lighting.dispose();
    - (d) light the RPG demo's cellar (pixel art) as the first user, with HD validated by the bench.
 
    **Chosen by the developer (2026-11-29): (d).** The RPG demo's cellar is the first scene lit, and HD is proven by the `LightingBench` scene at 1920×1080.
-2. **Spike S-05**, before I-710:
+2. **Spike S-05, done 2026-11-29: CPU extrusion is fast enough** (see `spikes/S-05-lighting.md`; per-light scissor required; a real phone is still needed to set the Android budgets, in I-740). The questions were:
    - **Part 1:** alpha-mask shadows with fins at 1080p and 320×180, 32 shadowed lights and 5,000 segments, on desktop and the API 23 emulator. Is CPU extrusion fast enough, or do we need GPU polar shadow maps?
    - **Part 2:** the normal-buffer pass. Its cost, and whether `SpriteRenderSystem` can redraw a layer range with normal regions without duplicating its sort.
-3. **8-bit lightmap precision with `MULTIPLY_2X`:** 7 effective bits can band in slow gradients. Mitigation: optional dithering in the light shader, checked in S-05.
+3. **8-bit lightmap precision with `MULTIPLY_2X`:** 7 effective bits can band in slow gradients. S-05 saw no banding at 1080p (looked at, not measured). Optional dithering in the light shader stays available if a game shows it.
 4. **`SMOOTH` mode with fractional scales:** the lightmap is sized from the world area in window pixels. Check for shimmer when the camera moves.
 5. **Dev-tools panel scope:** stats and toggles are in this spec. Editing lights live in the inspector already works through the component registry.
