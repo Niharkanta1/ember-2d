@@ -1,6 +1,6 @@
 # F-034 — Post-processing
 
-- Status: Draft, expanded to template depth (2026-11-29); waiting for the developer's approval
+- Status: Ready (approved by the developer 2026-11-29)
 - Phase: 6 (pulled in by the physics platformer demo, F-036)
 - Module / package: `ember-core` / `dev.ember2d.render.post`
 - Depends on: F-004 (renderer and its world image), F-031 (lighting is composited before post-processing)

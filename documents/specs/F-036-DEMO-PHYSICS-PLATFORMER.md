@@ -1,6 +1,6 @@
 # F-036 — Demo: physics platformer
 
-- Status: Draft, expanded to template depth (2026-11-29); waiting for the developer's approval
+- Status: Ready (approved by the developer 2026-11-29)
 - Phase: demos (ADR-018)
 - Module: `demos/demo-physics-platformer` (created with `./gradlew newGame`, F-027)
 - Depends on: F-032 (Box2D motor), F-033 (joints, water, breakables), F-031 (lighting), F-034 (post-processing),

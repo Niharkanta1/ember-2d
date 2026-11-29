@@ -36,11 +36,11 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-029 | Gold in Shadows demo | demos | `demos/demo-gold-in-shadows` | Ready (I-600 to I-660) |
 | F-030 | Field of view and fog | 6 | `kit-topdown` (`vision`) | Ready (I-610) |
 | F-031 | 2D lighting: ambient, point, spot and directional lights, occluders with soft shadows, normal maps; render-pass hook | 6 | `ember-core` (`ember.light`, `ember.render`) | Ready (I-700 to I-740; ADR-023) |
-| F-032 | Platformer motors: the motor seam and a Box2D motor | 6 | `kit-platformer`, new `kit-platformer-box2d` | Draft (S-06, I-800, I-820; ADR-024) |
-| F-033 | Box2D body API, joints, one-way fixtures, water and breakables | 6 | `ember-box2d` | Draft (I-810, I-830; ADR-024) |
-| F-034 | Post-processing: bloom, colour grading, vignette, god rays, chromatic aberration, film grain | 6 | `ember-core` (`ember.render.post`) | Draft (I-840; ADR-024) |
-| F-035 | Custom sprite materials: wind, dissolve, scroll, water and reflections | 6 | `ember-core` (`ember.render`) | Draft (I-850; ADR-024) |
-| F-036 | Physics platformer demo | demos | `demos/demo-physics-platformer` | Draft (I-860, I-870; ADR-024) |
+| F-032 | Platformer motors: the motor seam and a Box2D motor | 6 | `kit-platformer`, new `kit-platformer-box2d` | Ready (S-06, I-800, I-820; ADR-024) |
+| F-033 | Box2D body API, joints, one-way fixtures, water and breakables | 6 | `ember-box2d` | Ready (I-810, I-830; ADR-024) |
+| F-034 | Post-processing: bloom, colour grading, vignette, god rays, chromatic aberration, film grain | 6 | `ember-core` (`ember.render.post`) | Ready (I-840; ADR-024) |
+| F-035 | Custom sprite materials: wind, dissolve, scroll, water and reflections | 6 | `ember-core` (`ember.render`) | Ready (I-850; ADR-024) |
+| F-036 | Physics platformer demo | demos | `demos/demo-physics-platformer` | Ready (I-860, I-870; ADR-024) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

@@ -1,6 +1,6 @@
 # F-033 — Box2D body API, joints, one-way fixtures, water and breakables
 
-- Status: Draft, expanded to template depth (2026-11-29); waiting for the developer's approval
+- Status: Ready (approved by the developer 2026-11-29)
 - Phase: 6 (pulled in by the physics platformer demo, F-036)
 - Module / package: `ember-box2d` (`dev.ember2d.box2d`)
 - Depends on: F-006B (Box2D module), F-003 (ECS), F-019 (events)

@@ -1,11 +1,9 @@
 package dev.ember2d.kit.platformer;
 
 import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember2d.animation.AnimationStateMachine;
-import dev.ember2d.collision.Actor;
 import dev.ember2d.collision.Collision;
 import dev.ember2d.collision.Direction;
 import dev.ember2d.collision.MoveResult;
@@ -20,12 +18,13 @@ import dev.ember2d.render.Sprite;
 import java.util.Map;
 
 /**
- * Fixed-step platformer movement for every {@link PlatformerBody} with an {@code Actor} (F-015): accelerated running,
- * gravity with a faster fall, variable jump height, coyote time, jump buffering and drop-through on one-way platforms,
- * plus the optional air jumps, dash, wall slide, wall jump, ladders and platform momentum. Publishes {@link Jumped},
- * {@link Landed} and {@link Dashed}, flips the {@code Sprite} to the facing direction, and writes the state machine
- * parameters its definition declares ({@code grounded}, {@code speedX}, {@code velY}, {@code wallSliding},
- * {@code dashing}, {@code climbing}; triggers {@code airJump}, {@code wallJump}).
+ * Fixed-step platformer movement for every {@link PlatformerBody} moved by a {@link PlatformerMotor} (F-015, F-032;
+ * an {@code Actor} with the default {@link CollisionMotor}): accelerated running, gravity with a faster fall, variable
+ * jump height, coyote time, jump buffering and drop-through on one-way platforms, plus the optional air jumps, dash,
+ * wall slide, wall jump, ladders and platform momentum. Publishes {@link Jumped}, {@link Landed} and {@link Dashed},
+ * flips the {@code Sprite} to the facing direction, and writes the state machine parameters its definition declares
+ * ({@code grounded}, {@code speedX}, {@code velY}, {@code wallSliding}, {@code dashing}, {@code climbing}; triggers
+ * {@code airJump}, {@code wallJump}).
  */
 @PublicApi
 public final class PlatformerSystem extends EntitySystem {
@@ -33,24 +32,36 @@ public final class PlatformerSystem extends EntitySystem {
     private static final int DROP_TICKS = 6;
     private static final int PARAMETER_REFRESH_TICKS = 60;
 
-    private final Collision collision;
+    private final PlatformerMotor motor;
     private final Input input;
     private final EventBus events;
     private final Vector2 move = new Vector2();
-    private final Rectangle box = new Rectangle();
+    private final Vector2 ground = new Vector2();
     private final IntArray hits = new IntArray();
 
+    /** Moves bodies with the engine's kinematic collision (a {@link CollisionMotor}). */
     public PlatformerSystem(World world, Collision collision, Input input, EventBus events) {
-        super(Phase.FIXED, world.family(Transform.class, PlatformerBody.class, Actor.class));
-        this.collision = collision;
+        this(world, new CollisionMotor(collision), input, events);
+    }
+
+    /** Moves bodies through {@code motor}; the entities need its {@link PlatformerMotor#marker() marker} component. */
+    public PlatformerSystem(World world, PlatformerMotor motor, Input input, EventBus events) {
+        super(Phase.FIXED, world.family(Transform.class, PlatformerBody.class, motor.marker()));
+        this.motor = motor;
         this.input = input;
         this.events = events;
+        motor.attach(world);
+    }
+
+    /** The motor moving this system's bodies. */
+    public PlatformerMotor motor() {
+        return motor;
     }
 
     @Override
     protected void process(int entity, float delta) {
         PlatformerBody body = world().get(entity, PlatformerBody.class);
-        boolean grounded = collision.isTouching(entity, Direction.DOWN);
+        boolean grounded = motor.touching(entity, Direction.DOWN);
         body.ticksSinceGrounded = grounded ? 0 : Math.min(body.ticksSinceGrounded + 1, PlatformerBody.NEVER);
         if (grounded) {
             body.airJumpsLeft = body.airJumps;
@@ -65,8 +76,8 @@ public final class PlatformerSystem extends EntitySystem {
         }
         int wall = 0;
         if (body.wallSlide || body.wallJump) {
-            wall = collision.isTouching(entity, Direction.LEFT) ? -1
-                    : collision.isTouching(entity, Direction.RIGHT) ? 1 : 0;
+            wall = motor.touching(entity, Direction.LEFT) ? -1
+                    : motor.touching(entity, Direction.RIGHT) ? 1 : 0;
         }
         if (body.wallLockTicks > 0) {
             body.wallLockTicks--;
@@ -77,11 +88,11 @@ public final class PlatformerSystem extends EntitySystem {
         if (body.ladders) {
             updateClimbing(entity, body, grounded);
         } else {
-            body.climbing = false;
+            setClimbing(entity, body, false);
         }
 
         if (pressed && grounded && move.y < -0.5f && !body.climbing) {
-            world().get(entity, Actor.class).dropThroughTicks = DROP_TICKS;   // down + jump: drop through
+            motor.dropThrough(entity, DROP_TICKS);   // down + jump: drop through
             body.ticksSinceJumpPressed = PlatformerBody.NEVER;
         }
         if (body.dashCooldown > 0) {
@@ -131,11 +142,11 @@ public final class PlatformerSystem extends EntitySystem {
             body.vy = Math.max(body.vy, -body.wallSlideSpeed);
         }
 
-        MoveResult r = collision.moveAndSlide(entity, body.vx * delta, body.vy * delta);
+        MoveResult r = motor.moveAndSlide(entity, body.vx * delta, body.vy * delta, delta);
         if (r.hitY) {
             body.vy = 0f;
             if (body.climbing && move.y < 0f) {
-                body.climbing = false;   // climbed down to the ground
+                setClimbing(entity, body, false);   // climbed down to the ground
             }
         }
         if (r.hitX) {
@@ -145,7 +156,7 @@ public final class PlatformerSystem extends EntitySystem {
             body.dashCooldown = body.dashCooldownTicks;   // after the last dash tick's move: back to running speed
             body.vx = Math.signum(body.vx) * Math.min(Math.abs(body.vx), body.maxSpeed);
         }
-        boolean groundedAfter = collision.isTouching(entity, Direction.DOWN);
+        boolean groundedAfter = motor.touching(entity, Direction.DOWN);
         if (groundedAfter && !body.wasGrounded) {
             events.publish(new Landed(entity));
         }
@@ -160,7 +171,7 @@ public final class PlatformerSystem extends EntitySystem {
         }
         JumpKind kind;
         if (body.climbing) {
-            body.climbing = false;
+            setClimbing(entity, body, false);
             body.vy = body.jumpSpeed;
             kind = JumpKind.GROUND;
         } else if (body.ticksSinceGrounded <= body.coyoteTicks) {
@@ -190,20 +201,17 @@ public final class PlatformerSystem extends EntitySystem {
         events.publish(new Jumped(entity, kind));
     }
 
-    /** Adds the velocity of the moving platform the body stood on. */
+    /** Adds the velocity of the moving platform (or body) the character stood on. */
     private void inheritPlatform(int entity, PlatformerBody body) {
-        int below = world().get(entity, Actor.class).hitEntityY;
-        MovingPlatform platform = below == World.NONE ? null : world().get(below, MovingPlatform.class);
-        if (platform != null) {
-            body.vx += platform.velocityX();
-            body.vy += Math.max(0f, platform.velocityY());
-        }
+        motor.groundVelocity(entity, ground);
+        body.vx += ground.x;
+        body.vy += Math.max(0f, ground.y);
     }
 
     private void updateClimbing(int entity, PlatformerBody body, boolean grounded) {
         boolean onLadder = false;
         hits.clear();
-        collision.overlapBox(collision.bounds(entity, box), ~0, hits);
+        motor.overlapping(entity, hits);
         for (int i = 0; i < hits.size; i++) {
             if (world().has(hits.get(i), Ladder.class)) {
                 onLadder = true;
@@ -211,12 +219,24 @@ public final class PlatformerSystem extends EntitySystem {
             }
         }
         if (!onLadder) {
-            body.climbing = false;
+            setClimbing(entity, body, false);
         } else if (!body.climbing && !body.locked && Math.abs(move.y) > 0.5f && !(grounded && move.y < 0f)) {
-            body.climbing = true;
+            setClimbing(entity, body, true);
             body.vx = 0f;
             body.vy = 0f;
             body.jumpCutAvailable = false;
+        }
+    }
+
+    private void setClimbing(int entity, PlatformerBody body, boolean climbing) {
+        if (body.climbing == climbing) {
+            return;
+        }
+        body.climbing = climbing;
+        if (climbing) {
+            motor.beginClimb(entity);
+        } else {
+            motor.endClimb(entity);
         }
     }
 

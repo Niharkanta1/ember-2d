@@ -161,6 +161,15 @@ class PlatformerSystemTest {
 
     @Test
     void withEveryOptionOffTheMovementIsExactlyLevelOnes() throws Exception {
+        replayLevelOneTrace(false);
+    }
+
+    @Test
+    void anExplicitCollisionMotorReplaysTheSameTrace() throws Exception {
+        replayLevelOneTrace(true);   // F-032: the motor seam changes nothing
+    }
+
+    private void replayLevelOneTrace(boolean explicitMotor) throws Exception {
         TileGrid g = new TileGrid(60, 12, 1f, 1f);
         for (int x = 0; x < 60; x++) {
             if (x < 20 || x > 22) {
@@ -180,7 +189,8 @@ class PlatformerSystemTest {
         Script s = new Script();
         Collision c = new Collision(w, bus);
         c.addTileGrid(g, 0);
-        w.addSystem(new PlatformerSystem(w, c, s.input(), bus));
+        w.addSystem(explicitMotor ? new PlatformerSystem(w, new CollisionMotor(c), s.input(), bus)
+                : new PlatformerSystem(w, c, s.input(), bus));
         w.addSystem(new CollisionSystem(w, c));
         int e = w.create();
         w.add(e, Transform.class).teleport(3f, 1f);

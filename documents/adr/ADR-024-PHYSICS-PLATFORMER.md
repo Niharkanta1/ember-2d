@@ -1,6 +1,6 @@
 # ADR-024: Physics platformers through a motor seam and a Box2D bridge module
 
-- Status: Proposed (2026-11-29), waiting for the developer's approval
+- Status: Accepted (2026-11-29, approved by the developer)
 - Date: 2026-11-29
 - Context:
   - The developer wants a physics 2D platformer with beautiful lighting and environment. The hero should:

@@ -1,6 +1,6 @@
 # F-035 — Custom sprite materials
 
-- Status: Draft, expanded to template depth (2026-11-29); waiting for the developer's approval
+- Status: Ready (approved by the developer 2026-11-29)
 - Phase: 6 (pulled in by the physics platformer demo, F-036)
 - Module / package: `ember-core` / `dev.ember2d.render` (extends F-026's sprite materials)
 - Depends on: F-004 (sprites, layers), F-026 (built-in material effects), F-008 (assets, hot reload), F-031 (render

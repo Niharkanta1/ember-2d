@@ -14,10 +14,16 @@ import com.badlogic.gdx.physics.box2d.FixtureDef;
 import com.badlogic.gdx.physics.box2d.Manifold;
 import com.badlogic.gdx.physics.box2d.PolygonShape;
 import com.badlogic.gdx.physics.box2d.Shape;
+import com.badlogic.gdx.physics.box2d.WorldManifold;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.IntSet;
+import com.badlogic.gdx.utils.ObjectMap;
+import com.badlogic.gdx.utils.ObjectSet;
+import dev.ember2d.collision.RayHit;
 import dev.ember2d.collision.TileGrid;
 import dev.ember2d.collision.TriggerEntered;
 import dev.ember2d.collision.TriggerExited;
@@ -56,7 +62,21 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
     private final List<Body> tileBodies = new ArrayList<>();
     private final List<Object> pending = new ArrayList<>();
     private final Vector2 tmp = new Vector2();
+    private final Vector2 tmp2 = new Vector2();
+    /** One-way contacts that started as "passing": they stay off until the bodies separate. */
+    private final ObjectMap<Fixture, ObjectSet<Fixture>> passing = new ObjectMap<>();
+    private final IntIntMap dropping = new IntIntMap();
+    private final IntSet queryFound = new IntSet();
+    private long steps;
     private boolean disposed;
+
+    /** Marks one-way fixtures (their user data). */
+    static final Object ONE_WAY = new Object() {
+        @Override
+        public String toString() {
+            return "oneWay";
+        }
+    };
 
     public Box2dSystem(World world, EventBus events, Time time, float gravityX, float gravityY) {
         super(Phase.FIXED, world.family(Transform.class, RigidBody.class));
@@ -75,8 +95,8 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
     }
 
     /**
-     * Adds the grid's solid cells as static boxes, one per run of solid cells in a row (one-way cells are left out).
-     * Tile bodies produce no contact events.
+     * Adds the grid's solid cells as static boxes, one per run of solid cells in a row; runs of one-way cells become
+     * one-way fixtures (F-033). Tile bodies produce no contact events.
      */
     public void addTileGrid(TileGrid grid) {
         Objects.requireNonNull(grid, "grid");
@@ -88,12 +108,13 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
             for (int y = 0; y < grid.height(); y++) {
                 int x = 0;
                 while (x < grid.width()) {
-                    if (!grid.solid(x, y) || grid.oneWay(x, y)) {
+                    if (!grid.solid(x, y) && !grid.oneWay(x, y)) {
                         x++;
                         continue;
                     }
+                    boolean oneWay = grid.oneWay(x, y);
                     int start = x;
-                    while (x < grid.width() && grid.solid(x, y) && !grid.oneWay(x, y)) {
+                    while (x < grid.width() && oneWay == grid.oneWay(x, y) && (oneWay || grid.solid(x, y))) {
                         x++;
                     }
                     BodyDef def = new BodyDef();
@@ -101,7 +122,11 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
                     def.position.set((start + x) * cw / 2f, (y + 0.5f) * ch);
                     Body body = physics.createBody(def);
                     box.setAsBox((x - start) * cw / 2f, ch / 2f);
-                    body.createFixture(box, 0f).setFriction(0.6f);
+                    Fixture fixture = body.createFixture(box, 0f);
+                    fixture.setFriction(0.6f);
+                    if (oneWay) {
+                        fixture.setUserData(ONE_WAY);
+                    }
                     tileBodies.add(body);
                 }
             }
@@ -150,6 +175,8 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         }
 
         physics.step(time.fixedDelta(), VELOCITY_ITERATIONS, POSITION_ITERATIONS);
+        steps++;
+        countDownDrops();
 
         for (IntMap.Entry<Body> e : bodies) {
             Body body = e.value;
@@ -171,7 +198,7 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         def.type = switch (rb.type) {
             case STATIC -> BodyDef.BodyType.StaticBody;
             case KINEMATIC -> BodyDef.BodyType.KinematicBody;
-            case DYNAMIC -> BodyDef.BodyType.DynamicBody;
+            case DYNAMIC -> rb.kinematicOverride ? BodyDef.BodyType.KinematicBody : BodyDef.BodyType.DynamicBody;
         };
         def.position.set(t.position);
         def.angle = t.rotation * MathUtils.degreesToRadians;
@@ -193,7 +220,18 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
             shape = circle;
         } else {
             PolygonShape box = new PolygonShape();
-            box.setAsBox(rb.width / 2f, rb.height / 2f, rb.offset, 0f);
+            float hw = rb.width / 2f;
+            float hh = rb.height / 2f;
+            float c = Math.min(rb.chamfer, Math.min(hw, hh) * 0.9f);
+            if (c > 0f) {
+                float ox = rb.offset.x;
+                float oy = rb.offset.y;
+                box.set(new float[] {
+                    ox - hw + c, oy - hh, ox + hw - c, oy - hh, ox + hw, oy - hh + c, ox + hw, oy + hh - c,
+                    ox + hw - c, oy + hh, ox - hw + c, oy + hh, ox - hw, oy + hh - c, ox - hw, oy - hh + c});
+            } else {
+                box.setAsBox(hw, hh, rb.offset, 0f);
+            }
             shape = box;
         }
         try {
@@ -206,7 +244,10 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
             fd.filter.categoryBits = (short) rb.category;
             fd.filter.maskBits = (short) rb.mask;
             fd.filter.groupIndex = (short) rb.group;
-            body.createFixture(fd);
+            Fixture fixture = body.createFixture(fd);
+            if (rb.oneWay) {
+                fixture.setUserData(ONE_WAY);
+            }
         } finally {
             shape.dispose();
         }
@@ -217,8 +258,12 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
 
     private void destroy(int entity) {
         Body body = bodies.remove(entity);
+        dropping.remove(entity, 0);
         if (body == null) {
             return;
+        }
+        for (Fixture f : body.getFixtureList()) {
+            forgetPassing(f);
         }
         RigidBody rb = world().isAlive(entity) ? world().get(entity, RigidBody.class) : null;
         if (rb != null && rb.body == body) {
@@ -250,6 +295,201 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         return false;
     }
 
+    // ---- body API (F-033) ----
+
+    /** How many steps the world has taken; contacts and positions change only when this does. */
+    public long steps() {
+        return steps;
+    }
+
+    /** Fills {@code out} with the entity's touching contacts after the last step; returns how many. */
+    public int contacts(int entity, ContactList out) {
+        out.clear();
+        Body body = disposed ? null : bodies.get(entity);
+        if (body == null) {
+            return 0;
+        }
+        for (Contact contact : physics.getContactList()) {
+            if (!contact.isTouching() || !contact.isEnabled()) {
+                continue;
+            }
+            Fixture fa = contact.getFixtureA();
+            Fixture fb = contact.getFixtureB();
+            boolean isA = fa.getBody() == body;
+            if (!isA && fb.getBody() != body) {
+                continue;
+            }
+            if (fa.isSensor() || fb.isSensor()) {
+                continue;
+            }
+            Fixture otherFixture = isA ? fb : fa;
+            Body other = otherFixture.getBody();
+            WorldManifold m = contact.getWorldManifold();
+            Vector2 n = m.getNormal();   // from A to B
+            float nx = isA ? -n.x : n.x;
+            float ny = isA ? -n.y : n.y;
+            float px;
+            float py;
+            int points = m.getNumberOfContactPoints();
+            if (points == 0) {
+                px = body.getPosition().x;
+                py = body.getPosition().y;
+            } else {
+                Vector2[] ps = m.getPoints();
+                px = points == 2 ? (ps[0].x + ps[1].x) / 2f : ps[0].x;
+                py = points == 2 ? (ps[0].y + ps[1].y) / 2f : ps[0].y;
+            }
+            Vector2 v = other.getLinearVelocityFromWorldPoint(tmp2.set(px, py));
+            boolean dynamic = other.getType() == BodyDef.BodyType.DynamicBody;
+            out.add(entityOf(other), nx, ny, px, py, v.x, v.y, dynamic ? other.getMass() : 0f, dynamic,
+                    otherFixture.getUserData() == ONE_WAY);
+        }
+        return out.size();
+    }
+
+    /**
+     * Adds the entities whose fixtures' bounding boxes overlap the area and whose category matches {@code mask}
+     * (each once; tiles not included). Returns how many were added.
+     */
+    public int queryBox(float x0, float y0, float x1, float y1, int mask, IntArray out) {
+        if (disposed) {
+            return 0;
+        }
+        int before = out.size;
+        queryFound.clear();
+        physics.QueryAABB(fixture -> {
+            int e = entityOf(fixture.getBody());
+            if (e != World.NONE && (fixture.getFilterData().categoryBits & mask) != 0 && queryFound.add(e)) {
+                out.add(e);
+            }
+            return true;
+        }, Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1));
+        return out.size - before;
+    }
+
+    /**
+     * The closest non-sensor fixture along the ray whose category matches {@code mask}. Tiles always count (reported
+     * with {@code tile = true}).
+     */
+    public boolean raycast(float x0, float y0, float x1, float y1, int mask, RayHit out) {
+        if (disposed || (x0 == x1 && y0 == y1)) {
+            return false;
+        }
+        boolean[] hit = {false};
+        float length = (float) Math.hypot(x1 - x0, y1 - y0);
+        physics.rayCast((fixture, point, normal, fraction) -> {
+            if (fixture.isSensor()) {
+                return -1f;
+            }
+            int e = entityOf(fixture.getBody());
+            if (e != World.NONE && (fixture.getFilterData().categoryBits & mask) == 0) {
+                return -1f;
+            }
+            hit[0] = true;
+            out.entity = e;
+            out.tile = e == World.NONE;
+            out.x = point.x;
+            out.y = point.y;
+            out.normalX = normal.x;
+            out.normalY = normal.y;
+            out.distance = fraction * length;
+            return fraction;   // keep looking for something closer
+        }, tmp.set(x0, y0), tmp2.set(x1, y1));
+        return hit[0];
+    }
+
+    /** One-way fixtures let the entity's body through for the next {@code ticks} steps (drop through a platform). */
+    public void dropThrough(int entity, int ticks) {
+        if (ticks > 0) {
+            dropping.put(entity, ticks);
+        }
+    }
+
+    private void countDownDrops() {
+        if (dropping.size == 0) {
+            return;
+        }
+        IntIntMap.Entries entries = dropping.entries();
+        while (entries.hasNext) {
+            IntIntMap.Entry e = entries.next();
+            if (e.value <= 1) {
+                entries.remove();
+            } else {
+                dropping.put(e.key, e.value - 1);
+            }
+        }
+    }
+
+    static int entityOf(Body body) {
+        return body.getUserData() instanceof Integer e ? e : World.NONE;
+    }
+
+    private boolean isPassing(Fixture a, Fixture b) {
+        ObjectSet<Fixture> set = passing.get(a);
+        return set != null && set.contains(b);
+    }
+
+    private void markPassing(Fixture a, Fixture b) {
+        ObjectSet<Fixture> set = passing.get(a);
+        if (set == null) {
+            set = new ObjectSet<>(4);
+            passing.put(a, set);
+        }
+        set.add(b);
+    }
+
+    private void unmarkPassing(Fixture a, Fixture b) {
+        ObjectSet<Fixture> set = passing.get(a);
+        if (set != null) {
+            set.remove(b);
+            if (set.isEmpty()) {
+                passing.remove(a);
+            }
+        }
+    }
+
+    private void forgetPassing(Fixture f) {
+        passing.remove(f);
+        for (ObjectSet<Fixture> set : passing.values()) {
+            set.remove(f);
+        }
+    }
+
+    /**
+     * The one-way rule: the contact is solid only when the other body is above the platform surface (the normal
+     * from the platform points along its up vector) and not moving up through it. A contact that starts as passing
+     * stays off until the bodies separate, so nothing is snapped up halfway through.
+     */
+    private void oneWay(Contact contact, Fixture platform, Fixture other, boolean platformIsA) {
+        if (isPassing(platform, other)) {
+            contact.setEnabled(false);
+            return;
+        }
+        int e = entityOf(other.getBody());
+        if (e != World.NONE && dropping.containsKey(e)) {
+            markPassing(platform, other);
+            contact.setEnabled(false);
+            return;
+        }
+        Body pb = platform.getBody();
+        float angle = pb.getAngle();
+        float upX = -MathUtils.sin(angle);
+        float upY = MathUtils.cos(angle);
+        Vector2 n = contact.getWorldManifold().getNormal();
+        float nx = platformIsA ? n.x : -n.x;   // from the platform to the other body
+        float ny = platformIsA ? n.y : -n.y;
+        Body ob = other.getBody();
+        Vector2 vo = ob.getLinearVelocity();
+        float vox = vo.x;
+        float voy = vo.y;
+        Vector2 vp = pb.getLinearVelocityFromWorldPoint(ob.getWorldCenter());
+        float rising = (vox - vp.x) * upX + (voy - vp.y) * upY;
+        if (nx * upX + ny * upY < 0.7f || rising > 0.5f) {
+            markPassing(platform, other);
+            contact.setEnabled(false);
+        }
+    }
+
     /** Visits every body, including tile bodies (debug drawing). */
     void forEachBody(Consumer<Body> visitor) {
         if (disposed) {
@@ -277,6 +517,8 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         }
         bodies.clear();
         tileBodies.clear();
+        passing.clear();
+        dropping.clear();
         pending.clear();
         physics.dispose();
     }
@@ -297,6 +539,8 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
 
         @Override
         public void endContact(Contact contact) {
+            unmarkPassing(contact.getFixtureA(), contact.getFixtureB());
+            unmarkPassing(contact.getFixtureB(), contact.getFixtureA());
             record(contact, false);
         }
 
@@ -322,6 +566,13 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
 
         @Override
         public void preSolve(Contact contact, Manifold oldManifold) {
+            Fixture fa = contact.getFixtureA();
+            Fixture fb = contact.getFixtureB();
+            if (fa.getUserData() == ONE_WAY && fb.getUserData() != ONE_WAY) {
+                oneWay(contact, fa, fb, true);
+            } else if (fb.getUserData() == ONE_WAY && fa.getUserData() != ONE_WAY) {
+                oneWay(contact, fb, fa, false);
+            }
         }
 
         @Override

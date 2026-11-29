@@ -1,0 +1,15 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember2D bridge: the platformer kit moved by Box2D (F-032, ADR-024).'
+
+dependencies {
+    api project(':kits:kit-platformer')
+    api project(':ember-box2d')
+
+    testImplementation testFixtures(project(':ember-core'))
+    // The tests step real Box2D worlds headless, as ember-box2d's do.
+    testRuntimeOnly variantOf(libs.gdx.box2d.platform) { classifier('natives-desktop') }
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

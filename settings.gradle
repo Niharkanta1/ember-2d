@@ -29,6 +29,7 @@ include 'kits:kit-bullets'
 include 'kits:kit-platformer'
 include 'kits:kit-topdown'
 include 'kits:kit-novel'
+include 'kits:kit-platformer-box2d'   // bridge: the platformer kit on Box2D (ADR-024)
 
 // Demos (other demos are added in their phase)
 include 'demos:demo-platformer:core'

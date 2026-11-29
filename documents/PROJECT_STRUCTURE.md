@@ -17,6 +17,7 @@ ember2d/
 │   ├── kit-common/              # shared: health, damage, triggers, pools, spawners, DialogueRunner (Ink)
 │   ├── kit-bullets/             # shared: data-oriented bullets and patterns
 │   ├── kit-platformer/          # genre
+│   ├── kit-platformer-box2d/    # bridge: the platformer kit on Box2D (ADR-024)
 │   ├── kit-topdown/             # genre: movement + packages shooter, rpg
 │   └── kit-novel/               # genre: visual novel staging and reader features
 ├── demos/                       # each demo doubles as a project template

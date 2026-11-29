@@ -3,6 +3,7 @@ package dev.ember2d.box2d;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
+import com.badlogic.gdx.physics.box2d.BodyDef;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.ecs.Transform;
 
@@ -33,6 +34,16 @@ public final class RigidBody {
     /** Reports overlaps as {@code TriggerEntered}/{@code TriggerExited}; never pushes or is pushed. */
     public boolean sensor;
     public boolean fixedRotation;
+    /**
+     * Boxes only: cuts this much off each corner (world units), so the body slides over seams and ledges instead of
+     * catching on them (F-033). 0 = a plain box.
+     */
+    public float chamfer;
+    /**
+     * Solid only from above (F-033): bodies below it, or moving up through it, pass. Rotates with the body.
+     * See {@link Box2dSystem#dropThrough}.
+     */
+    public boolean oneWay;
     /** Continuous collision for fast bodies, so they don't pass through thin walls. */
     public boolean bullet;
     public float gravityScale = 1f;
@@ -51,6 +62,7 @@ public final class RigidBody {
     // Runtime, set by Box2dSystem.
     Body body;
     Transform transform;
+    boolean kinematicOverride;
 
     /** True once {@link Box2dSystem} has made the body. */
     public boolean hasBody() {
@@ -123,6 +135,41 @@ public final class RigidBody {
             transform.rotation = degrees;
             transform.previousRotation = degrees;
         }
+    }
+
+    /** Scales the world's gravity for this body (0 = no gravity). Before the body exists: sets the field. */
+    public void setGravityScale(float scale) {
+        gravityScale = scale;
+        if (body != null) {
+            body.setGravityScale(scale);
+            body.setAwake(true);
+        }
+    }
+
+    /**
+     * Switches a dynamic body to kinematic (moved only by its velocity, ignores forces and gravity: climbing,
+     * cutscenes) and back. Static bodies do not change.
+     */
+    public void setKinematic(boolean kinematic) {
+        if (type == BodyType.STATIC) {
+            return;
+        }
+        if (body != null) {
+            body.setType(kinematic ? BodyDef.BodyType.KinematicBody
+                    : type == BodyType.KINEMATIC ? BodyDef.BodyType.KinematicBody : BodyDef.BodyType.DynamicBody);
+            body.setAwake(true);
+        }
+        kinematicOverride = kinematic;
+    }
+
+    /** True while {@link #setKinematic} has switched the body to kinematic. */
+    public boolean kinematicOverride() {
+        return kinematicOverride;
+    }
+
+    /** The body's mass (density x area); 0 for static and kinematic bodies and before the body exists. */
+    public float mass() {
+        return body == null ? 0f : body.getMass();
     }
 
     /** False when the body is asleep (at rest); also false before it exists. */

@@ -70,6 +70,15 @@ public final class PlatformerBody {
     /** Jumping off a {@link MovingPlatform} adds its velocity. */
     public boolean inheritPlatformVelocity;
 
+    /** Physics motors only (F-032): the character's mass, for pushing and being pushed. */
+    public float mass = 1f;
+    /** Physics motors only: the heaviest body the character can push; heavier ones block it. */
+    public float maxPushMass = 6f;
+    /** Physics motors only: the steepest slope, in degrees, that counts as ground. */
+    public float maxGroundAngle = 50f;
+    /** Physics motors only: how far down the character snaps to the ground when walking off a step or down a slope. */
+    public float snapDistance = 0.25f;
+
     /** Horizontal speed (runtime). */
     public float vx;
     /** Vertical speed (runtime). */

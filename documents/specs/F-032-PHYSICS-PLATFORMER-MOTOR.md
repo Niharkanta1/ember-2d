@@ -1,6 +1,6 @@
 # F-032 — Platformer motors: kinematic and Box2D
 
-- Status: Draft, expanded to template depth (2026-11-29); waiting for the developer's approval
+- Status: Ready (approved by the developer 2026-11-29)
 - Phase: 6 (pulled in by the physics platformer demo, F-036)
 - Module / package: `kit-platformer` (`dev.ember2d.kit.platformer`: the seam); new module `kit-platformer-box2d` (`dev.ember2d.kit.platformer.box2d`) (ADR-024)
 - Depends on: F-015 (platformer kit), F-006B and F-033 (Box2D and its body API)
@@ -43,10 +43,12 @@ inside the Box2D world. In the Box2D world the hero:
 - **Walls:** contacts whose normal is within 20° of horizontal.
 - **One-way platforms:** one-way fixtures (F-033) ignore the hero from below and while dropping through.
 - **Pushing:** the hero's mass is `PlatformerBody.mass` (default 1, crates about 0.5 to 3). Heavy crates slow the
-  hero; the kit's acceleration is applied as a force capped by `maxPushForce`, so a 10-tonne block doesn't move.
+  hero by the mass ratio (a crate twice as heavy moves at half speed); bodies heavier than `maxPushMass` block the
+  hero, so a 10-tonne block doesn't move.
 - **Knockback and explosions:** impulses applied to the hero's body (F-033) add to the kit's velocity for
   `knockbackTicks`.
-- **Ladders and ropes:** while climbing, the motor switches the body to kinematic and moves it along the ladder.
+- **Ladders and ropes:** while climbing, the body stays dynamic (gravity is already off) and moves at the climb
+  velocity, so floors still stop it.
   Grabbing a rope (`Grabbable`, F-033) attaches a revolute joint to the rope segment. Jumping or dropping lets go,
   keeping the swing's velocity.
 
@@ -75,7 +77,8 @@ package dev.ember2d.kit.platformer;
 
 @PublicApi public interface PlatformerMotor {
     Class<?> marker();                                          // Actor.class or RigidBody.class
-    void moveAndSlide(int entity, float dx, float dy, float delta, MoveResult out);
+    MoveResult moveAndSlide(int entity, float dx, float dy, float delta);   // valid until the next call
+    default void attach(World world) { }                        // called by PlatformerSystem
     boolean touching(int entity, Direction side);
     int groundEntity(int entity);                               // World.NONE in the air
     Vector2 groundVelocity(int entity, Vector2 out);
@@ -92,7 +95,7 @@ public final class PlatformerSystem extends EntitySystem {
 }
 // PlatformerBody gains (used by Box2dMotor; ignored by CollisionMotor):
 public float mass = 1f;            // pushing weight
-public float maxPushForce = 30f;   // caps the force pushing heavy things
+public float maxPushMass = 6f;     // the heaviest body the hero can push
 public float maxGroundAngle = 50f;
 public float snapDistance = 0.25f; // world units
 ```
@@ -168,6 +171,25 @@ A level can mix motors: the hero on `Box2dMotor`, patrolling enemies on `Collisi
   - one-way platforms;
   - a corner-catch grid of 1-tile steps.
 - **Manual:** the demo levels with keyboard and pad.
+
+## Change notes (I-800 to I-820, 2026-11-29)
+Implemented with these differences, from spike S-06 (`spikes/S-06-physics-platformer.md`):
+1. **`maxPushForce` became `maxPushMass`:** pushing slows by the mass ratio up to that mass, and heavier bodies block.
+   A force cap made light crates feel sticky.
+2. **Climbing keeps the body dynamic,** not kinematic: kinematic bodies pass through static floors, so the hero could
+   not climb down onto the ground.
+3. **`moveAndSlide` returns the `MoveResult`** (valid until the next call) instead of filling one, as `Collision` does.
+   Motors get the world through a default `attach(World)`.
+4. **Knockback:** set the `PlatformerBody`'s `vx`/`vy`. Impulses on the hero's body are replaced by the kit's velocity
+   on the next step, so there is no `knockbackTicks`.
+5. **Rope grabbing** comes with the joints in I-830 (`Grabbable`, F-033).
+6. **Also in I-810, in `ember-box2d`:**
+   - `RigidBody.chamfer` (cut box corners);
+   - `ContactList.otherMass`, `otherDynamic` and `otherOneWay`;
+   - `Box2dSystem.steps()`.
+
+   The velocity, impulse and force methods already existed on `RigidBody` (F-006B); `setGravityScale`,
+   `setKinematic` and `mass` were added there too, not on `Box2dSystem`.
 
 ## Risks/open questions
 1. **Feel parity with the kinematic motor:** S-06 answers it.

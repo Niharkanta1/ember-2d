@@ -1,0 +1,2008 @@
+{
+"automappingRulesFile": "",
+"commands": [],
+"extensionsPath": "extensions",
+"folders": [
+	"."
+],
+"propertyTypes": [
+	{
+		"id": 1,
+		"name": "Sprite",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "tint",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "visible",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "layer",
+				"type": "string",
+				"value": "world"
+			},
+			{
+				"name": "z",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "flash",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "flashColor",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "outline",
+				"type": "color",
+				"value": "#00000000"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"name": "Text",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "text",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "color",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "scale",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "align",
+				"type": "string",
+				"propertyType": "TextAlign",
+				"value": "LEFT"
+			},
+			{
+				"name": "wrapWidth",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "layer",
+				"type": "string",
+				"value": "world"
+			}
+		]
+	},
+	{
+		"id": 3,
+		"name": "Collider",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "layer",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "mask",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "trigger",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 4,
+		"name": "Actor",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "dropThroughTicks",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "hitX",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "hitY",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "hitEntityX",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "hitEntityY",
+				"type": "int",
+				"value": -1
+			}
+		]
+	},
+	{
+		"id": 5,
+		"name": "Solid",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "oneWay",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 6,
+		"name": "Animator",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "speed",
+				"type": "float",
+				"value": 1
+			}
+		]
+	},
+	{
+		"id": 7,
+		"name": "AnimationStateMachine",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
+	},
+	{
+		"id": 8,
+		"name": "ParticleSource",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "effect",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "offsetX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "offsetY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "despawnWhenDone",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "finished",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 9,
+		"name": "Health",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "max",
+				"type": "int",
+				"value": 3
+			},
+			{
+				"name": "current",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "invulnerableSeconds",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "damageMultiplier",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "destroyOnDeath",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "invulnerableLeft",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "dead",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 10,
+		"name": "Team",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "id",
+				"type": "int",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 11,
+		"name": "Hitbox",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "damage",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "knockback",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "active",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "activeSeconds",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "destroyOnHit",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "activation",
+				"type": "int",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 12,
+		"name": "Hurtbox",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
+	},
+	{
+		"id": 13,
+		"name": "Lifetime",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "seconds",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "left",
+				"type": "float",
+				"value": -1
+			}
+		]
+	},
+	{
+		"id": 14,
+		"name": "TriggerZone",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "tag",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "team",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "once",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "fired",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 15,
+		"name": "Spawner",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "prefab",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "interval",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "burst",
+				"type": "int",
+				"value": 1
+			},
+			{
+				"name": "total",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "maxAlive",
+				"type": "int",
+				"value": 5
+			},
+			{
+				"name": "delay",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "waitFor",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "offsetX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "offsetY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "started",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "wait",
+				"type": "float",
+				"value": -1
+			},
+			{
+				"name": "spawned",
+				"type": "int",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 16,
+		"name": "HitFlash",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "seconds",
+				"type": "float",
+				"value": 0.10000000149011612
+			},
+			{
+				"name": "color",
+				"type": "color",
+				"value": "#ffffffff"
+			},
+			{
+				"name": "left",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 17,
+		"name": "BulletTarget",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "radius",
+				"type": "float",
+				"value": 0.25
+			},
+			{
+				"name": "grazeRadius",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "offsetX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "offsetY",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 18,
+		"name": "TopDownBody",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "maxSpeed",
+				"type": "float",
+				"value": 6
+			},
+			{
+				"name": "acceleration",
+				"type": "float",
+				"value": 60
+			},
+			{
+				"name": "friction",
+				"type": "float",
+				"value": 50
+			},
+			{
+				"name": "knockbackDecay",
+				"type": "float",
+				"value": 30
+			},
+			{
+				"name": "knockbackScale",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "flipSprite",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "gridStep",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "stepsPerSecond",
+				"type": "float",
+				"value": 6
+			},
+			{
+				"name": "tileSize",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "vx",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "vy",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "knockbackX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "knockbackY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "facingX",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "facingY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "moving",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "locked",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "useInput",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "moveX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "moveY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "stepLeft",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "stepX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "stepY",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 19,
+		"name": "Steering",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "mode",
+				"type": "string",
+				"propertyType": "Mode",
+				"value": "FOLLOW_PATH"
+			},
+			{
+				"name": "targetX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "targetY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "arriveRadius",
+				"type": "float",
+				"value": 0.30000001192092896
+			},
+			{
+				"name": "slowRadius",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "fleeRadius",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "sight",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "repathSeconds",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "pathFound",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "repathLeft",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "waypoint",
+				"type": "int",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 20,
+		"name": "Aim",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "axis",
+				"type": "string",
+				"value": "aim"
+			},
+			{
+				"name": "mouse",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "aimX",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "aimY",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "angle",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "aimed",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 21,
+		"name": "Weapon",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "weapon",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "fireAction",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "reloadAction",
+				"type": "string",
+				"value": ""
+			},
+			{
+				"name": "trigger",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "cooldown",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "ammo",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "reloadLeft",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "reloading",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "wasPulled",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 22,
+		"name": "Viewer",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "angle",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "eyeY",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 23,
+		"name": "HiddenInFog",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "radius",
+				"type": "float",
+				"value": 0.4000000059604645
+			},
+			{
+				"name": "centerY",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "inView",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "known",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 24,
+		"name": "Hero",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "keys",
+				"type": "int",
+				"value": 0
+			},
+			{
+				"name": "hitLeft",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "deadFor",
+				"type": "float",
+				"value": -1
+			},
+			{
+				"name": "gun",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "leftHand",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "rightHand",
+				"type": "int",
+				"value": -1
+			},
+			{
+				"name": "reloadIcon",
+				"type": "int",
+				"value": -1
+			}
+		]
+	},
+	{
+		"id": 25,
+		"name": "GoldCamera",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "smoothing",
+				"type": "float",
+				"value": 8
+			},
+			{
+				"name": "lookAhead",
+				"type": "float",
+				"value": 0.15000000596046448
+			},
+			{
+				"name": "shakeStrength",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "shakeSeconds",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "shakeLeft",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 26,
+		"name": "Creature",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "kind",
+				"type": "string",
+				"value": "rat"
+			},
+			{
+				"name": "gold",
+				"type": "int",
+				"value": 5
+			},
+			{
+				"name": "patrol",
+				"type": "string",
+				"value": ""
+			}
+		]
+	},
+	{
+		"id": 27,
+		"name": "Pickup",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "kind",
+				"type": "string",
+				"value": "coin"
+			},
+			{
+				"name": "amount",
+				"type": "int",
+				"value": 10
+			},
+			{
+				"name": "delay",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "vx",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "vy",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 28,
+		"name": "Chest",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "open",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 29,
+		"name": "SpikeTrap",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "phase",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "up",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 30,
+		"name": "ExitDoor",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "locked",
+				"type": "bool",
+				"value": true
+			},
+			{
+				"name": "open",
+				"type": "bool",
+				"value": false
+			}
+		]
+	},
+	{
+		"id": 31,
+		"name": "TextAlign",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"LEFT",
+			"CENTER",
+			"RIGHT"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 32,
+		"name": "Mode",
+		"type": "enum",
+		"storageType": "string",
+		"values": [
+			"NONE",
+			"SEEK",
+			"FLEE",
+			"ARRIVE",
+			"FOLLOW_PATH"
+		],
+		"valuesAsFlags": false
+	},
+	{
+		"id": 33,
+		"name": "camera",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "GoldCamera",
+				"type": "class",
+				"propertyType": "GoldCamera",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 34,
+		"name": "chest",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Chest",
+				"type": "class",
+				"propertyType": "Chest",
+				"value": {}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.4000000059604645,
+					"centerY": 0.5
+				}
+			}
+		]
+	},
+	{
+		"id": 35,
+		"name": "enemy/cultist",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Creature",
+				"type": "class",
+				"propertyType": "Creature",
+				"value": {
+					"kind": "cultist",
+					"gold": 25
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"layer": 2,
+					"mask": 9
+				}
+			},
+			{
+				"name": "Actor",
+				"type": "class",
+				"propertyType": "Actor",
+				"value": {}
+			},
+			{
+				"name": "TopDownBody",
+				"type": "class",
+				"propertyType": "TopDownBody",
+				"value": {
+					"maxSpeed": 1.75,
+					"knockbackDecay": 12
+				}
+			},
+			{
+				"name": "Steering",
+				"type": "class",
+				"propertyType": "Steering",
+				"value": {
+					"mode": "NONE",
+					"repathSeconds": 0.4000000059604645
+				}
+			},
+			{
+				"name": "Health",
+				"type": "class",
+				"propertyType": "Health",
+				"value": {
+					"max": 6,
+					"invulnerableSeconds": 0
+				}
+			},
+			{
+				"name": "Team",
+				"type": "class",
+				"propertyType": "Team",
+				"value": {
+					"id": 2
+				}
+			},
+			{
+				"name": "BulletTarget",
+				"type": "class",
+				"propertyType": "BulletTarget",
+				"value": {
+					"radius": 0.42500001192092896
+				}
+			},
+			{
+				"name": "HitFlash",
+				"type": "class",
+				"propertyType": "HitFlash",
+				"value": {
+					"seconds": 0.15000000596046448
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.4000000059604645,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 36,
+		"name": "enemy/ghoul",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Creature",
+				"type": "class",
+				"propertyType": "Creature",
+				"value": {
+					"kind": "ghoul",
+					"gold": 20
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"layer": 2,
+					"mask": 9
+				}
+			},
+			{
+				"name": "Actor",
+				"type": "class",
+				"propertyType": "Actor",
+				"value": {}
+			},
+			{
+				"name": "TopDownBody",
+				"type": "class",
+				"propertyType": "TopDownBody",
+				"value": {
+					"maxSpeed": 2.625,
+					"knockbackDecay": 12
+				}
+			},
+			{
+				"name": "Steering",
+				"type": "class",
+				"propertyType": "Steering",
+				"value": {
+					"mode": "NONE",
+					"repathSeconds": 0.4000000059604645
+				}
+			},
+			{
+				"name": "Health",
+				"type": "class",
+				"propertyType": "Health",
+				"value": {
+					"max": 5,
+					"invulnerableSeconds": 0
+				}
+			},
+			{
+				"name": "Team",
+				"type": "class",
+				"propertyType": "Team",
+				"value": {
+					"id": 2
+				}
+			},
+			{
+				"name": "BulletTarget",
+				"type": "class",
+				"propertyType": "BulletTarget",
+				"value": {
+					"radius": 0.42500001192092896
+				}
+			},
+			{
+				"name": "HitFlash",
+				"type": "class",
+				"propertyType": "HitFlash",
+				"value": {
+					"seconds": 0.15000000596046448
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.4000000059604645,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 37,
+		"name": "enemy/rat",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Creature",
+				"type": "class",
+				"propertyType": "Creature",
+				"value": {
+					"kind": "rat",
+					"gold": 5
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"layer": 2,
+					"mask": 9
+				}
+			},
+			{
+				"name": "Actor",
+				"type": "class",
+				"propertyType": "Actor",
+				"value": {}
+			},
+			{
+				"name": "TopDownBody",
+				"type": "class",
+				"propertyType": "TopDownBody",
+				"value": {
+					"maxSpeed": 2.1875,
+					"knockbackDecay": 12
+				}
+			},
+			{
+				"name": "Steering",
+				"type": "class",
+				"propertyType": "Steering",
+				"value": {
+					"mode": "NONE",
+					"repathSeconds": 0.4000000059604645
+				}
+			},
+			{
+				"name": "Health",
+				"type": "class",
+				"propertyType": "Health",
+				"value": {
+					"max": 3,
+					"invulnerableSeconds": 0
+				}
+			},
+			{
+				"name": "Team",
+				"type": "class",
+				"propertyType": "Team",
+				"value": {
+					"id": 2
+				}
+			},
+			{
+				"name": "BulletTarget",
+				"type": "class",
+				"propertyType": "BulletTarget",
+				"value": {
+					"radius": 0.3686999976634979
+				}
+			},
+			{
+				"name": "HitFlash",
+				"type": "class",
+				"propertyType": "HitFlash",
+				"value": {
+					"seconds": 0.15000000596046448
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.4000000059604645,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 38,
+		"name": "enemy/slug",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 1
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Creature",
+				"type": "class",
+				"propertyType": "Creature",
+				"value": {
+					"kind": "slug",
+					"gold": 15
+				}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"layer": 2,
+					"mask": 9
+				}
+			},
+			{
+				"name": "Actor",
+				"type": "class",
+				"propertyType": "Actor",
+				"value": {}
+			},
+			{
+				"name": "TopDownBody",
+				"type": "class",
+				"propertyType": "TopDownBody",
+				"value": {
+					"maxSpeed": 1,
+					"knockbackDecay": 12
+				}
+			},
+			{
+				"name": "Steering",
+				"type": "class",
+				"propertyType": "Steering",
+				"value": {
+					"mode": "NONE",
+					"repathSeconds": 0.4000000059604645
+				}
+			},
+			{
+				"name": "Health",
+				"type": "class",
+				"propertyType": "Health",
+				"value": {
+					"max": 8,
+					"invulnerableSeconds": 0
+				}
+			},
+			{
+				"name": "Team",
+				"type": "class",
+				"propertyType": "Team",
+				"value": {
+					"id": 2
+				}
+			},
+			{
+				"name": "BulletTarget",
+				"type": "class",
+				"propertyType": "BulletTarget",
+				"value": {
+					"radius": 0.42500001192092896
+				}
+			},
+			{
+				"name": "HitFlash",
+				"type": "class",
+				"propertyType": "HitFlash",
+				"value": {
+					"seconds": 0.15000000596046448
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.4000000059604645,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 39,
+		"name": "exit",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -1
+				}
+			},
+			{
+				"name": "ExitDoor",
+				"type": "class",
+				"propertyType": "ExitDoor",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 40,
+		"name": "pickup/coin",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Pickup",
+				"type": "class",
+				"propertyType": "Pickup",
+				"value": {
+					"kind": "coin",
+					"amount": 10
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.30000001192092896,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 41,
+		"name": "pickup/key",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Pickup",
+				"type": "class",
+				"propertyType": "Pickup",
+				"value": {
+					"kind": "key",
+					"amount": 1
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.30000001192092896,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 42,
+		"name": "pickup/medkit",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Pickup",
+				"type": "class",
+				"propertyType": "Pickup",
+				"value": {
+					"kind": "medkit",
+					"amount": 8
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.30000001192092896,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 43,
+		"name": "pickup/pile",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Pickup",
+				"type": "class",
+				"propertyType": "Pickup",
+				"value": {
+					"kind": "pile",
+					"amount": 50
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.30000001192092896,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 44,
+		"name": "pickup/pouch",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 0
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Pickup",
+				"type": "class",
+				"propertyType": "Pickup",
+				"value": {
+					"kind": "pouch",
+					"amount": 5
+				}
+			},
+			{
+				"name": "HiddenInFog",
+				"type": "class",
+				"propertyType": "HiddenInFog",
+				"value": {
+					"radius": 0.30000001192092896,
+					"centerY": 0
+				}
+			}
+		]
+	},
+	{
+		"id": 45,
+		"name": "player",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": 2
+				}
+			},
+			{
+				"name": "Animator",
+				"type": "class",
+				"propertyType": "Animator",
+				"value": {}
+			},
+			{
+				"name": "Collider",
+				"type": "class",
+				"propertyType": "Collider",
+				"value": {
+					"layer": 1
+				}
+			},
+			{
+				"name": "Actor",
+				"type": "class",
+				"propertyType": "Actor",
+				"value": {}
+			},
+			{
+				"name": "TopDownBody",
+				"type": "class",
+				"propertyType": "TopDownBody",
+				"value": {
+					"maxSpeed": 3.125,
+					"acceleration": 21,
+					"friction": 21,
+					"knockbackDecay": 28,
+					"flipSprite": false
+				}
+			},
+			{
+				"name": "Aim",
+				"type": "class",
+				"propertyType": "Aim",
+				"value": {}
+			},
+			{
+				"name": "Weapon",
+				"type": "class",
+				"propertyType": "Weapon",
+				"value": {
+					"weapon": "weapon.rifle",
+					"fireAction": "fire",
+					"reloadAction": "reload"
+				}
+			},
+			{
+				"name": "Health",
+				"type": "class",
+				"propertyType": "Health",
+				"value": {
+					"max": 20,
+					"invulnerableSeconds": 0.800000011920929,
+					"damageMultiplier": 2
+				}
+			},
+			{
+				"name": "Team",
+				"type": "class",
+				"propertyType": "Team",
+				"value": {
+					"id": 1
+				}
+			},
+			{
+				"name": "BulletTarget",
+				"type": "class",
+				"propertyType": "BulletTarget",
+				"value": {
+					"radius": 0.30000001192092896
+				}
+			},
+			{
+				"name": "Viewer",
+				"type": "class",
+				"propertyType": "Viewer",
+				"value": {}
+			},
+			{
+				"name": "Hero",
+				"type": "class",
+				"propertyType": "Hero",
+				"value": {}
+			}
+		]
+	},
+	{
+		"id": 46,
+		"name": "spikes",
+		"type": "class",
+		"useAs": [
+			"object"
+		],
+		"color": "#ff4a9de0",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "Sprite",
+				"type": "class",
+				"propertyType": "Sprite",
+				"value": {
+					"z": -1
+				}
+			},
+			{
+				"name": "SpikeTrap",
+				"type": "class",
+				"propertyType": "SpikeTrap",
+				"value": {}
+			}
+		]
+	}
+]
+}

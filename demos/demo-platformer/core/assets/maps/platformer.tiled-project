@@ -371,6 +371,26 @@
 				"value": false
 			},
 			{
+				"name": "mass",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "maxPushMass",
+				"type": "float",
+				"value": 6
+			},
+			{
+				"name": "maxGroundAngle",
+				"type": "float",
+				"value": 50
+			},
+			{
+				"name": "snapDistance",
+				"type": "float",
+				"value": 0.25
+			},
+			{
 				"name": "vx",
 				"type": "float",
 				"value": 0
@@ -977,6 +997,16 @@
 			},
 			{
 				"name": "fixedRotation",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "chamfer",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "oneWay",
 				"type": "bool",
 				"value": false
 			},

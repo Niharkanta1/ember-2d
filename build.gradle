@@ -61,6 +61,8 @@ def allowedModuleDependencies = [
         (':kits:kit-platformer')    : platformModules + sharedKits,
         (':kits:kit-topdown')       : platformModules + sharedKits,
         (':kits:kit-novel')         : platformModules + sharedKits,
+        // Bridge module (ADR-024): the platformer kit on Box2D.
+        (':kits:kit-platformer-box2d'): platformModules + sharedKits + [':kits:kit-platformer', ':ember-box2d'],
         // Demos: shared game code uses the engine, kits and optional modules; launchers add their platform.
         (':demos:[^:]+:core')       : platformModules + [':kits:[^:]+', ':ember-box2d', ':ember-spine'],
         (':demos:([^:]+):desktop')  : [':demos:$1:core', ':ember-desktop', ':ember-devtools'],
