@@ -47,6 +47,7 @@ sourceSets {
 
 dependencies {
     devImplementation project(':ember-devtools')
+    devImplementation libs.imgui.lwjgl3   // the S-01 spike's own ImGui backend (ImGuiSpike, -Dspike.imgui=1)
 }
 
 // `gradlew run` is a dev build: debug logging plus logs/platformer-demo-dev.log (I-008) and hot reload (I-150).
@@ -54,6 +55,11 @@ tasks.named('run', JavaExec) {
     classpath = sourceSets.dev.runtimeClasspath
     mainClass = 'dev.ember2d.demo.platformer.desktop.DevLauncher'
     systemProperty 'ember.devMode', 'true'
+    ['spike.imgui', 'spike.uncapped', 'spike.noImGui'].each { key ->   // the S-01 spike's switches
+        if (System.getProperty(key) != null) {
+            systemProperty key, System.getProperty(key)
+        }
+    }
     // Hot reload (I-150): read and watch the source assets, so saved files show up without a restart.
     systemProperty 'ember.assetsDir', rootProject.file('demos/demo-platformer/core/assets').absolutePath
 }

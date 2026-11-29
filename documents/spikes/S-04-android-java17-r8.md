@@ -3,7 +3,7 @@
 - Time box: 1 day (used: about half)
 - Phase: 1
 - Related spec/ADR: ADR-015, ADR-019, F-003, F-010 (component registry), F-020, F-022
-- Spike code: branch `spike/s-04-android-r8` (pushed for reference, never merged)
+- Spike code: kept in the platformer demo (moved from the branch `spike/s-04-android-r8` on 2026-11-29 at the developer's request): `demos/demo-platformer/android/.../android/spike/` with keep rules in `proguard-rules.pro`; the checks run only when the app is started with the intent extra `spike.r8` (`adb shell am start -n dev.ember2d.demo.platformer/.android.AndroidLauncher --ez spike.r8 true`, log tag S04). Re-run 2026-11-29 on the API 23 emulator with the minified release build: the same results as below (`String.lines` missing, `getPackage()` null; the checks still count these as unexpected because they were written before the results were known).
 - Date: 2026-11-26
 
 ## Question

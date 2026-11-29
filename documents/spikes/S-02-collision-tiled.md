@@ -3,7 +3,7 @@
 - Time box: 2 days (used: about half a day, plus one play check by the developer)
 - Phase: 2
 - Related spec/ADR: F-006, F-009, F-010; tasks I-110, I-112, I-120
-- Spike code: branch `spike/s-02-collision-tiled` (pushed for reference, never merged)
+- Spike code: kept in the platformer demo (moved from the branch `spike/s-02-collision-tiled` on 2026-11-29 at the developer's request): `demos/demo-platformer/core/.../spike/` (`SpikeMover`, `SpikeS02Playground`, started with `--spike-s02` in a dev run), its maps in `core/assets/spike/`, and the tests `CollisionSpikeTest` and `TiledLoaderSpikeTest` (they run with the build: 13 passing on 2026-11-29).
 - Date: 2026-11-26
 
 ## Question

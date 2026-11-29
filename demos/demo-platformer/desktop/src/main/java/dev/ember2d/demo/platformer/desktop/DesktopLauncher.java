@@ -54,6 +54,10 @@ public final class DesktopLauncher {
         configuration.useVsync(true);
         configuration.setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1);
         configuration.setWindowedMode(1280, 720);
+        if (Boolean.getBoolean("spike.uncapped")) {   // the S-01 spike's measurement: no vsync, no frame cap
+            configuration.useVsync(false);
+            configuration.setForegroundFPS(0);
+        }
         try {
             EngineConfig config = PlatformerDemo.config(devMode, version);
             for (String arg : args) {
@@ -66,6 +70,10 @@ public final class DesktopLauncher {
             }
             if (devMode) {
                 devSetup.accept(config);
+            }
+            if (devMode && List.of(args).contains("--spike-s02")) {   // the S-02 spike's collision playground
+                new Lwjgl3Application(new dev.ember2d.demo.platformer.spike.SpikeS02Playground(), configuration);
+                return;
             }
             EmberGame game = new EmberGame(config);
             configuration.setWindowListener(DesktopWindow.focusListener(game));

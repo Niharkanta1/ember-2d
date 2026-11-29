@@ -22,6 +22,8 @@ public final class DevLauncher {
                 config.assetsDir = dir;
                 config.assetWatcher = DevTools.watch(new DirectoryWatcher(Path.of(dir)));
             }
-        }, DevTools::wrap);
+        }, System.getProperty("spike.imgui") != null
+                ? ImGuiSpike::new        // the S-01 spike (spikes/S-01-imgui-java.md): its own ImGui, no dev tools
+                : DevTools::wrap);
     }
 }

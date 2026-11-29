@@ -10,6 +10,10 @@ dependencies {
     api project(':ember-box2d')   // the Crates scene (F-006B, I-500)
     api project(':kits:kit-common')
     api project(':kits:kit-platformer')
+
+    // The S-02 spike's tests (spike/): headless libGDX loads its Tiled maps.
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }
 
 // Writes the prefab and component types into the Tiled project (F-009, I-245). Run by hand after changing prefabs or

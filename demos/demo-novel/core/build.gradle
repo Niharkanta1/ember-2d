@@ -6,6 +6,7 @@ description = 'Novel demo: game code shared by all launchers (I-470).'
 
 dependencies {
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.blade.ink   // the S-03 spike's test (S03InkSpikeTest) uses the Ink runtime directly
     api project(':ember-core')
     api project(':kits:kit-common')
     api project(':kits:kit-novel')

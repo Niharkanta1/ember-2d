@@ -3,7 +3,7 @@
 - Time box: 0.5 day (used: about an hour)
 - Phase: 5
 - Related spec/ADR: F-021 (DialogueRunner), F-023 (kit-novel), ADR-017 (Ink)
-- Spike code: branch `spike/s-03-ink` (pushed for reference, never merged)
+- Spike code: kept in the novel demo (moved from the branch `spike/s-03-ink` on 2026-11-29 at the developer's request): the test `demos/demo-novel/core/src/test/.../S03InkSpikeTest.java` with `src/test/resources/ink/s03.ink` and its compiled JSON (it runs with the build: 2 passing on 2026-11-29).
 - Date: 2026-11-27
 
 ## Question

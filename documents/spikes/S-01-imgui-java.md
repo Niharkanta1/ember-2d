@@ -3,7 +3,7 @@
 - Time box: 1 day (used: about half, including two interactive sessions with the developer)
 - Phase: 1
 - Related spec/ADR: ADR-009, F-018, F-014
-- Spike code: branch `spike/s-01-imgui` (pushed for reference, never merged)
+- Spike code: kept in the platformer demo (moved from the branch `spike/s-01-imgui` on 2026-11-29 at the developer's request): `demos/demo-platformer/desktop/src/dev/java/.../ImGuiSpike.java`, started with `-Dspike.imgui=1` in a dev run (it replaces the dev tools for that run); `-Dspike.uncapped=true` and `-Dspike.noImGui=true` as in the report. Re-run 2026-11-29: ImGui attaches and logs its cost per frame.
 - Date: 2026-11-26
 
 ## Question
