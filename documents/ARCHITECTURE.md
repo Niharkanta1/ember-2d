@@ -67,7 +67,7 @@ Base package `dev.ember2d` (chosen in I-000). Package names in the documents are
 | `ember.ecs` | Entities, components, systems, families, phases | F-003 |
 | `ember.assets` | Asset IDs, manifest, groups, wrapper over `AssetManager`, hot reload hooks | F-008 |
 | `ember.input` | Actions, axes, contexts, bindings, touch actions and pointers | F-005, F-022 |
-| `ember.render` | Sprite renderer, layers, sorting (incl. Y-sort), pixel-perfect pipeline, safe area, text | F-004 |
+| `ember.render` | Sprite renderer, layers, sorting (incl. Y-sort), pixel-perfect pipeline, safe area, text; render passes; post-processing in `ember.render.post` (F-034) | F-004, F-031, F-034 |
 | `ember.camera` | Camera, follow, dead-zone, look-ahead, bounds, shake, scrolling mode | F-004 |
 | `ember.animation` | Frame clips, atlas and Aseprite import, frame events, animation state machine | F-007 |
 | `ember.collision` | Kinematic actors and solids, tile collision, one-way, spatial hash, triggers, queries | F-006 |

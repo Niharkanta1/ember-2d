@@ -30,6 +30,7 @@ public final class DevState {
     final ImBoolean assetsOpen = new ImBoolean(false);
     final ImBoolean lightingOpen = new ImBoolean(false);
     final ImBoolean lightingDraw = new ImBoolean(false);
+    final ImBoolean postOpen = new ImBoolean(false);
 
     DevState(EngineContext context, ManualReloadWatcher reloads) {
         this.context = context;

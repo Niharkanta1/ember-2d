@@ -141,6 +141,33 @@ post.add(new Vignette()).intensity = 0.35f;
 - **Screenshot tests** on desktop with pixel sampling for each effect.
 - The shader reserved-word test.
 
+## Change notes (I-840, 2026-11-29)
+Implemented with these differences:
+1. **Buffers:** effects draw into a `PostBuffer` (texture and size), not a libGDX `FrameBuffer`, so the chain can be
+   tested headless.
+   - `PostContext` draws with `begin(output, shader)`, `draw(texture)`, `drawAdditive(texture)` and `end()`, plus
+     `scratch(index, scale)`.
+2. **Grading effects** (`ColorGrade`, `Vignette`, `ChromaticAberration`, `FilmGrain`) extend `GradeEffect` and always
+   run through one shared grading shader. Adjacent ones on a stage are one pass, with a fixed order inside the pass:
+   aberration, grade, vignette, grain.
+3. **Field changes:**
+   - `ChromaticAberration.strength` and `FilmGrain.strength` (with `amount` as the shared multiplier);
+   - `ColorGrade.lut` is a `Texture` the game loads (no asset IDs in `ember.render`);
+   - `GodRays.follow(world, entity)` follows any entity's position.
+4. **`Bloom` has `iterations`** (default 3, widening blur steps). The desktop bench showed one blur pass spread only
+   about 25 px at 1080p.
+5. **JSON:** `PostProcessing.addFromJson(array)` reads the built-ins without reflection; unknown types and fields are
+   warned about. `find(type)` and `effects()` were added.
+6. **Leftover effects:** when the last scene on the stack exits, the engine clears what it left in the chain, in dev
+   and release alike (a warning in dev). Overlay scenes leave the chain alone.
+7. **Checked on desktop with the RPG lighting bench** (`bench.post`):
+   - With a neutral grade, the image is pixel-identical to no post-processing in `SMOOTH` and pixel-perfect, at both
+     stages.
+   - Greyscale gives R = G = B.
+   - The vignette darkens the corners (19 against 153 in the centre) while the UI text stays 255.
+   - Bloom, god rays and aberration change the image as expected.
+8. **The emulator run** (GLES 2) is done with the physics demo in I-870.
+
 ## Risks/open questions
 1. **Bloom from `threshold` vs from marked sprites (selective, like the wiki recipe):** this spec does threshold. A
    selective mode can feed a mask from a render pass later.

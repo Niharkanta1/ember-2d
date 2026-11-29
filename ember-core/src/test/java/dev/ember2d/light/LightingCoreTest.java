@@ -166,7 +166,7 @@ class LightingCoreTest {
         for (java.lang.reflect.Field f : dev.ember2d.light.internal.LightShaders.class.getFields()) {
             String source = (String) f.get(null);
             for (String word : reserved) {
-                assertThat(source.matches("(?s).*\b" + word + "\b.*")).as(f.getName() + " uses " + word).isFalse();
+                assertThat(source.matches("(?s).*\\b" + word + "\\b.*")).as(f.getName() + " uses " + word).isFalse();
             }
         }
     }

@@ -167,6 +167,11 @@ public final class EngineContext {
         return renderer;
     }
 
+    /** The renderer, or null without one (engine use: headless contexts and tests). */
+    Renderer rendererOrNull() {
+        return renderer;
+    }
+
     /**
      * Sound effects, music and volumes (F-011).
      *

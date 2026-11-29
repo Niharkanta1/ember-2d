@@ -79,6 +79,9 @@ final class Panels {
         if (state.lightingOpen.get()) {
             lighting();
         }
+        if (state.postOpen.get()) {
+            post();
+        }
     }
 
     private void menuBar() {
@@ -93,6 +96,7 @@ final class Panels {
                 ImGui.menuItem("Events", "", state.eventsOpen);
                 ImGui.menuItem("Assets", "", state.assetsOpen);
                 ImGui.menuItem("Lighting", "", state.lightingOpen);
+                ImGui.menuItem("Post", "", state.postOpen);
                 ImGui.endMenu();
             }
             ImGui.textDisabled("F1 hides the dev tools");
@@ -497,6 +501,85 @@ final class Panels {
             }
         }
         ImGui.end();
+    }
+
+    // ---- Post-processing (F-034) ----
+
+    private void post() {
+        ImGui.setNextWindowPos(1020, 370, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(340, 300, ImGuiCond.FirstUseEver);
+        if (ImGui.begin("Post", state.postOpen)) {
+            dev.ember2d.render.Renderer renderer = state.context.renderer();
+            if (renderer == null) {
+                ImGui.textDisabled("No renderer");
+            } else {
+                dev.ember2d.render.post.PostProcessing post = renderer.post();
+                if (ImGui.checkbox("Post-processing on", post.enabled)) {
+                    post.enabled = !post.enabled;
+                }
+                if (post.isEmpty()) {
+                    ImGui.textDisabled("No effects in this scene");
+                }
+                java.util.List<dev.ember2d.render.post.PostEffect> effects = post.effects();
+                for (int i = 0; i < effects.size(); i++) {
+                    ImGui.pushID(i);
+                    effect(effects.get(i));
+                    ImGui.popID();
+                }
+            }
+        }
+        ImGui.end();
+    }
+
+    /** One effect: on/off, amount, and the main fields of the built-in ones. */
+    private void effect(dev.ember2d.render.post.PostEffect e) {
+        if (!ImGui.collapsingHeader(e.name() + " (" + e.stage() + ")")) {
+            return;
+        }
+        if (e instanceof dev.ember2d.render.post.GradeEffect g) {
+            if (ImGui.checkbox("on", g.enabled)) {
+                g.enabled = !g.enabled;
+            }
+            g.amount = slider("amount", g.amount, 0f, 2f);
+        } else if (e instanceof dev.ember2d.render.post.ShaderEffect s) {
+            if (ImGui.checkbox("on", s.enabled)) {
+                s.enabled = !s.enabled;
+            }
+            s.amount = slider("amount", s.amount, 0f, 2f);
+        }
+        if (e instanceof dev.ember2d.render.post.Bloom b) {
+            if (ImGui.checkbox("on", b.enabled)) {
+                b.enabled = !b.enabled;
+            }
+            b.threshold = slider("threshold", b.threshold, 0f, 1f);
+            b.intensity = slider("intensity", b.intensity, 0f, 4f);
+            b.radius = slider("radius", b.radius, 0.5f, 4f);
+        } else if (e instanceof dev.ember2d.render.post.ColorGrade c) {
+            c.exposure = slider("exposure", c.exposure, 0f, 3f);
+            c.contrast = slider("contrast", c.contrast, 0f, 2f);
+            c.saturation = slider("saturation", c.saturation, 0f, 2f);
+            c.temperature = slider("temperature", c.temperature, -1f, 1f);
+            c.tint = slider("tint", c.tint, -1f, 1f);
+        } else if (e instanceof dev.ember2d.render.post.Vignette v) {
+            v.intensity = slider("intensity", v.intensity, 0f, 1f);
+            v.radius = slider("radius", v.radius, 0.1f, 1.5f);
+            v.softness = slider("softness", v.softness, 0.01f, 1f);
+        } else if (e instanceof dev.ember2d.render.post.GodRays r) {
+            r.density = slider("density", r.density, 0f, 1f);
+            r.decay = slider("decay", r.decay, 0.8f, 1f);
+            r.weight = slider("weight", r.weight, 0f, 0.3f);
+            r.threshold = slider("threshold", r.threshold, 0f, 1f);
+        } else if (e instanceof dev.ember2d.render.post.ChromaticAberration c) {
+            c.strength = slider("strength", c.strength, 0f, 0.05f);
+        } else if (e instanceof dev.ember2d.render.post.FilmGrain f) {
+            f.strength = slider("strength", f.strength, 0f, 0.5f);
+            f.size = slider("size", f.size, 1f, 8f);
+        }
+    }
+
+    private float slider(String label, float value, float min, float max) {
+        f1[0] = value;
+        return ImGui.sliderFloat(label, f1, min, max) ? f1[0] : value;
     }
 
     /** Light bounds and occluder outlines over the game, through the debug overlay. */

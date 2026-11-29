@@ -244,6 +244,14 @@ public class EmberGame implements ApplicationListener {
             if (lightings.size > 0) {
                 lightings.first().describe(debugLine);   // F-031: the scene's lighting
             }
+            if (renderer != null && renderer.postPassesLastFrame() > 0) {   // F-034
+                if (debugLine.length() > 0) {
+                    debugLine.append('\n');
+                }
+                debugLine.append("Post: ").append(renderer.postPassesLastFrame()).append(" passes, ");
+                debugLine.append(Math.round(renderer.postMillisLastFrame() * 100f) / 100f);
+                debugLine.append(" ms");
+            }
             debug.recordExtra(debugLine);
         }
     }

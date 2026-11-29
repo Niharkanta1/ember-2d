@@ -7,6 +7,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import dev.ember2d.camera.CameraRig;
 import dev.ember2d.core.PublicApi;
+import dev.ember2d.render.post.PostProcessing;
 import java.util.List;
 
 /**
@@ -67,4 +68,10 @@ public interface Renderer {
 
     /** Removes a pass; no effect if it is not added. */
     void removePass(RenderPass pass);
+
+    /**
+     * The post-processing chain (F-034): screen effects over the lit world image, before the UI. Empty by default;
+     * clear it in the scene's {@code exit()}.
+     */
+    PostProcessing post();
 }

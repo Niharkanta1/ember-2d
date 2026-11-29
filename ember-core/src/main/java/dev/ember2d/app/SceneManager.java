@@ -11,6 +11,7 @@ import dev.ember2d.core.Tweens;
 import dev.ember2d.core.internal.TimeState;
 import dev.ember2d.ecs.World;
 import dev.ember2d.event.internal.DefaultEventBus;
+import dev.ember2d.render.Renderer;
 import dev.ember2d.ui.Ui;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -432,8 +433,27 @@ public final class SceneManager {
             scene.exit();
         } finally {
             stack.pop();
+            clearLeftoverPost(scene);
             release(scene, keepGroup);
             LOG.info("Exited " + scene.getClass().getSimpleName() + " (stack depth " + stack.size + ")");
+        }
+    }
+
+    /**
+     * F-034: when the last scene leaves (a replacement or the end), effects it left in the post chain would leak into
+     * the next scene. They are cleared; dev runs warn, since the scene should clear them in {@code exit()}.
+     */
+    private void clearLeftoverPost(Scene scene) {
+        if (stack.size > 0) {
+            return;   // an overlay left: the scene below may own the effects
+        }
+        Renderer renderer = scene.context().rendererOrNull();
+        if (renderer != null && !renderer.post().isEmpty()) {
+            if (devMode) {
+                LOG.warn(scene.getClass().getSimpleName() + " left " + renderer.post().effects().size()
+                        + " post effect(s); clear renderer().post() in exit()");
+            }
+            renderer.post().clear();
         }
     }
 

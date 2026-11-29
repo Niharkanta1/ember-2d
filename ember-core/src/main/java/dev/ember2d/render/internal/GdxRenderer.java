@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
@@ -21,8 +22,12 @@ import dev.ember2d.render.RenderMode;
 import dev.ember2d.render.RenderPass;
 import dev.ember2d.render.RenderPassContext;
 import dev.ember2d.render.Renderer;
-import dev.ember2d.render.SpriteMaterials;
 import dev.ember2d.render.SortMode;
+import dev.ember2d.render.SpriteMaterials;
+import dev.ember2d.render.post.PostProcessing;
+import dev.ember2d.render.post.PostStage;
+import dev.ember2d.render.post.internal.FrameBufferPostBuffer;
+import dev.ember2d.render.post.internal.PostPipeline;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -65,6 +70,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final LayoutViewport viewport = new LayoutViewport(worldCamera);
     private final CameraRig rig = new CameraRig();
     private final Matrix4 screenProjection = new Matrix4();
+    private final Matrix4 postProjection = new Matrix4();
     private List<RenderLayer> layers = List.of(new RenderLayer("world", SortMode.Z));
     private ScreenLayout layout;
     private int screenWidth;
@@ -79,9 +85,21 @@ public final class GdxRenderer implements Renderer, Disposable {
     private boolean devMode;
     private long passNanos;
     private int failedPasses;
+    private final PostProcessing post = new PostProcessing();
+    private final PostPipeline pipeline;
+    /** SMOOTH with active effects this frame: the world is drawn into the pipeline's copy buffer. */
+    private boolean smoothPost;
+    private float postTime;
 
     public GdxRenderer(int virtualWidth, int virtualHeight, float pixelsPerUnit, RenderMode mode, Color background,
             Time time, Batch batch, RenderTarget target) {
+        this(virtualWidth, virtualHeight, pixelsPerUnit, mode, background, time, batch, target,
+                FrameBufferPostBuffer::new);
+    }
+
+    /** With a buffer factory for the post chain (tests). */
+    public GdxRenderer(int virtualWidth, int virtualHeight, float pixelsPerUnit, RenderMode mode, Color background,
+            Time time, Batch batch, RenderTarget target, PostPipeline.Buffers postBuffers) {
         this.virtualWidth = virtualWidth;
         this.virtualHeight = virtualHeight;
         this.pixelsPerUnit = pixelsPerUnit;
@@ -90,6 +108,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.time = Objects.requireNonNull(time, "time");
         this.batch = Objects.requireNonNull(batch, "batch");
         this.target = mode == RenderMode.SMOOTH ? null : Objects.requireNonNull(target, "target");
+        this.pipeline = new PostPipeline(batch, postBuffers);
         resize(virtualWidth, virtualHeight);
     }
 
@@ -127,6 +146,8 @@ public final class GdxRenderer implements Renderer, Disposable {
         }
         updateCamera();
         runPasses();
+        postTime += time.delta();
+        pipeline.beginFrame(worldCamera, postTime);
         bindWorldTarget();
     }
 
@@ -148,7 +169,12 @@ public final class GdxRenderer implements Renderer, Disposable {
 
     private void bindWorldTarget() {
         GL20 gl = Gdx.gl;
-        if (target != null) {
+        smoothPost = target == null && (post.hasActive(PostStage.WORLD) || post.hasActive(PostStage.SCREEN));
+        if (smoothPost) {
+            pipeline.copyBuffer(layout.width(), layout.height()).begin();   // F-034: the world into a buffer
+            gl.glClearColor(background.r, background.g, background.b, background.a);
+            gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        } else if (target != null) {
             target.begin();
             gl.glClearColor(background.r, background.g, background.b, background.a);
             gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
@@ -235,6 +261,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     /** Engine: in dev mode a failing pass stops the game; in release it is logged and removed. */
     public void setDevMode(boolean devMode) {
         this.devMode = devMode;
+        PostProcessing.devMode = devMode;
     }
 
     /** Render passes added now. */
@@ -292,11 +319,37 @@ public final class GdxRenderer implements Renderer, Disposable {
         }
     }
 
-    /** Ends the world pass and draws the world image to the window. */
+    /** Ends the world pass, runs the post chain (F-034) and draws the world image to the window. */
     public void endFrame() {
         batch.end();
         GL20 gl = Gdx.gl;
-        if (target != null) {
+        if (smoothPost) {
+            PostPipeline.Buffer world = pipeline.copyBuffer(layout.width(), layout.height());
+            world.end();
+            Texture image = pipeline.run(post, PostStage.WORLD, world.texture(), layout.width(), layout.height());
+            image = pipeline.run(post, PostStage.SCREEN, image, layout.width(), layout.height());
+            present(image);
+        } else if (target != null && (post.hasActive(PostStage.WORLD) || post.hasActive(PostStage.SCREEN))) {
+            target.end();
+            Texture image = target.region().getTexture();
+            image = pipeline.run(post, PostStage.WORLD, image, layout.worldWidth(), layout.worldHeight());
+            if (post.hasActive(PostStage.SCREEN)) {
+                // scale the world image to the window size first, then the SCREEN effects at full resolution
+                PostPipeline.Buffer scaled = pipeline.copyBuffer(layout.width(), layout.height());
+                scaled.begin();
+                batch.setShader(null);
+                batch.setColor(Color.WHITE);
+                batch.setProjectionMatrix(postProjection.setToOrtho2D(0, 0, layout.width(), layout.height()));
+                batch.disableBlending();
+                batch.begin();
+                batch.draw(image, 0, 0, layout.width(), layout.height(), 0f, 0f, 1f, 1f);
+                batch.end();
+                batch.enableBlending();
+                scaled.end();
+                image = pipeline.run(post, PostStage.SCREEN, scaled.texture(), layout.width(), layout.height());
+            }
+            present(image);
+        } else if (target != null) {
             target.end();
             gl.glViewport(0, 0, screenWidth, screenHeight);
             gl.glClearColor(0f, 0f, 0f, 1f);
@@ -311,6 +364,36 @@ public final class GdxRenderer implements Renderer, Disposable {
         if (batch instanceof SpriteBatch sprites) {
             renderCallsLastFrame += sprites.totalRenderCalls;
         }
+    }
+
+    /** Draws a post-processed image (OpenGL orientation) to the layout rectangle of the window. */
+    private void present(Texture image) {
+        GL20 gl = Gdx.gl;
+        gl.glViewport(0, 0, screenWidth, screenHeight);
+        gl.glClearColor(0f, 0f, 0f, 1f);
+        gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        batch.setShader(null);
+        batch.setColor(Color.WHITE);
+        batch.setProjectionMatrix(screenProjection);
+        batch.disableBlending();
+        batch.begin();
+        batch.draw(image, layout.x(), layout.y(), layout.width(), layout.height(), 0f, 0f, 1f, 1f);
+        batch.end();
+        batch.enableBlending();
+    }
+
+    @Override
+    public PostProcessing post() {
+        return post;
+    }
+
+    /** Full-screen post passes drawn in the last frame (F-034). */
+    public int postPassesLastFrame() {
+        return pipeline.passesLastFrame();
+    }
+
+    public float postMillisLastFrame() {
+        return pipeline.millisLastFrame();
     }
 
     /** Engine: the safe-area insets in back-buffer pixels (I-225). */
@@ -422,6 +505,8 @@ public final class GdxRenderer implements Renderer, Disposable {
 
     @Override
     public void dispose() {
+        post.clear();
+        pipeline.dispose();
         materials.dispose();
         batch.dispose();
         if (target != null) {

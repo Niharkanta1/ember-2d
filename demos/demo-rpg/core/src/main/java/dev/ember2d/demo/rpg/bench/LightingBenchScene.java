@@ -25,6 +25,16 @@ import dev.ember2d.render.RenderLayer;
 import dev.ember2d.render.Renderer;
 import dev.ember2d.render.SortMode;
 import dev.ember2d.render.SpriteRenderSystem;
+import dev.ember2d.render.post.Bloom;
+import dev.ember2d.render.post.ChromaticAberration;
+import dev.ember2d.render.post.ColorGrade;
+import dev.ember2d.render.post.FilmGrain;
+import dev.ember2d.render.post.GodRays;
+import dev.ember2d.render.post.GradeEffect;
+import dev.ember2d.render.post.PostEffect;
+import dev.ember2d.render.post.PostProcessing;
+import dev.ember2d.render.post.PostStage;
+import dev.ember2d.render.post.Vignette;
 import java.util.Random;
 
 /**
@@ -37,7 +47,10 @@ import java.util.Random;
  *       (one point light on a white floor, ambient black: the falloff can be sampled), {@code twox} (a bright light
  *       with {@code MULTIPLY_2X}), {@code stress} (default: many moving lights);</li>
  *   <li>{@code bench.lights}, {@code bench.shadowed}, {@code bench.boxes}, {@code bench.scale} (percent),
- *       {@code bench.sprites}, {@code bench.normals}.</li>
+ *       {@code bench.sprites}, {@code bench.normals};</li>
+ *   <li>{@code bench.post} (F-034): post effects, comma-separated: {@code neutral} (a grade that changes nothing),
+ *       {@code bloom}, {@code grade} (greyscale), {@code warm}, {@code vignette}, {@code rays} (from the first
+ *       light), {@code ca}, {@code grain}; {@code bench.poststage} {@code WORLD} or {@code SCREEN} for all of them.</li>
  * </ul>
  * Stats are logged every two seconds under the category {@code bench}.
  */
@@ -136,6 +149,10 @@ public final class LightingBenchScene extends Scene {
             }
             default -> stress(world);
         }
+        String postList = prop("post", "");
+        if (!postList.isEmpty()) {
+            post(r.post(), postList, world);
+        }
 
         SpriteRenderSystem sprites = new SpriteRenderSystem(world, r, context.assets(), context.time());
         sprites.addLayerContent(new LayerContent() {
@@ -168,6 +185,69 @@ public final class LightingBenchScene extends Scene {
         LOG.info("lighting bench: " + mode + ", " + context.config().virtualWidth + "x" + context.config().virtualHeight
                 + " " + context.config().renderMode + ", " + lightCount + " lights, lightmap scale "
                 + settings.lightmapScale + ", " + settings.mode);
+    }
+
+    /** The post effects named in {@code bench.post} (F-034). */
+    private void post(PostProcessing post, String list, World world) {
+        PostStage stage = PostStage.valueOf(prop("poststage", "WORLD"));
+        for (String name : list.split(",")) {
+            PostEffect effect = switch (name.trim()) {
+                case "neutral" -> new ColorGrade();
+                case "bloom" -> {
+                    Bloom b = new Bloom();
+                    b.threshold = 0.6f;
+                    b.intensity = 1.5f;
+                    b.radius = 1.5f;
+                    yield b;
+                }
+                case "grade" -> {
+                    ColorGrade g = new ColorGrade();
+                    g.saturation = 0f;
+                    yield g;
+                }
+                case "warm" -> {
+                    ColorGrade g = new ColorGrade();
+                    g.temperature = 1f;
+                    g.contrast = 1.15f;
+                    yield g;
+                }
+                case "vignette" -> {
+                    Vignette v = new Vignette();
+                    v.intensity = 0.9f;
+                    yield v;
+                }
+                case "rays" -> {
+                    GodRays g = new GodRays();
+                    if (lightEntityLast != World.NONE) {
+                        g.follow(world, lightEntityLast);
+                    } else {
+                        g.sourceX = viewW / 2f;
+                        g.sourceY = viewH * 0.8f;
+                    }
+                    g.threshold = 0.5f;
+                    g.weight = 0.08f;
+                    yield g;
+                }
+                case "ca" -> {
+                    ChromaticAberration c = new ChromaticAberration();
+                    c.strength = 0.02f;
+                    yield c;
+                }
+                case "grain" -> {
+                    FilmGrain f = new FilmGrain();
+                    f.strength = 0.15f;
+                    yield f;
+                }
+                default -> throw new IllegalArgumentException("bench.post: unknown effect " + name);
+            };
+            if (effect instanceof GradeEffect g) {
+                g.stage = stage;
+            } else if (effect instanceof Bloom b) {
+                b.stage = stage;
+            }
+            post.add(effect);
+        }
+        LOG.info("lighting bench post: " + list + " at " + stage);
     }
 
     /** Spheres with a sphere normal map, turning, to check that normals turn with the sprite. */
@@ -360,6 +440,7 @@ public final class LightingBenchScene extends Scene {
 
     @Override
     protected void exit() {
+        context().renderer().post().clear();
         lighting.dispose();
         floor.dispose();
         if (floorNormals != null) {
