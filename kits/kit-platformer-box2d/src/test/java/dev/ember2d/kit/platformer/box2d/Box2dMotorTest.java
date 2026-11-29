@@ -79,6 +79,7 @@ class Box2dMotorTest {
     final Box2dMotor motor = new Box2dMotor(physics);
 
     Box2dMotorTest() {
+        world.addSystem(new RopeGrabSystem(world, motor, script.input()));   // acts only on entities with RopeGrab
         world.addSystem(new PlatformerSystem(world, motor, script.input(), events));
         world.addSystem(physics);
     }
@@ -367,6 +368,29 @@ class Box2dMotorTest {
         ticks(120);
         assertThat(body(hero).climbing()).isFalse();   // climbed down to the floor
         assertThat(bottom(hero)).isCloseTo(0f, within(0.03f));
+    }
+
+    @Test
+    void aSeesawTipsUnderTheHeroWhoStaysOnIt() {
+        floor(-10f, 20f);
+        int plank = box(5f, 1f, BodyType.DYNAMIC, 5f, 0.2f);
+        dev.ember2d.box2d.RevoluteJoint pivot = world.add(plank, new dev.ember2d.box2d.RevoluteJoint());
+        pivot.limit = true;
+        pivot.lower = -15f;
+        pivot.upper = 15f;
+        int hero = hero(6.8f, 1.1f + H / 2f + 0.02f);   // on the right half
+        ticks(90);
+        assertThat(pivot.angle()).isCloseTo(-15f, within(1f));
+        assertThat(body(hero).grounded()).isTrue();
+        // walk up the tilted plank to the left end, staying on it
+        script.moveX = -1f;
+        for (int i = 0; i < 40; i++) {
+            tick();
+            assertThat(body(hero).grounded()).as("tick %d", i).isTrue();
+        }
+        script.moveX = 0f;
+        ticks(60);
+        assertThat(pivot.angle()).as("tipped the other way").isCloseTo(15f, within(1f));
     }
 
     @Test

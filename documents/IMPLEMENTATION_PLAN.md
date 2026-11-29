@@ -130,7 +130,7 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-800 Motor seam** — done 2026-11-29 — `PlatformerMotor`, `CollisionMotor`, the new `PlatformerSystem` constructor; replay regression through both constructors (F-032)
 - **I-810 Box2D body API and one-way fixtures** — done 2026-11-29 — velocity, impulses, forces, gravity scale, kinematic switch, contact lists, box and ray queries, `RigidBody.oneWay`, `dropThrough`, one-way tiles (F-033)
 - **I-820 Box2D motor** — done 2026-11-29 (changes in F-032's change notes) — new module `kit-platformer-box2d`: `Box2dMotor`, grounding and walls from contacts, snapping, pushing, riding, ladders and ropes (F-032)
-- **I-830 Joints, chains, water, breakables** — joint components, `Box2dChains.rope`, `Grabbable`, `Buoyancy`, `Breakable`, events, debug draw (F-033)
+- **I-830 Joints, chains, water, breakables** — done 2026-11-29 (changes in F-033's change notes; rope grabbing in `kit-platformer-box2d`) — joint components, `Box2dChains.rope`, `Grabbable`, `Buoyancy`, `Breakable`, events, debug draw (F-033)
 - **I-840 Post-processing** — `renderer.post()`, stages, the built-in effects, the merged grading pass, the dev-tools Post panel, bench modes (F-034)
 - **I-850 Custom sprite materials** — material assets, per-sprite params, tile-layer materials, the built-in materials, `WaterReflection`, hot reload (F-035)
 - **I-860 Physics platformer demo: Sunset Woods** — the demo module, hero, menus, level 1 (F-036)

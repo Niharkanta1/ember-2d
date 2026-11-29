@@ -82,6 +82,14 @@ public final class Box2dMotor implements PlatformerMotor {
         if (delta <= 0f) {
             return result;
         }
+        if (s.hanging) {
+            rb.velocity(tmp);   // swinging under Box2D's gravity: the kit follows the body
+            if (pb != null) {
+                pb.vx = tmp.x;
+                pb.vy = tmp.y;
+            }
+            return result;
+        }
         float vx = dx / delta;
         float vy = dy / delta;
 
@@ -197,6 +205,28 @@ public final class Box2dMotor implements PlatformerMotor {
         state(entity).climbing = false;
     }
 
+    /**
+     * Hands the body to Box2D (hanging from a rope: world gravity, no velocity from the kit) or takes it back. Used
+     * by {@link RopeGrabSystem}.
+     */
+    public void hang(int entity, boolean hanging) {
+        State s = state(entity);
+        if (s.hanging == hanging) {
+            return;
+        }
+        s.hanging = hanging;
+        RigidBody rb = world.get(entity, RigidBody.class);
+        if (rb != null) {
+            rb.setGravityScale(hanging ? 1f : 0f);
+        }
+    }
+
+    /** True while {@link #hang} has handed the body to Box2D. */
+    public boolean isHanging(int entity) {
+        State s = states.get(entity);
+        return s != null && s.hanging;
+    }
+
     /** Forgets an entity's cached state (called automatically when the entity is gone). */
     public void forget(int entity) {
         states.remove(entity);
@@ -218,6 +248,7 @@ public final class Box2dMotor implements PlatformerMotor {
         long dropUntil;
         boolean ceiling;
         boolean climbing;
+        boolean hanging;
         /** Index 0 = left, 1 = right. */
         final boolean[] wall = new boolean[2];
         final int[] wallEntity = {World.NONE, World.NONE};
@@ -390,6 +421,6 @@ public final class Box2dMotor implements PlatformerMotor {
         float c = Math.min(rb.chamfer, Math.min(rb.width, rb.height) / 2f * 0.9f);
         float area = rb.width * rb.height - 2f * c * c;
         rb.density = (pb == null ? 1f : pb.mass) / Math.max(area, 1e-4f);
-        rb.setGravityScale(0f);
+        rb.setGravityScale(state(entity).hanging ? 1f : 0f);
     }
 }

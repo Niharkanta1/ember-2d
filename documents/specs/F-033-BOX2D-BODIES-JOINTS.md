@@ -168,6 +168,31 @@ world.add(lamp, new Light()).radius = 5f;   // F-031: the light swings with it
   - queries.
 - **ArchUnit:** Box2D types do not appear in the public API (as today).
 
+## Change notes (I-810, I-830, 2026-11-29)
+Implemented with these differences:
+1. **Velocity and forces stay on `RigidBody`** (they existed since F-006B), joined there by `setGravityScale`,
+   `setKinematic` and `mass()`. `Box2dSystem` has the queries, `contacts`, `dropThrough`, `steps()`, `jointCount()`
+   and `setPrefabs`.
+2. **`ContactList` also reports** `otherMass`, `otherDynamic` and `otherOneWay` (the Box2D motor's pushing and walls).
+3. **Joint anchors are in the owner's local coordinates** (an offset from its position), so prefabs work wherever they
+   are spawned.
+   - `DistanceJoint` and `RopeJoint` have an `otherAnchor` (local to the other body, or a world point without one).
+   - All joints share the base class `JointComponent` (`other`, `anchor`, `collideConnected`, `breakForce`;
+     `isMade()`, `isBroken()`, `isFailed()`).
+4. **`JointBroken(entity, joint)`** carries the component; **`BodyBroken(entity, x, y, vx, vy)`** carries the velocity
+   for effects.
+5. **`Box2dChains.rope` has an overload** with world points and a `slack` (the rope hangs as a parabola of that
+   length). `from` or `to` can be `World.NONE` (pinned to the world, or a free end). The far end gets the
+   `RevoluteJoint` to the last segment, so it must not have one already.
+6. **Water zones must be axis-aligned boxes.** Bodies with gravity scale 0 (the Box2D hero) are not pushed; they get
+   the events.
+7. **A joint from a body to itself** is a warning and is not made, in dev and release alike (`Box2dSystem` has no dev
+   flag).
+8. **Rope grabbing for the platformer hero** is in `kit-platformer-box2d`:
+   - `RopeGrab` and `RopeGrabSystem`;
+   - `Box2dMotor.hang`, which hands the hero to Box2D while hanging;
+   - pumping capped at `maxSwingSpeed`.
+
 ## Risks/open questions
 1. **Stability of long chains** (jitter): fewer, heavier segments and more solver iterations for chains; S-06 tunes it.
 2. **Buoyancy on rotated polygons:** the clipping is exact for boxes and approximate for circles (polygonised).

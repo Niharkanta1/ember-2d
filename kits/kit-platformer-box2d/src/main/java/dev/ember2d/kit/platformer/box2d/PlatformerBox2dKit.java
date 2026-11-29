@@ -13,7 +13,8 @@ public final class PlatformerBox2dKit {
     private PlatformerBox2dKit() {
     }
 
+    /** {@link RopeGrab}. */
     public static void register(ComponentRegistry registry) {
-        // Nothing of its own yet: the line in a game's setup keeps working when the module adds components.
+        registry.register(RopeGrab.class, RopeGrab::new);
     }
 }

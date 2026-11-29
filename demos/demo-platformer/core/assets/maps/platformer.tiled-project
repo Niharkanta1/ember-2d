@@ -1084,6 +1084,323 @@
 			"CIRCLE"
 		],
 		"valuesAsFlags": false
+	},
+	{
+		"id": 30,
+		"name": "RevoluteJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "limit",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "lower",
+				"type": "float",
+				"value": -45
+			},
+			{
+				"name": "upper",
+				"type": "float",
+				"value": 45
+			},
+			{
+				"name": "motor",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "motorSpeed",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "maxMotorTorque",
+				"type": "float",
+				"value": 100
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 31,
+		"name": "DistanceJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "length",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "frequency",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "damping",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 32,
+		"name": "RopeJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "maxLength",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 33,
+		"name": "PrismaticJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "limit",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "lower",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "upper",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "motor",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "motorSpeed",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "maxMotorForce",
+				"type": "float",
+				"value": 100
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 34,
+		"name": "WeldJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "frequency",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "damping",
+				"type": "float",
+				"value": 0.5
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 35,
+		"name": "WheelJoint",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "frequency",
+				"type": "float",
+				"value": 4
+			},
+			{
+				"name": "damping",
+				"type": "float",
+				"value": 0.699999988079071
+			},
+			{
+				"name": "motor",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "motorSpeed",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "maxMotorTorque",
+				"type": "float",
+				"value": 50
+			},
+			{
+				"name": "collideConnected",
+				"type": "bool",
+				"value": false
+			},
+			{
+				"name": "breakForce",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 36,
+		"name": "Buoyancy",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "density",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "linearDrag",
+				"type": "float",
+				"value": 2
+			},
+			{
+				"name": "angularDrag",
+				"type": "float",
+				"value": 1
+			},
+			{
+				"name": "flowX",
+				"type": "float",
+				"value": 0
+			},
+			{
+				"name": "flowY",
+				"type": "float",
+				"value": 0
+			}
+		]
+	},
+	{
+		"id": 37,
+		"name": "Breakable",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": [
+			{
+				"name": "threshold",
+				"type": "float",
+				"value": 8
+			},
+			{
+				"name": "shards",
+				"type": "int",
+				"value": 4
+			}
+		]
+	},
+	{
+		"id": 38,
+		"name": "Grabbable",
+		"type": "class",
+		"useAs": [
+			"property"
+		],
+		"color": "#ffa0a0a4",
+		"drawFill": true,
+		"members": []
 	}
 ]
 }

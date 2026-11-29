@@ -30,12 +30,15 @@ import dev.ember2d.collision.TriggerExited;
 import dev.ember2d.core.Phase;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.core.Time;
+import dev.ember2d.data.PrefabLibrary;
 import dev.ember2d.ecs.EntitySystem;
 import dev.ember2d.ecs.Transform;
 import dev.ember2d.ecs.World;
 import dev.ember2d.event.EventBus;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -68,6 +71,12 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
     private final IntIntMap dropping = new IntIntMap();
     private final IntSet queryFound = new IntSet();
     private long steps;
+    private final Joints joints;
+    private final Water water = new Water();
+    private final IntSet breaking = new IntSet();
+    private final IntArray breakList = new IntArray();
+    private final Map<String, Object> shardOverrides = new HashMap<>();
+    private PrefabLibrary prefabs;
     private boolean disposed;
 
     /** Marks one-way fixtures (their user data). */
@@ -85,6 +94,17 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         init();
         physics = new com.badlogic.gdx.physics.box2d.World(new Vector2(gravityX, gravityY), true);
         physics.setContactListener(new Contacts());
+        joints = new Joints(physics, bodies, pending);
+    }
+
+    /** The prefabs {@link Breakable} bodies spawn their shards from; without it, broken bodies leave no shards. */
+    public void setPrefabs(PrefabLibrary prefabs) {
+        this.prefabs = prefabs;
+    }
+
+    /** Joints that exist in the Box2D world. */
+    public int jointCount() {
+        return joints.count();
     }
 
     private static synchronized void init() {
@@ -154,6 +174,7 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         if (!bodies.containsKey(entity)) {
             create(entity, world().get(entity, Transform.class), world().get(entity, RigidBody.class));
         }
+        joints.collect(world(), entity);
     }
 
     @Override
@@ -170,13 +191,18 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
                 stale.add(entity);
             }
         }
+        joints.validate(world());
         for (int entity : stale) {
             destroy(entity);
         }
+        joints.make(world());
+        water.apply(world(), bodies, physics.getGravity());
 
         physics.step(time.fixedDelta(), VELOCITY_ITERATIONS, POSITION_ITERATIONS);
         steps++;
         countDownDrops();
+        joints.checkBreaks(1f / time.fixedDelta());
+        breakBodies();
 
         for (IntMap.Entry<Body> e : bodies) {
             Body body = e.value;
@@ -262,6 +288,10 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         if (body == null) {
             return;
         }
+        joints.forgetBody(body);
+        if (water.isWater(entity)) {
+            water.forgetWater(entity);
+        }
         for (Fixture f : body.getFixtureList()) {
             forgetPassing(f);
         }
@@ -291,8 +321,58 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
             return w.isAlive(e.a()) && w.isAlive(e.b());
         } else if (event instanceof ContactEnded e) {
             return w.isAlive(e.a()) && w.isAlive(e.b());
+        } else if (event instanceof EnteredWater e) {
+            return w.isAlive(e.entity()) && w.isAlive(e.water());
+        } else if (event instanceof LeftWater e) {
+            return w.isAlive(e.entity()) && w.isAlive(e.water());
+        } else if (event instanceof JointBroken e) {
+            return w.isAlive(e.entity());
+        } else if (event instanceof BodyBroken) {
+            return true;   // the entity is being destroyed: the event is its last word
         }
         return false;
+    }
+
+    /** Destroys the {@link Breakable} bodies hit hard enough in this step, spawning their shards. */
+    private void breakBodies() {
+        if (breaking.size == 0) {
+            return;
+        }
+        breakList.clear();
+        IntSet.IntSetIterator it = breaking.iterator();
+        while (it.hasNext) {
+            breakList.add(it.next());
+        }
+        breaking.clear();
+        for (int i = 0; i < breakList.size; i++) {
+            int entity = breakList.get(i);
+            Body body = bodies.get(entity);
+            Breakable b = world().isAlive(entity) ? world().get(entity, Breakable.class) : null;
+            if (body == null || b == null) {
+                continue;
+            }
+            Vector2 p = body.getPosition();
+            float x = p.x;
+            float y = p.y;
+            Vector2 v = body.getLinearVelocity();
+            float vx = v.x;
+            float vy = v.y;
+            if (prefabs != null && b.shardPrefab != null && b.shards > 0) {
+                RigidBody rb = world().get(entity, RigidBody.class);
+                float spreadX = rb == null ? 0.25f : rb.width / 4f;
+                float spreadY = rb == null ? 0.25f : rb.height / 4f;
+                for (int s = 0; s < b.shards; s++) {
+                    shardOverrides.clear();
+                    shardOverrides.put("RigidBody.velocityX", vx + MathUtils.random(-1.5f, 1.5f));
+                    shardOverrides.put("RigidBody.velocityY", vy + MathUtils.random(0.5f, 2.5f));
+                    shardOverrides.put("RigidBody.angularVelocity", MathUtils.random(-360f, 360f));
+                    prefabs.spawn(world(), b.shardPrefab, x + MathUtils.random(-spreadX, spreadX),
+                            y + MathUtils.random(-spreadY, spreadY), shardOverrides);
+                }
+            }
+            world().destroy(entity);
+            pending.add(new BodyBroken(entity, x, y, vx, vy));
+        }
     }
 
     // ---- body API (F-033) ----
@@ -490,6 +570,13 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         }
     }
 
+    /** Visits every joint (debug drawing). */
+    void forEachJoint(Consumer<com.badlogic.gdx.physics.box2d.Joint> visitor) {
+        if (!disposed) {
+            joints.forEach(visitor);
+        }
+    }
+
     /** Visits every body, including tile bodies (debug drawing). */
     void forEachBody(Consumer<Body> visitor) {
         if (disposed) {
@@ -519,6 +606,9 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         tileBodies.clear();
         passing.clear();
         dropping.clear();
+        joints.dispose();
+        water.clear();
+        breaking.clear();
         pending.clear();
         physics.dispose();
     }
@@ -555,12 +645,30 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
             if (fa.isSensor() || fb.isSensor()) {
                 if (fa.isSensor()) {
                     pending.add(began ? new TriggerEntered(a, b) : new TriggerExited(a, b));
+                    water(a, fb, began);
                 }
                 if (fb.isSensor()) {
                     pending.add(began ? new TriggerEntered(b, a) : new TriggerExited(b, a));
+                    water(b, fa, began);
                 }
             } else {
                 pending.add(began ? new ContactBegan(a, b) : new ContactEnded(a, b));
+            }
+        }
+
+        /** A solid fixture entering or leaving a sensor that may be water. */
+        private void water(int sensor, Fixture other, boolean began) {
+            if (other.isSensor() || other.getBody().getType() != BodyDef.BodyType.DynamicBody) {
+                return;
+            }
+            int entity = entityOf(other.getBody());
+            if (began) {
+                if (world().isAlive(sensor) && world().get(sensor, Buoyancy.class) != null
+                        && water.enter(sensor, other)) {
+                    pending.add(new EnteredWater(entity, sensor));
+                }
+            } else if (water.leave(sensor, other)) {
+                pending.add(new LeftWater(entity, sensor));
             }
         }
 
@@ -577,6 +685,28 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
 
         @Override
         public void postSolve(Contact contact, ContactImpulse impulse) {
+            int n = impulse.getCount();
+            if (n == 0) {
+                return;
+            }
+            float[] normal = impulse.getNormalImpulses();
+            float max = 0f;
+            for (int i = 0; i < n; i++) {
+                max = Math.max(max, normal[i]);
+            }
+            checkBreak(contact.getFixtureA().getBody(), max);
+            checkBreak(contact.getFixtureB().getBody(), max);
+        }
+
+        private void checkBreak(Body body, float impulse) {
+            int entity = entityOf(body);
+            if (entity == World.NONE || breaking.contains(entity) || !world().isAlive(entity)) {
+                return;
+            }
+            Breakable b = world().get(entity, Breakable.class);
+            if (b != null && impulse > b.threshold) {
+                breaking.add(entity);
+            }
         }
     }
 }

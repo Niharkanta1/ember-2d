@@ -7,6 +7,7 @@ import com.badlogic.gdx.physics.box2d.Body;
 import com.badlogic.gdx.physics.box2d.BodyDef;
 import com.badlogic.gdx.physics.box2d.CircleShape;
 import com.badlogic.gdx.physics.box2d.Fixture;
+import com.badlogic.gdx.physics.box2d.Joint;
 import com.badlogic.gdx.physics.box2d.PolygonShape;
 import com.badlogic.gdx.physics.box2d.Shape;
 import dev.ember2d.core.Phase;
@@ -19,7 +20,8 @@ import java.util.Objects;
 
 /**
  * Draws every Box2D fixture through the debug overlay while it is visible (F-006B, F3): static grey, kinematic blue,
- * dynamic green (asleep: dark green), sensors yellow; circles get a radius line showing their rotation.
+ * dynamic green (asleep: dark green), sensors yellow, water cyan; circles get a radius line showing their rotation.
+ * One-way fixtures get an arrow pointing up through them, and joints an orange line between their anchors (F-033).
  */
 @PublicApi
 public final class Box2dDebugSystem extends EntitySystem {
@@ -29,6 +31,8 @@ public final class Box2dDebugSystem extends EntitySystem {
     private static final Color DYNAMIC = new Color(0.3f, 1f, 0.3f, 1f);
     private static final Color ASLEEP = new Color(0.15f, 0.5f, 0.15f, 1f);
     private static final Color SENSOR = new Color(1f, 0.9f, 0.2f, 1f);
+    private static final Color WATER = new Color(0.2f, 0.8f, 1f, 1f);
+    private static final Color JOINT = new Color(1f, 0.55f, 0.1f, 1f);
 
     private final Box2dSystem physics;
     private final DebugOverlay debug;
@@ -46,6 +50,7 @@ public final class Box2dDebugSystem extends EntitySystem {
     protected void begin() {
         if (debug.isVisible()) {
             physics.forEachBody(this::draw);
+            physics.forEachJoint(this::drawJoint);
         }
     }
 
@@ -54,9 +59,33 @@ public final class Box2dDebugSystem extends EntitySystem {
         // Everything is drawn in begin(), including tile bodies that have no entity.
     }
 
+    private void drawJoint(Joint joint) {
+        a.set(joint.getAnchorA());
+        b.set(joint.getAnchorB());
+        debug.line(a.x, a.y, b.x, b.y, JOINT);
+        debug.circle(a.x, a.y, 0.06f, JOINT);
+        debug.circle(b.x, b.y, 0.06f, JOINT);
+    }
+
+    private boolean isWater(Body body) {
+        return body.getUserData() instanceof Integer e && world().isAlive(e) && world().get(e, Buoyancy.class) != null;
+    }
+
     private void draw(Body body) {
+        boolean water = isWater(body);
         for (Fixture fixture : body.getFixtureList()) {
-            Color color = fixture.isSensor() ? SENSOR
+            if (fixture.getUserData() == Box2dSystem.ONE_WAY) {
+                Vector2 c = body.getWorldCenter();
+                float angle = body.getAngle();
+                float ux = -MathUtils.sin(angle) * 0.4f;
+                float uy = MathUtils.cos(angle) * 0.4f;
+                float cx = c.x;
+                float cy = c.y;
+                debug.line(cx - ux, cy - uy, cx + ux, cy + uy, STATIC);
+                debug.line(cx + ux, cy + uy, cx + ux * 0.5f - uy * 0.4f, cy + uy * 0.5f + ux * 0.4f, STATIC);
+                debug.line(cx + ux, cy + uy, cx + ux * 0.5f + uy * 0.4f, cy + uy * 0.5f - ux * 0.4f, STATIC);
+            }
+            Color color = water ? WATER : fixture.isSensor() ? SENSOR
                     : body.getType() == BodyDef.BodyType.StaticBody ? STATIC
                     : body.getType() == BodyDef.BodyType.KinematicBody ? KINEMATIC
                     : body.isAwake() ? DYNAMIC : ASLEEP;

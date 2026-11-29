@@ -10,8 +10,17 @@ public final class Box2dKit {
     private Box2dKit() {
     }
 
-    /** {@link RigidBody}. */
+    /** {@link RigidBody}, the joints, {@link Buoyancy}, {@link Breakable} and {@link Grabbable} (F-033). */
     public static void register(ComponentRegistry registry) {
-        registry.register(RigidBody.class, RigidBody::new);
+        registry.register(RigidBody.class, RigidBody::new)
+                .register(RevoluteJoint.class, RevoluteJoint::new)
+                .register(DistanceJoint.class, DistanceJoint::new)
+                .register(RopeJoint.class, RopeJoint::new)
+                .register(PrismaticJoint.class, PrismaticJoint::new)
+                .register(WeldJoint.class, WeldJoint::new)
+                .register(WheelJoint.class, WheelJoint::new)
+                .register(Buoyancy.class, Buoyancy::new)
+                .register(Breakable.class, Breakable::new)
+                .register(Grabbable.class, Grabbable::new);
     }
 }
