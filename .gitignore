@@ -37,3 +37,5 @@ Thumbs.db
 
 # Python bytecode from the asset scripts
 __pycache__/
+
+assets/**
