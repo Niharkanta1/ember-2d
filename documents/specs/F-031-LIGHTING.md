@@ -1,6 +1,6 @@
 # F-031 — 2D lighting (`ember.light`)
 
-- Status: Draft, expanded to template depth (2026-11-29); waiting for the developer's approval
+- Status: Ready (approved by the developer 2026-11-29, after spike S-05)
 - Phase: 6 (optional extras; the roadmap lists "Lighting")
 - Module / package: `ember-core` / `dev.ember2d.light`, plus the render-pass hook in `dev.ember2d.render` (ADR-023)
 - Depends on: F-004 (renderer, layers, camera), F-003 (ECS), F-006 (collision, tile grids), F-009 (tile maps), F-010 (component registry)

@@ -35,7 +35,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-028 | Asset tools: manifest and clip generation | 6 | `tools/asset-tools` | Ready (I-590) |
 | F-029 | Gold in Shadows demo | demos | `demos/demo-gold-in-shadows` | Ready (I-600 to I-660) |
 | F-030 | Field of view and fog | 6 | `kit-topdown` (`vision`) | Ready (I-610) |
-| F-031 | 2D lighting: ambient, point, spot and directional lights, occluders with soft shadows, normal maps; render-pass hook | 6 | `ember-core` (`ember.light`, `ember.render`) | Draft, expanded; waiting for approval (ADR-023) |
+| F-031 | 2D lighting: ambient, point, spot and directional lights, occluders with soft shadows, normal maps; render-pass hook | 6 | `ember-core` (`ember.light`, `ember.render`) | Ready (I-700 to I-740; ADR-023) |
 
 Not yet written (Phase 6 candidates): custom shaders and post-processing (beyond F-026), gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

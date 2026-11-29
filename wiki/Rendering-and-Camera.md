@@ -1,6 +1,6 @@
 # Rendering and Camera
 
-Packages `ember.render` (`Renderer`, `Sprite`, `RenderLayer`, `SortMode`, `RenderMode`, `SpriteRenderSystem`, `LayerContent`, `Text`, `TextRenderer`, `TextDraw`) and `ember.camera` (`CameraRig`, `CameraFollow`, `CameraFollowSystem`, `CameraScroll`, `CameraScrollSystem`). Spec F-004.
+Packages `ember.render` (`Renderer`, `Sprite`, `RenderLayer`, `SortMode`, `RenderMode`, `SpriteRenderSystem`, `LayerContent`, `RenderPass`, `RenderPassContext`, `Text`, `TextRenderer`, `TextDraw`) and `ember.camera` (`CameraRig`, `CameraFollow`, `CameraFollowSystem`, `CameraScroll`, `CameraScrollSystem`). Spec F-004.
 
 ## 1. The pipeline
 - The world is drawn with one libGDX `SpriteBatch` into a frame buffer at the **virtual resolution** (`virtualWidth` × `virtualHeight`, default 320 × 180).
@@ -59,6 +59,33 @@ sprites.addLayerContent((layer, batch) -> {
 });
 ```
 The tile map renderer, the bullet renderer and particles all work this way. `addLayerOverlay` draws after a layer's sprites.
+
+### Drawing before the world: render passes
+Some effects need their own image drawn first, then used in the world pass: a lightmap, a glow buffer, a minimap. A `RenderPass` draws into its own frame buffers every frame:
+- **When it runs:** after this frame's camera is final (follow, shake and pixel snapping applied) and before the world image is bound.
+- **Why not in `LayerContent`:** during the world pass the engine's own frame buffer is bound, and libGDX frame buffers don't nest.
+```java
+RenderPass glow = new RenderPass() {
+    @Override
+    public void render(RenderPassContext ctx) {
+        Rectangle view = ctx.view(new Rectangle());            // world units, this frame
+        buffer.begin();                                         // your FrameBuffer, sized from ctx.imageWidth()/imageHeight()
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        ctx.batch().setProjectionMatrix(ctx.worldCamera().combined);
+        ctx.batch().begin();
+        // draw
+        ctx.batch().end();
+        buffer.end();
+    }
+};
+context.renderer().addPass(glow);       // in enter(); passes run in the order added
+context.renderer().removePass(glow);    // in exit()
+```
+Then draw the buffer's texture from a `LayerContent` in the world pass.
+- **State:** after every pass the renderer puts the GL state back as the world pass expects it: no frame buffer, the default blend, colour mask and texture unit; no scissor, depth or stencil test; the batch ended, with no shader and a white colour.
+- **Image size:** `imageWidth()`/`imageHeight()` is the virtual size in the pixel-perfect modes, and the window's world area in `SMOOTH`.
+- **Failures:** if a pass throws, a dev run stops with the pass's name. A release build logs the error once and removes the pass.
+- **Diagnostics:** the F3 overlay shows the number of passes and their time.
 
 ## 4. Text
 Fonts are assets (`freetype` or `font`). World text is a component, drawn by a `TextRenderer` attached to the sprite system:

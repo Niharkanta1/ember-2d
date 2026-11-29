@@ -136,6 +136,7 @@ A single `EngineContext` object (`ember.app`, ADR-022) is built at bootstrap and
 - `SpriteBatch` + texture atlases (D-010).
 - Render layers are ordered; within a layer, sort mode is `none`, `z` or `ySort` (top-down games). Parallax layers supported.
 - **Pixel-perfect pipeline:** render the world into a low-resolution `FrameBuffer` at the game's virtual resolution, then draw it scaled by the largest integer factor that fits the screen, letterboxed (or "fill" mode that widens the visible world on wide phones). Camera position is snapped to whole virtual pixels before rendering. Texture filtering is `Nearest`.
+- **Render passes (F-031, I-700):** `Renderer.addPass(RenderPass)` lets code draw into its own frame buffers every frame, after the camera is final and before the world target is bound (libGDX frame buffers do not nest). The renderer restores the GL state after each pass. Lighting builds its lightmap this way.
 - **Android:** the frame buffer and non-managed GL objects are recreated after graphics context loss; UI respects safe-area insets (F-022).
 - UI renders after the world at screen resolution (crisp text) or virtual resolution (pixel fonts), per project setting.
 - Text: `BitmapFont`, with FreeType generation as an option.

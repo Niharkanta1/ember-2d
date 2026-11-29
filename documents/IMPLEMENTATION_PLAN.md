@@ -114,9 +114,9 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-580 Project generator** — `./gradlew newGame` creates a game under `demos/` from a blank or demo template (F-027)
 - **I-590 Asset tools** — `assetManifest` and `makeClips` generate the manifest and clip sets (F-028)
 
-**Lighting (F-031, ADR-023) — proposed 2026-11-29, waiting for approval.** In this order:
+**Lighting (F-031, ADR-023) — approved 2026-11-29.** In this order:
 - **S-05 spike** — done 2026-11-29: CPU-extruded alpha-mask shadows are fast enough with a per-light scissor; the normal pass is cheap (`spikes/S-05-lighting.md`)
-- **I-700 Render passes** — `Renderer.addPass`, `RenderPass`, `RenderPassContext`; camera finalised before passes; GL state restored; failure handling; tests with a recording `GL20`
+- **I-700 Render passes** — done 2026-11-29: `Renderer.addPass`, `RenderPass`, `RenderPassContext`; camera finalised before passes; GL state restored; failure handling; tests with a recording `GL20`
 - **I-710 Lighting core** — `Lighting`, settings, environment and transitions, the lightmap, point and spot lights in one batched mesh, the directional light, `MULTIPLY` and `MULTIPLY_2X`, culling and budgets, bands, `LightingKit`
 - **I-720 Occluders and shadows** — `LightOccluder` shapes, the occluder index, alpha-mask shadows with penumbra fins, `BEHIND`/`FULL`, masks, the collider, tile and map adapters
 - **I-730 Normal maps** — normal regions on sprites and tilesets, the normal-buffer pass, N·L in the light shader (depends on S-05 part 2)

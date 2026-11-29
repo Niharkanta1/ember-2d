@@ -58,4 +58,13 @@ public interface Renderer {
     float pixelsPerUnit();
 
     RenderMode mode();
+
+    /**
+     * Adds a pass that draws into its own frame buffers every frame before the world pass (F-031, I-700); passes run
+     * in the order added. No effect if it is already added.
+     */
+    void addPass(RenderPass pass);
+
+    /** Removes a pass; no effect if it is not added. */
+    void removePass(RenderPass pass);
 }

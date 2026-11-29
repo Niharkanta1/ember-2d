@@ -6,15 +6,20 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.SnapshotArray;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import dev.ember2d.camera.CameraRig;
+import dev.ember2d.core.Log;
 import dev.ember2d.core.Time;
 import dev.ember2d.render.RenderLayer;
 import dev.ember2d.render.RenderMode;
+import dev.ember2d.render.RenderPass;
+import dev.ember2d.render.RenderPassContext;
 import dev.ember2d.render.Renderer;
 import dev.ember2d.render.SpriteMaterials;
 import dev.ember2d.render.SortMode;
@@ -33,6 +38,7 @@ import java.util.Set;
  */
 public final class GdxRenderer implements Renderer, Disposable {
 
+    private static final Log LOG = Log.get("render");
     private final MaterialShader materials = new MaterialShader();
 
     /** Libgdx's viewport with its fields set by the layout (never applied: the renderer sets GL state itself). */
@@ -68,6 +74,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     private int insetTop;
     private int insetRight;
     private int insetBottom;
+    private final SnapshotArray<RenderPass> passes = new SnapshotArray<>(true, 4, RenderPass[]::new);
+    private final PassContext passContext = new PassContext();
+    private boolean devMode;
+    private long passNanos;
+    private int failedPasses;
 
     public GdxRenderer(int virtualWidth, int virtualHeight, float pixelsPerUnit, RenderMode mode, Color background,
             Time time, Batch batch, RenderTarget target) {
@@ -114,6 +125,13 @@ public final class GdxRenderer implements Renderer, Disposable {
         if (batch instanceof SpriteBatch sprites) {
             renderCallsLastFrame = -sprites.totalRenderCalls;   // completed in endFrame
         }
+        updateCamera();
+        runPasses();
+        bindWorldTarget();
+    }
+
+    /** This frame's camera: the rig with its shake, snapped to whole virtual pixels in the pixel-perfect modes. */
+    private void updateCamera() {
         rig.update(time.delta());
         float x = rig.position.x + rig.shakeOffset().x;
         float y = rig.position.y + rig.shakeOffset().y;
@@ -126,7 +144,9 @@ public final class GdxRenderer implements Renderer, Disposable {
         worldCamera.zoom = rig.zoom;
         worldCamera.position.set(x, y, 0f);
         worldCamera.update();
+    }
 
+    private void bindWorldTarget() {
         GL20 gl = Gdx.gl;
         if (target != null) {
             target.begin();
@@ -146,6 +166,130 @@ public final class GdxRenderer implements Renderer, Disposable {
         batch.setColor(Color.WHITE);
         batch.setProjectionMatrix(worldCamera.combined);
         batch.begin();
+    }
+
+    /**
+     * Runs the render passes (I-700). Each gets this frame's camera and leaves the GL state as the world pass expects
+     * it: the renderer restores it after every pass, even after an exception.
+     */
+    private void runPasses() {
+        passNanos = 0L;
+        if (passes.size == 0) {
+            return;
+        }
+        RenderPass[] items = passes.begin();
+        for (int i = 0, n = passes.size; i < n; i++) {
+            RenderPass pass = items[i];
+            long start = System.nanoTime();
+            try {
+                pass.render(passContext);
+            } catch (RuntimeException e) {
+                failedPasses++;
+                if (devMode) {
+                    throw new IllegalStateException("Render pass \"" + pass.name() + "\" failed", e);
+                }
+                LOG.error("Render pass \"" + pass.name() + "\" failed and is removed", e);
+                passes.removeValue(pass, true);
+            } finally {
+                restoreState();
+                passNanos += System.nanoTime() - start;
+            }
+        }
+        passes.end();
+    }
+
+    /** What a pass may have changed, back to what the world pass expects. */
+    private void restoreState() {
+        if (batch.isDrawing()) {
+            batch.end();
+        }
+        batch.setShader(null);
+        batch.setColor(Color.WHITE);
+        batch.enableBlending();
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        GL20 gl = Gdx.gl;
+        FrameBuffer.unbind();
+        gl.glColorMask(true, true, true, true);
+        gl.glDisable(GL20.GL_SCISSOR_TEST);
+        gl.glDisable(GL20.GL_DEPTH_TEST);
+        gl.glDisable(GL20.GL_STENCIL_TEST);
+        gl.glEnable(GL20.GL_BLEND);
+        gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        gl.glActiveTexture(GL20.GL_TEXTURE0);
+        gl.glViewport(0, 0, screenWidth, screenHeight);
+    }
+
+    @Override
+    public void addPass(RenderPass pass) {
+        Objects.requireNonNull(pass, "pass");
+        if (!passes.contains(pass, true)) {
+            passes.add(pass);
+        }
+    }
+
+    @Override
+    public void removePass(RenderPass pass) {
+        passes.removeValue(pass, true);
+    }
+
+    /** Engine: in dev mode a failing pass stops the game; in release it is logged and removed. */
+    public void setDevMode(boolean devMode) {
+        this.devMode = devMode;
+    }
+
+    /** Render passes added now. */
+    public int passCount() {
+        return passes.size;
+    }
+
+    /** Time the passes took in the last frame, in milliseconds (CPU time, plus any GPU waits the passes caused). */
+    public float passMillisLastFrame() {
+        return passNanos / 1_000_000f;
+    }
+
+    /** Passes that threw since the start. */
+    public int failedPasses() {
+        return failedPasses;
+    }
+
+    /** The context handed to passes; one instance, valid during {@link RenderPass#render}. */
+    private final class PassContext implements RenderPassContext {
+        @Override
+        public Batch batch() {
+            return batch;
+        }
+
+        @Override
+        public OrthographicCamera worldCamera() {
+            return worldCamera;
+        }
+
+        @Override
+        public Rectangle view(Rectangle out) {
+            float w = worldCamera.viewportWidth * worldCamera.zoom;
+            float h = worldCamera.viewportHeight * worldCamera.zoom;
+            return out.set(worldCamera.position.x - w / 2f, worldCamera.position.y - h / 2f, w, h);
+        }
+
+        @Override
+        public int imageWidth() {
+            return target != null ? layout.worldWidth() : layout.width();
+        }
+
+        @Override
+        public int imageHeight() {
+            return target != null ? layout.worldHeight() : layout.height();
+        }
+
+        @Override
+        public float pixelsPerUnit() {
+            return pixelsPerUnit;
+        }
+
+        @Override
+        public RenderMode mode() {
+            return mode;
+        }
     }
 
     /** Ends the world pass and draws the world image to the window. */

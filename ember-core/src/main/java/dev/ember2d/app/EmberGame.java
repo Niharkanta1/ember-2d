@@ -112,6 +112,7 @@ public class EmberGame implements ApplicationListener {
             renderer = GdxRenderer.create(config.virtualWidth, config.virtualHeight, config.pixelsPerUnit,
                     config.renderMode, config.backgroundColor, builder.timeState());
             if (renderer != null) {
+                renderer.setDevMode(config.devMode);   // a failing render pass stops a dev run (I-700)
                 builder.renderer(renderer);
             }
             builder.saves(createSaveStore());   // a game may replace it in configureContext
@@ -231,6 +232,9 @@ public class EmberGame implements ApplicationListener {
             debug.recordFrame(context.time().unscaledDelta(), System.nanoTime() - start, context.time().fixedTick(),
                     context.time().droppedFixedSteps(), scene == null ? 0 : scene.worldInternal().entityCount(),
                     renderer == null ? 0 : renderer.renderCallsLastFrame());
+            if (renderer != null) {
+                debug.recordPasses(renderer.passCount(), renderer.passMillisLastFrame());
+            }
         }
     }
 

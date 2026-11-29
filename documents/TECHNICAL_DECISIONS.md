@@ -26,7 +26,7 @@ Full records for new or changed decisions are in `adr/`. Revision 2 changes come
 | D-020 | Bullets as a data-oriented system outside the ECS (`kit-bullets`) | Accepted (new) | `adr/ADR-020-BULLETS.md` |
 | D-021 | Skeletal animation only through an optional Spine module (license required) | Accepted (new) | `adr/ADR-021-SPINE.md` |
 | D-022 | `ember.app` is the composition root (`EmberGame`, `EngineContext`, `EngineConfig`); `ember.core` depends on no other engine package | Accepted (new) | `adr/ADR-022-APP-COMPOSITION-ROOT.md` |
-| D-023 | 2D lighting as the `ember.light` package with a public render-pass hook; CPU-extruded alpha-mask shadows; no box2dlights | Proposed | `adr/ADR-023-LIGHTING.md` |
+| D-023 | 2D lighting as the `ember.light` package with a public render-pass hook; CPU-extruded alpha-mask shadows; no box2dlights | Accepted (new) | `adr/ADR-023-LIGHTING.md` |
 
 ## Change policy
 A decision change requires an ADR (`templates/ADR_TEMPLATE.md`) with context, alternatives, consequences, migration impact and approval before implementation.

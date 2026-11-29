@@ -49,6 +49,8 @@ public final class DebugOverlay {
     private long droppedSteps;
     private int entities;
     private int renderCalls;
+    private int passes;
+    private float passMs;
 
     /**
      * @param available whether the overlay can be shown (dev mode, or allowed in release by config)
@@ -111,6 +113,12 @@ public final class DebugOverlay {
      * @param frameSeconds real time since the previous frame
      * @param engineNanos CPU time the engine spent on this frame
      */
+    /** Render passes this frame (I-700): how many, and their time in milliseconds; shown after the render calls. */
+    public void recordPasses(int count, float millis) {
+        passes = count;
+        passMs = millis;
+    }
+
     public void recordFrame(float frameSeconds, long engineNanos, long fixedTick, long droppedTotal, int entityCount,
             int renderCallCount) {
         if (!visible) {
@@ -215,7 +223,13 @@ public final class DebugOverlay {
 
     private CharSequence line4() {
         text.setLength(0);
-        return text.append("entities ").append(entities).append("   render calls ").append(renderCalls);
+        text.append("entities ").append(entities).append("   render calls ").append(renderCalls);
+        if (passes > 0) {
+            text.append("   passes ").append(passes).append(" (");
+            appendMs(passMs);
+            text.append(" ms)");
+        }
+        return text;
     }
 
     /** Appends a millisecond value with two decimals, without String.format. */

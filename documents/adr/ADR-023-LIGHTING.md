@@ -1,6 +1,6 @@
 # ADR-023: 2D lighting as an engine package with a render-pass hook
 
-- Status: Proposed (2026-11-29), waiting for the developer's approval
+- Status: Accepted (approved by the developer 2026-11-29, after spike S-05)
 - Date: 2026-11-29
 - Context:
   - The developer wants lighting as an engine feature. Ember2D is not only for pixel-art games: HD games need good-looking, fast lighting that holds up in production. That means ambient light, point lights, spotlights, a directional (sun) light, occluders with soft shadows, masks and, later, normal maps.
