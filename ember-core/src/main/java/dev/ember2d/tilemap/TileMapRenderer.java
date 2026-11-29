@@ -11,6 +11,7 @@ import dev.ember2d.core.Log;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.core.Time;
 import dev.ember2d.render.LayerContent;
+import dev.ember2d.render.Material;
 import dev.ember2d.render.RenderLayer;
 import dev.ember2d.render.Renderer;
 import dev.ember2d.render.SpriteRenderSystem;
@@ -32,6 +33,8 @@ public final class TileMapRenderer implements LayerContent {
     public static final String RENDER_LAYER = "renderLayer";
     /** The render layer used when a Tiled layer names none. */
     public static final String DEFAULT_LAYER = "world";
+    /** A Tiled layer property naming a sprite material to draw the layer with (F-035). */
+    public static final String MATERIAL = "material";
 
     private static final Log LOG = Log.get("tilemap");
 
@@ -86,10 +89,19 @@ public final class TileMapRenderer implements LayerContent {
                 viewSet = true;
             }
             OrthogonalTiledMapRenderer r = rendererFor(batch);
+            Material material = batch == renderer.batch() ? material(mapLayer) : null;
+            if (material != null) {
+                batch.flush();
+                renderer.materialLibrary().bind(batch, material);
+            }
             if (mapLayer instanceof TiledMapTileLayer tileLayer) {
                 r.renderTileLayer(tileLayer);
             } else if (mapLayer instanceof TiledMapImageLayer imageLayer) {
                 r.renderImageLayer(imageLayer);
+            }
+            if (material != null) {
+                batch.flush();
+                batch.setShader(null);
             }
         }
     }
@@ -151,6 +163,16 @@ public final class TileMapRenderer implements LayerContent {
             }
         }
         return true;
+    }
+
+    /** The layer's material (F-035), or null; wind is for sprites only (it bends whole quads). */
+    private Material material(MapLayer layer) {
+        Object value = layer.getProperties().get(MATERIAL);
+        if (!(value instanceof String id) || id.isBlank()) {
+            return null;
+        }
+        Material m = renderer.materialLibrary().get(id);
+        return m == null || m.shader() == null ? null : m;
     }
 
     private static String target(MapLayer layer) {

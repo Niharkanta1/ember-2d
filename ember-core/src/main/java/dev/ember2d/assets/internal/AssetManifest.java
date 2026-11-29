@@ -48,7 +48,11 @@ public final class AssetManifest {
         /** A Scene2D skin: a .json file with its .atlas next to it (F-012, I-220). */
         SKIN("skin", Skin.class),
         /** A libGDX particle effect file ({@code .p}) with its images next to it (F-014, I-510). */
-        PARTICLE("particle", ParticleEffect.class);
+        PARTICLE("particle", ParticleEffect.class),
+        /** GLSL source text, for materials (F-035). */
+        SHADER("shader", String.class),
+        /** A sprite material JSON file: shaders, uniforms and textures by asset ID (F-035). */
+        MATERIAL("material", JsonValue.class);
 
         final String manifestName;
         final Class<?> assetClass;

@@ -21,10 +21,13 @@ import dev.ember2d.light.Lighting;
 import dev.ember2d.light.LightingSettings;
 import dev.ember2d.light.LightingStats;
 import dev.ember2d.render.LayerContent;
+import dev.ember2d.render.MaterialLibrary;
 import dev.ember2d.render.RenderLayer;
 import dev.ember2d.render.Renderer;
 import dev.ember2d.render.SortMode;
+import dev.ember2d.render.Sprite;
 import dev.ember2d.render.SpriteRenderSystem;
+import dev.ember2d.render.WaterReflection;
 import dev.ember2d.render.post.Bloom;
 import dev.ember2d.render.post.ChromaticAberration;
 import dev.ember2d.render.post.ColorGrade;
@@ -50,7 +53,9 @@ import java.util.Random;
  *       {@code bench.sprites}, {@code bench.normals};</li>
  *   <li>{@code bench.post} (F-034): post effects, comma-separated: {@code neutral} (a grade that changes nothing),
  *       {@code bloom}, {@code grade} (greyscale), {@code warm}, {@code vignette}, {@code rays} (from the first
- *       light), {@code ca}, {@code grain}; {@code bench.poststage} {@code WORLD} or {@code SCREEN} for all of them.</li>
+ *       light), {@code ca}, {@code grain}; {@code bench.poststage} {@code WORLD} or {@code SCREEN} for all of them;</li>
+ *   <li>{@code bench.materials} 1 (F-035): swaying grass, a half-dissolved ball, a scrolling strip and water with a
+ *       reflection, in the lower part of the view.</li>
  * </ul>
  * Stats are logged every two seconds under the category {@code bench}.
  */
@@ -91,6 +96,8 @@ public final class LightingBenchScene extends Scene {
     private float[] baseY;
     private int[] lightEntities;
     private int lightEntityLast;
+    private WaterReflection reflection;
+    private Texture grass;
     private Texture floorNormals;
     private Texture ball;
     private Texture ballNormals;
@@ -101,7 +108,7 @@ public final class LightingBenchScene extends Scene {
     protected void enter(EngineContext context) {
         Renderer r = context.renderer();
         r.setLayers(new RenderLayer("floor", SortMode.NONE), new RenderLayer("world", SortMode.Y_SORT),
-                new RenderLayer("lighting", SortMode.NONE));
+                new RenderLayer("water", SortMode.NONE), new RenderLayer("lighting", SortMode.NONE));
         World world = world();
         viewW = context.config().virtualWidth / r.pixelsPerUnit();
         viewH = context.config().virtualHeight / r.pixelsPerUnit();
@@ -172,6 +179,9 @@ public final class LightingBenchScene extends Scene {
         });
         world.addSystem(sprites);
         lighting.attach(sprites);
+        if (prop("materials", 0) == 1) {
+            materials(world, r, sprites);
+        }
         if (settings.normalMaps) {
             floorNormals = bevelNormals();
             lighting.setNormalMap(floor, floorNormals);
@@ -185,6 +195,56 @@ public final class LightingBenchScene extends Scene {
         LOG.info("lighting bench: " + mode + ", " + context.config().virtualWidth + "x" + context.config().virtualHeight
                 + " " + context.config().renderMode + ", " + lightCount + " lights, lightmap scale "
                 + settings.lightmapScale + ", " + settings.mode);
+    }
+
+    /** F-035: one of each built-in material; water across the bottom fifth reflects what is above it. */
+    private void materials(World world, Renderer r, SpriteRenderSystem sprites) {
+        float unit = viewW / 20f;
+        float ppu = r.pixelsPerUnit();
+        grass = blade();
+        for (int i = 0; i < 12; i++) {
+            Sprite s = sprite(world, grass, viewW * (0.05f + i * 0.04f), viewH * 0.2f, unit * 0.5f, unit * 1.4f, ppu);
+            s.materialId = MaterialLibrary.WIND;
+            s.params.set("u_phase", i * 0.13f).set("u_strength", 0.15f);
+        }
+        Sprite ballSprite = sprite(world, solidCircle(), viewW * 0.62f, viewH * 0.22f, unit * 2f, unit * 2f, ppu);
+        ballSprite.tint.set(0.9f, 0.3f, 0.3f, 1f);
+        ballSprite.materialId = MaterialLibrary.DISSOLVE;
+        ballSprite.params.set("u_progress", 0.5f);
+        Sprite strip = sprite(world, floor, viewW * 0.75f, viewH * 0.21f, unit * 3f, unit * 1.5f, ppu);
+        strip.tint.set(1f, 0.5f, 0.2f, 1f);
+        strip.materialId = MaterialLibrary.SCROLL;
+        Sprite water = sprite(world, white, 0f, 0f, viewW, viewH * 0.2f, ppu);
+        water.layer = "water";
+        water.tint.set(0.15f, 0.3f, 0.45f, 1f);
+        water.materialId = MaterialLibrary.WATER;
+        reflection = new WaterReflection(r, sprites, "water", viewH * 0.2f, 0.5f);
+        r.addPass(reflection);
+    }
+
+    /** A sprite of a whole texture, bottom-left at (x, y), w x h world units. */
+    private Sprite sprite(World world, Texture texture, float x, float y, float w, float h, float ppu) {
+        int e = world.create();
+        world.add(e, new Transform()).teleport(x, y);
+        Sprite s = world.add(e, new Sprite());
+        s.region = new com.badlogic.gdx.graphics.g2d.TextureRegion(texture);
+        world.get(e, Transform.class).scale.set(w * ppu / texture.getWidth(), h * ppu / texture.getHeight());
+        return s;
+    }
+
+    /** A green grass blade, wide at the base. */
+    private static Texture blade() {
+        Pixmap p = new Pixmap(16, 48, Pixmap.Format.RGBA8888);
+        p.setColor(0f, 0f, 0f, 0f);
+        p.fill();
+        for (int y = 0; y < 48; y++) {
+            float half = 7f * (y + 1) / 48f;
+            p.setColor(0.25f + 0.3f * (1f - y / 48f), 0.75f - 0.2f * (y / 48f), 0.25f, 1f);
+            p.drawLine(Math.round(8 - half), y, Math.round(8 + half), y);
+        }
+        Texture t = new Texture(p);
+        p.dispose();
+        return t;
     }
 
     /** The post effects named in {@code bench.post} (F-034). */
@@ -441,6 +501,13 @@ public final class LightingBenchScene extends Scene {
     @Override
     protected void exit() {
         context().renderer().post().clear();
+        if (reflection != null) {
+            context().renderer().removePass(reflection);
+            reflection.dispose();
+        }
+        if (grass != null) {
+            grass.dispose();
+        }
         lighting.dispose();
         floor.dispose();
         if (floorNormals != null) {

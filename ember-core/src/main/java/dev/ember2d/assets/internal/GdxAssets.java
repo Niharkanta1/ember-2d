@@ -105,6 +105,7 @@ public final class GdxAssets implements Assets, Disposable {
     private AssetManager newManager() {
         AssetManager m = new AssetManager(resolver);
         m.setLoader(JsonValue.class, new JsonValueLoader(resolver));
+        m.setLoader(String.class, new TextLoader(resolver));
         m.setLoader(TiledMap.class, ".tmx", new MapLoaders.Tmx(resolver));
         m.setLoader(TiledMap.class, ".tmj", new MapLoaders.Tmj(resolver));
         FontLoading.register(m, resolver);
@@ -502,7 +503,8 @@ public final class GdxAssets implements Assets, Disposable {
             case FREETYPE -> fallbackFont();
             case SKIN -> new Skin();
             case PARTICLE -> new ParticleEffect();
-            case PREFAB, CLIPS, ASM -> new JsonValue(JsonValue.ValueType.object);
+            case PREFAB, CLIPS, ASM, MATERIAL -> new JsonValue(JsonValue.ValueType.object);
+            case SHADER -> "";
         };
     }
 

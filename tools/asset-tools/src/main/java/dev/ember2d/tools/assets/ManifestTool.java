@@ -158,6 +158,12 @@ public final class ManifestTool {
         } else if (lower.endsWith(".asm.json")) {
             type = "asm";
             id = "asm." + name(file, ".asm.json");
+        } else if (lower.endsWith(".material.json")) {
+            type = "material";   // F-035
+            id = "material." + name(file, ".material.json");
+        } else if (ext.equals("frag") || ext.equals("vert") || ext.equals("glsl")) {
+            type = "shader";
+            id = "shader." + file;
         } else if (ext.equals("json") && Files.exists(assetsDir.resolve(withoutExtension(path) + ".atlas"))) {
             type = "skin";
             id = "skin." + name(file, ".json");

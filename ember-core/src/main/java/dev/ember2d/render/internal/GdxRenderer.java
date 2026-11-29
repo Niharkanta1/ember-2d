@@ -24,6 +24,7 @@ import dev.ember2d.render.RenderPassContext;
 import dev.ember2d.render.Renderer;
 import dev.ember2d.render.SortMode;
 import dev.ember2d.render.SpriteMaterials;
+import dev.ember2d.render.MaterialLibrary;
 import dev.ember2d.render.post.PostProcessing;
 import dev.ember2d.render.post.PostStage;
 import dev.ember2d.render.post.internal.FrameBufferPostBuffer;
@@ -86,6 +87,21 @@ public final class GdxRenderer implements Renderer, Disposable {
     private long passNanos;
     private int failedPasses;
     private final PostProcessing post = new PostProcessing();
+    private final MaterialLibrary materialLibrary = new MaterialLibrary(new MaterialLibrary.Frame() {
+        @Override
+        public float time() {
+            return (float) time.elapsed();
+        }
+
+        @Override
+        public Rectangle screen(Rectangle out) {
+            if (target != null) {
+                return out.set(0, 0, layout.worldWidth(), layout.worldHeight());
+            }
+            return smoothPost ? out.set(0, 0, layout.width(), layout.height())
+                    : out.set(layout.x(), layout.y(), layout.width(), layout.height());
+        }
+    });
     private final PostPipeline pipeline;
     /** SMOOTH with active effects this frame: the world is drawn into the pipeline's copy buffer. */
     private boolean smoothPost;
@@ -387,6 +403,11 @@ public final class GdxRenderer implements Renderer, Disposable {
         return post;
     }
 
+    @Override
+    public MaterialLibrary materialLibrary() {
+        return materialLibrary;
+    }
+
     /** Full-screen post passes drawn in the last frame (F-034). */
     public int postPassesLastFrame() {
         return pipeline.passesLastFrame();
@@ -507,6 +528,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     public void dispose() {
         post.clear();
         pipeline.dispose();
+        materialLibrary.dispose();
         materials.dispose();
         batch.dispose();
         if (target != null) {

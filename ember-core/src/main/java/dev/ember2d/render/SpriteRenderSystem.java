@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
@@ -50,12 +51,19 @@ public final class SpriteRenderSystem extends EntitySystem {
     private List<RenderLayer> layers;
     private int fallbackLayer;
     private boolean warnedMissingRegion;
+    /** The custom material bound on the batch (F-035), and whether the last sprite set its own values. */
+    private Material active;
+    private boolean activePerSprite;
+    private final com.badlogic.gdx.graphics.g2d.Sprite quad = new com.badlogic.gdx.graphics.g2d.Sprite();
 
     public SpriteRenderSystem(World world, Renderer renderer, Assets assets, Time time) {
         super(Phase.RENDER, world.family(Transform.class, Sprite.class));
         this.renderer = Objects.requireNonNull(renderer, "renderer");
         this.assets = assets;
         this.time = Objects.requireNonNull(time, "time");
+        if (assets != null) {
+            renderer.materialLibrary().setAssets(assets);
+        }
     }
 
     /** Adds content drawn before the sprites of each layer (no effect if already added). */
@@ -119,6 +127,7 @@ public final class SpriteRenderSystem extends EntitySystem {
         Batch batch = renderer.batch();
         for (int l = 0; l < layers.size(); l++) {
             String layerName = layers.get(l).name();
+            endMaterial(batch);
             for (int c = 0; c < contents.size; c++) {
                 batch.setColor(Color.WHITE);   // content may read the batch colour (libGDX's tile renderer does)
                 contents.items[c].drawLayer(layerName, batch);
@@ -130,6 +139,7 @@ public final class SpriteRenderSystem extends EntitySystem {
             for (int i = 0; i < bucket.size; i++) {
                 draw(batch, bucket.get(i));
             }
+            endMaterial(batch);
             for (int c = 0; c < overlays.size; c++) {
                 batch.setColor(Color.WHITE);
                 overlays.items[c].drawLayer(layerName, batch);
@@ -261,6 +271,24 @@ public final class SpriteRenderSystem extends EntitySystem {
             x = Math.round(x * ppu) / ppu;
             y = Math.round(y * ppu) / ppu;
         }
+        // Custom materials (F-035): same-material sprites without values of their own batch together.
+        Material custom = materialsOn && sprite.materialId != null
+                ? renderer.materialLibrary().get(sprite.materialId) : null;
+        if (custom != null) {
+            useMaterial(batch, custom, sprite);
+            batch.setColor(sprite.tint);
+            if (custom.sways()) {
+                drawSwaying(batch, custom, sprite, region, x, y, originX, originY, ppu, transform);
+            } else {
+                batch.draw(region.getTexture(), x, y, originX, originY,
+                        region.getRegionWidth() / ppu, region.getRegionHeight() / ppu,
+                        transform.scale.x, transform.scale.y, transform.interpolatedRotation(time.alpha()),
+                        region.getRegionX(), region.getRegionY(), region.getRegionWidth(), region.getRegionHeight(),
+                        sprite.flipX != region.isFlipX(), sprite.flipY != region.isFlipY());
+            }
+            return;
+        }
+        endMaterial(batch);
         // Materials (F-026): only sprites with an effect switch shaders; the rest keep batching.
         boolean material = materialsOn && sprite.hasMaterial() && renderer.materials().begin(batch, sprite, region,
                 sprite.paletteId == null || assets == null ? null : assets.get(sprite.paletteId, Texture.class));
@@ -273,6 +301,62 @@ public final class SpriteRenderSystem extends EntitySystem {
         if (material) {
             renderer.materials().end(batch);
         }
+    }
+
+    /** Binds a custom material for this sprite, flushing only when the shader or its values change. */
+    private void useMaterial(Batch batch, Material m, Sprite sprite) {
+        boolean perSprite = (!m.sways() && !sprite.params.isEmpty()) || (sprite.flash > 0f && m.shader() != null);
+        if (m == active && !perSprite && !activePerSprite) {
+            return;
+        }
+        batch.flush();
+        MaterialLibrary library = renderer.materialLibrary();
+        if (m != active) {
+            library.bind(batch, m);
+        } else if (activePerSprite) {
+            library.applyDefaults(m);
+        }
+        if (perSprite) {
+            library.applySprite(m, sprite.params, sprite);
+        }
+        active = m;
+        activePerSprite = perSprite;
+    }
+
+    /** Back to the default shader after custom-material sprites. */
+    private void endMaterial(Batch batch) {
+        if (active != null) {
+            batch.flush();
+            batch.setShader(null);
+            active = null;
+            activePerSprite = false;
+        }
+    }
+
+    /** {@code material.wind}: the sprite's top edge moves sideways; the base stays put. */
+    private void drawSwaying(Batch batch, Material m, Sprite sprite, TextureRegion region, float x, float y,
+            float originX, float originY, float ppu, Transform transform) {
+        float w = region.getRegionWidth() / ppu;
+        float h = region.getRegionHeight() / ppu;
+        quad.setRegion(region);
+        quad.setFlip(sprite.flipX != region.isFlipX(), sprite.flipY != region.isFlipY());
+        quad.setBounds(x, y, w, h);
+        quad.setOrigin(originX, originY);
+        quad.setScale(transform.scale.x, transform.scale.y);
+        quad.setRotation(transform.interpolatedRotation(time.alpha()));
+        quad.setColor(sprite.tint);
+        float strength = sprite.params.get("u_strength", m.defaultFloat("u_strength"));
+        float speed = sprite.params.get("u_speed", m.defaultFloat("u_speed"));
+        float phase = sprite.params.get("u_phase", m.defaultFloat("u_phase"));
+        float t = (float) time.elapsed();
+        float sway = strength * h * transform.scale.y
+                * (MathUtils.sin(t * speed + phase * MathUtils.PI2 + x * 0.35f)
+                + 0.35f * MathUtils.sin(t * speed * 2.3f + phase * 4f));
+        float[] v = quad.getVertices();
+        // libGDX's vertex order: bottom-left, top-left, top-right, bottom-right (x at 0, 5, 10, 15)
+        v[5] += sway;
+        v[10] += sway;
+        batch.draw(region.getTexture(), v, 0, 20);
     }
 
     private int layerIndex(String name) {

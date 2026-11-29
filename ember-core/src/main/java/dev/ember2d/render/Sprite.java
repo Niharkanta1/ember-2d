@@ -43,6 +43,16 @@ public final class Sprite {
         return flash > 0f || outline.a > 0f || paletteId != null;
     }
 
+    // ---- custom materials (F-035) ----
+    /**
+     * A material ({@code material.wind}, {@code material.dissolve}, {@code material.scroll}, {@code material.water} or
+     * a {@code material} asset) to draw with, or null for the default shader. With a material, outline and palette
+     * swap are off; {@link #flash} still works on the built-in materials.
+     */
+    public String materialId;
+    /** This sprite's uniform values over the material's (for example {@code u_phase}, {@code u_progress}). */
+    public final MaterialParams params = new MaterialParams();
+
     // the region last filled from regionId and the asset generation it came from (hot reload, F-008)
     TextureRegion resolvedRegion;
     int resolvedGeneration;

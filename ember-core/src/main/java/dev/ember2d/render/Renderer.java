@@ -74,4 +74,7 @@ public interface Renderer {
      * clear it in the scene's {@code exit()}.
      */
     PostProcessing post();
+
+    /** The sprite materials (F-035): built-ins and {@code material} assets, by ID. */
+    MaterialLibrary materialLibrary();
 }

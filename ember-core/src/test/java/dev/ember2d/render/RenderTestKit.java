@@ -61,6 +61,8 @@ public final class RenderTestKit {
         for (int i = 0; i < copy.length; i++) {
             if (copy[i] instanceof Color color) {
                 copy[i] = new Color(color);
+            } else if (copy[i] instanceof float[] floats) {
+                copy[i] = floats.clone();   // vertex arrays are reused by the caller
             }
         }
         calls.add(new Call(name, copy));

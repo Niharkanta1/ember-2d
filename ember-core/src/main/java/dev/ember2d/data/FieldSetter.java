@@ -7,6 +7,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.reflect.Field;
 import com.badlogic.gdx.utils.reflect.ReflectionException;
 import dev.ember2d.ecs.EntityRef;
+import dev.ember2d.render.MaterialParams;
 
 /**
  * Sets one public component field from data (F-010): a {@link JsonValue} from a prefab file, or a Java value from a
@@ -17,7 +18,8 @@ import dev.ember2d.ecs.EntityRef;
  */
 final class FieldSetter {
 
-    enum Kind { INT, LONG, FLOAT, DOUBLE, BOOLEAN, STRING, ENUM, COLOR, VECTOR2, RECTANGLE, FLOATS, ENTITY_REF }
+    enum Kind { INT, LONG, FLOAT, DOUBLE, BOOLEAN, STRING, ENUM, COLOR, VECTOR2, RECTANGLE, FLOATS, ENTITY_REF,
+        MATERIAL_PARAMS }
 
     final String name;
     final Class<?> type;
@@ -42,7 +44,8 @@ final class FieldSetter {
         if (kind == null) {
             return null;
         }
-        boolean mutableValue = kind == Kind.COLOR || kind == Kind.VECTOR2 || kind == Kind.RECTANGLE;
+        boolean mutableValue = kind == Kind.COLOR || kind == Kind.VECTOR2 || kind == Kind.RECTANGLE
+                || kind == Kind.MATERIAL_PARAMS;
         if (field.isFinal() && !mutableValue) {
             return null;
         }
@@ -79,6 +82,8 @@ final class FieldSetter {
             return Kind.FLOATS;
         } else if (t == EntityRef.class) {
             return Kind.ENTITY_REF;
+        } else if (t == MaterialParams.class) {
+            return Kind.MATERIAL_PARAMS;   // Sprite.params (F-035)
         }
         return null;
     }
@@ -121,6 +126,34 @@ final class FieldSetter {
                     throw mismatch(value, "an entity reference (a Tiled object reference, or code)");
                 }
                 write(component, ref);
+            }
+            case MATERIAL_PARAMS -> materialParams(component, value);
+        }
+    }
+
+    /** {"u_phase": 0.3, "u_offset": [1, 2], "u_tint": "#ff8800"} into the field's MaterialParams. */
+    private void materialParams(Object component, Object value) {
+        if (!(value instanceof JsonValue json) || !json.isObject()) {
+            throw mismatch(value, "an object of uniform values ({\"u_phase\": 0.3})");
+        }
+        MaterialParams params = (MaterialParams) current(component);
+        params.clear();
+        for (JsonValue v = json.child; v != null; v = v.next) {
+            if (v.isNumber()) {
+                params.set(v.name, v.asFloat());
+            } else if (v.isString()) {
+                params.set(v.name, hex(v.asString()));
+            } else if (v.isArray() && v.size >= 1 && v.size <= 4) {
+                float[] f = v.asFloatArray();
+                switch (f.length) {
+                    case 1 -> params.set(v.name, f[0]);
+                    case 2 -> params.set(v.name, f[0], f[1]);
+                    case 3 -> params.set(v.name, f[0], f[1], f[2]);
+                    default -> params.set(v.name, f[0], f[1], f[2], f[3]);
+                }
+            } else {
+                throw new IllegalArgumentException("uniform \"" + v.name + "\" must be a number, 1 to 4 numbers or a "
+                        + "colour");
             }
         }
     }

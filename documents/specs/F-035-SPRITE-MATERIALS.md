@@ -143,6 +143,35 @@ context.renderer().addPass(reflection);
 - **Screenshot tests** for each built-in material.
 - **Hot reload test** (dev assets).
 
+## Change notes (I-850, 2026-11-29)
+Implemented with these differences:
+1. **Shaders are assets of a new type `shader`** (GLSL text), and materials are of type `material`.
+   - A material JSON names its shaders by asset ID (`"fragment": "shader.wind.frag"`), not by path, so they
+     hot-reload like any asset.
+   - The manifest tool infers `*.material.json` as `material.<name>` and `.frag`/`.vert`/`.glsl` as
+     `shader.<file>`.
+2. **Built-in materials are compiled from engine code,** not shipped as asset files. They are reached through
+   `renderer.materialLibrary()` (a new `Renderer` method): `MaterialLibrary.WIND`, `DISSOLVE`, `SCROLL` and
+   `WATER`.
+3. **Wind runs on the CPU.** The sprite's top vertices are moved, the shader stays the default, and swaying sprites
+   batch together with per-sprite phases.
+   - This replaces the `u_regionV` uniform of risk 1, which would have broken batching.
+   - Custom shaders get `v_worldPos` from the material vertex shader, instead of a per-sprite `u_worldPos`, for the
+     same reason.
+4. **`WaterReflection` takes the renderer** (`new WaterReflection(renderer, sprites, waterLayer, waterLineY,
+   scale)`). `waterLineY` is a public field, so the water can rise.
+   - The water shader samples the reflection in screen space through `u_screen`, set by the renderer for each mode.
+   - Reflections are drawn without lighting and without material effects.
+5. **`material.scroll` needs a repeating texture** (its own image with Repeat wrap); atlas regions would show their
+   neighbours. Dissolve uses procedural noise, so it needs no noise texture.
+6. **Prefabs set `Sprite.params`** as an object of numbers, 1 to 4 numbers, or hex colours (a new `MaterialParams`
+   field kind in `ember.data`).
+7. **Errors:** a material whose shader fails at first load draws with the default shader (logged once). On a hot
+   reload, the last good shader is kept. There is no dev-mode throw.
+8. **Checked on desktop with the RPG bench** (`bench.materials=1`) in `SMOOTH` and pixel-perfect: swaying grass, a
+   half-dissolved ball with a glowing edge, a waving strip, and water mirroring them at the line. The emulator run is
+   with I-870.
+
 ## Risks/open questions
 1. **Wind on atlas regions:** the shader needs the region's v-range to find the sprite's base; the engine passes it as
    `u_regionV` per sprite (a uniform change, which breaks batching for wind sprites in different regions). The spike

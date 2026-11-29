@@ -161,7 +161,7 @@ public final class TiledTypes {
             return false;
         }
         return switch (field.kind) {
-            case VECTOR2, RECTANGLE, FLOATS, ENTITY_REF -> false;
+            case VECTOR2, RECTANGLE, FLOATS, ENTITY_REF, MATERIAL_PARAMS -> false;
             case STRING, ENUM, COLOR -> field.get(instance) != null;
             default -> true;
         };
@@ -269,7 +269,7 @@ public final class TiledTypes {
             case STRING -> new JsonValue((String) value);
             case ENUM -> new JsonValue(((Enum<?>) value).name());
             case COLOR -> new JsonValue(tiledColor((Color) value));
-            case VECTOR2, RECTANGLE, FLOATS, ENTITY_REF -> null;
+            case VECTOR2, RECTANGLE, FLOATS, ENTITY_REF, MATERIAL_PARAMS -> null;
         };
     }
 
