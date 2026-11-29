@@ -21,6 +21,7 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 | S-04 | Does an Android build with Java 17 features (records, switch expressions), reflection-loaded components and R8 minification run correctly on the minimum API level? | 1 day | Phase 1 — done: yes, with rules (`spikes/S-04-android-java17-r8.md`) |
 | S-02 | Does the kinematic mover handle a Tiled platformer map (tile seams, one-way, moving platform) without snagging? Does the libGDX loader resolve object templates and class-typed properties, or must Ember2D resolve them? | 2 days | Phase 2 — done: yes, with conditions (`spikes/S-02-collision-tiled.md`) |
 | S-03 | Does blade-ink load an Inky-compiled story and save/restore its state on desktop and Android? | 0.5 day | Start of Phase 5 |
+| S-05 | Lighting (F-031): are CPU-extruded alpha-mask shadows with penumbra fins fast enough at 1080p and 320×180 (32 shadowed lights, 5,000 segments) on desktop and the API 23 emulator, or are GPU polar shadow maps needed? What does a normal-buffer pass cost, and can `SpriteRenderSystem` redraw a layer range with normal regions? | 2 days | Phase 6, before I-710 — proposed, waiting for approval |
 
 ## Sequence
 
@@ -112,6 +113,15 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-570 iOS decision** (ADR-019 review; spike first if pursued) — skipped by the developer (2026-11-28)
 - **I-580 Project generator** — `./gradlew newGame` creates a game under `demos/` from a blank or demo template (F-027)
 - **I-590 Asset tools** — `assetManifest` and `makeClips` generate the manifest and clip sets (F-028)
+
+**Lighting (F-031, ADR-023) — proposed 2026-11-29, waiting for approval.** In this order:
+- **S-05 spike** — shadow technique and normal-buffer cost (see Spikes)
+- **I-700 Render passes** — `Renderer.addPass`, `RenderPass`, `RenderPassContext`; camera finalised before passes; GL state restored; failure handling; tests with a recording `GL20`
+- **I-710 Lighting core** — `Lighting`, settings, environment and transitions, the lightmap, point and spot lights in one batched mesh, the directional light, `MULTIPLY` and `MULTIPLY_2X`, culling and budgets, bands, `LightingKit`
+- **I-720 Occluders and shadows** — `LightOccluder` shapes, the occluder index, alpha-mask shadows with penumbra fins, `BEHIND`/`FULL`, masks, the collider, tile and map adapters
+- **I-730 Normal maps** — normal regions on sprites and tilesets, the normal-buffer pass, N·L in the light shader (depends on S-05 part 2)
+- **I-740 Diagnostics, bench and demo** — `LightingStats`, F3 lines, the dev-tools Lighting panel, the `LightingBench` scene, emulator debug and release runs, budgets written into F-031, the demo chosen in F-031's open question 1
+- **G-6 Lighting chapter** — `documents/guide/06-lighting.md` and the wiki page rewritten from the delivered API
 
 - **G-6 Guide chapters** — one chapter per adopted extra in `documents/guide/`; developer review and approval required. Drafts written 2026-11-28 (particles, materials, Box2D, gamepad, project and asset tools); waiting for review
 
