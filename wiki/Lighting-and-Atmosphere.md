@@ -100,6 +100,7 @@ world.addSystem(new OccludersFromColliders(world, 1 << CRATES, 1));     // occlu
 - **`FULL`:** darkens its own area too.
 - **Masks:** `Light.shadowLayers` against `LightOccluder.layers`.
 - **Sprites** are not occluders. Give a character a small occluder at its feet, or use the drop-shadow recipe below.
+- **Box2D bodies** (optional `ember-box2d`): `world.addSystem(new OccludersFromRigidBodies(world, ~0, 1))` gives each body a matching occluder that turns with it. Static bodies are indexed once, and sensors cast nothing. See [Physics with Box2D](Physics-Box2D).
 
 ## 6. Normal maps
 ![Normal-mapped floor tiles and spheres](images/lighting-normals.png)

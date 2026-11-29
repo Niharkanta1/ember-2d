@@ -107,7 +107,20 @@ ghost.mask = ~CRATES & 0xFFFF;   // ghosts pass through crates
 
 Stacks come to rest and sleep (dark green with F3). The scene was checked on desktop and in the minified (R8) release APK on the Android emulator.
 
-## 9. Checklist
+## 9. Lighting
+Box2D bodies can cast shadows in Ember2D's lighting (`ember.light`, chapter 06-lighting):
+```java
+world.addSystem(new OccludersFromRigidBodies(world, ~0, 1));   // Box2D categories that cast, occluder layers
+```
+- **Shapes:** each body gets a matching `LightOccluder` (box or circle) that turns with it.
+- **Static bodies** are indexed once.
+- **Sensors** cast nothing.
+- **Static floors** built with `physics.addTileGrid(grid)` need `Occluders.fromTileGrid(lighting.occluders(), grid, 1)`
+  as well.
+
+The Crates scene does both.
+
+## 10. Checklist
 - [ ] Natives on desktop and Android, and the R8 keep rule.
 - [ ] `Box2dKit.register` in your `ComponentSetup`.
 - [ ] `physics.dispose()` in `exit()`.

@@ -134,6 +134,14 @@ Use it for walls, pillars and HD sprites. `FULL` also darkens the occluder's own
 
 **Open lines** (`POLYLINE`) cast from both sides: fences, thin walls.
 
+**Box2D bodies** (with the optional `ember-box2d` module): `OccludersFromRigidBodies` keeps an occluder matching each
+body, turning with it:
+```java
+world.addSystem(new OccludersFromRigidBodies(world, ~0, 1));   // Box2D categories that cast, occluder layers
+```
+The platformer's Crates scene is lit this way: two lamps under the ceiling, crate shadows that tumble with the crates,
+and a Lights item in its menu to compare.
+
 **What doesn't block light:**
 - sprites (add an occluder shaped like the sprite's footprint);
 - a light inside a solid outline casts nothing from it, but a light inside a room (a hole in the outline) still does.

@@ -91,6 +91,12 @@ It should be fast enough for production: many lights, hundreds of occluders, on 
   - `OccludersFromColliders(world, layerMask)`: a system that adds and keeps `LightOccluder` boxes in step with colliders on those layers. Colliders without `Actor` are treated as static;
   - `Occluders.fromTileGrid(grid, layers)`: merged outlines of solid tiles as static polylines (a contour trace, so a wall of 50 tiles is a few long segments);
   - `Occluders.fromMapObjects(map, layerName)`: rectangles and polygons drawn in Tiled.
+- **Box2D (I-745, change request 2026-11-29):** `OccludersFromRigidBodies(world, categoryMask, occluderLayers)` in `ember-box2d` (the engine core may not depend on the optional module). It works like the collider adapter:
+  - `BOX` bodies get `BOX` occluders, centred like Box2D's boxes;
+  - `CIRCLE` bodies get `CIRCLE` occluders, or a polygon when the body has an offset;
+  - `STATIC` bodies get static occluders;
+  - sensors are skipped.
+  Shadows turn with the bodies, because `Box2dSystem` writes each body's angle to the `Transform`.
 - **Sprites:** sprites don't cast shadows automatically (non-goal). A game adds a `LightOccluder` shaped to the sprite's footprint.
 
 **Normal maps (I-730; S-05 part 2: feasible, 0.12 ms for 2,000 sprites at 1080p on desktop):**
@@ -123,7 +129,7 @@ It should be fast enough for production: many lights, hundreds of occluders, on 
 - Per-sprite opt-out inside a lit layer. Unlit things go in a layer after the composite.
 - Several viewports with their own lighting. That waits for a viewport feature; `Lighting` takes the renderer's single view today.
 - Post-processing (bloom, colour grading). It is a separate spec, using the same render-pass hook.
-- Box2D integration. Not needed; an adapter could come later.
+- ~~Box2D integration.~~ Added on the developer's request (2026-11-29, I-745): `OccludersFromRigidBodies` in `ember-box2d` (see Scope).
 
 ## User-facing behaviour
 - A scene that creates no `Lighting` renders exactly as before: no pass, no frame buffer.

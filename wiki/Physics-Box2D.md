@@ -82,7 +82,18 @@ Platformer demo, main menu → **Crates**:
 
 It was checked on desktop and in the minified release APK on the Android emulator.
 
-## 6. Not included
+## 6. Lighting
+Bodies cast shadows in [lighting](Lighting-and-Atmosphere) with one system:
+```java
+world.addSystem(new OccludersFromRigidBodies(world, ~0, 1));   // Box2D categories that cast, occluder layers
+Occluders.fromTileGrid(lighting.occluders(), map.collision(), 1);   // the static tile floor, as for physics.addTileGrid
+```
+- **Shapes:** each body gets a matching `LightOccluder` (box or circle, centred like the fixture) that turns with it.
+- **Static bodies** are indexed once.
+- **Sensors** cast nothing.
+- **The Crates scene** is lit this way, with a Lights item in its menu.
+
+## 7. Not included
 - joints, polygons and chains;
 - one-way platforms in Box2D;
 - ray casts and area queries;
@@ -90,7 +101,7 @@ It was checked on desktop and in the minified release APK on the Android emulato
 
 These are candidates for later, when a game needs them.
 
-## 7. Common mistakes
+## 8. Common mistakes
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `UnsatisfiedLinkError` at start | Box2D natives missing for the platform | add the `gdx-box2d-platform` natives (section 2) |

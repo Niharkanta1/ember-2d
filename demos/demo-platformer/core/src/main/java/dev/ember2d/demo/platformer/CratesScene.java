@@ -1,5 +1,6 @@
 package dev.ember2d.demo.platformer;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
@@ -13,11 +14,16 @@ import dev.ember2d.app.Scene;
 import dev.ember2d.app.Transition;
 import dev.ember2d.box2d.Box2dDebugSystem;
 import dev.ember2d.box2d.Box2dSystem;
+import dev.ember2d.box2d.OccludersFromRigidBodies;
 import dev.ember2d.box2d.RigidBody;
 import dev.ember2d.core.Log;
 import dev.ember2d.ecs.Transform;
 import dev.ember2d.ecs.World;
 import dev.ember2d.input.Input;
+import dev.ember2d.light.Light;
+import dev.ember2d.light.Lighting;
+import dev.ember2d.light.LightingSettings;
+import dev.ember2d.light.Occluders;
 import dev.ember2d.render.RenderLayer;
 import dev.ember2d.render.SortMode;
 import dev.ember2d.render.Sprite;
@@ -28,7 +34,7 @@ import dev.ember2d.ui.MenuList;
 import dev.ember2d.ui.Ui;
 
 /**
- * Box2D crates (F-006B, I-500): three stacks of crates on the arena's tile floor. A click or tap drops another crate
+ * Box2D crates (F-006B, I-500), lit at dusk (F-031): three stacks of crates on the arena's tile floor. A click or tap drops another crate
  * at the pointer; Reset (R) rebuilds the stacks; Back (Escape) returns to the menu. F3 draws the bodies.
  */
 final class CratesScene extends Scene {
@@ -45,6 +51,7 @@ final class CratesScene extends Scene {
     private final Rectangle bounds = new Rectangle();
     private final Vector2 pointer = new Vector2();
     private Label count;
+    private Lighting lighting;
 
     @Override
     protected String assetGroup() {
@@ -56,7 +63,8 @@ final class CratesScene extends Scene {
         input = context.input();
         input.pushContext("ui");
         World world = world();
-        context.renderer().setLayers(new RenderLayer("background", SortMode.NONE), new RenderLayer("world", SortMode.Z));
+        context.renderer().setLayers(new RenderLayer("background", SortMode.NONE), new RenderLayer("world", SortMode.Z),
+                new RenderLayer("lighting", SortMode.NONE));   // lighting (F-031): applied here
         TileMap map = TileMap.load(context.assets(), "map.crates", context.renderer().pixelsPerUnit());
         map.bounds(bounds);
         context.renderer().camera().position.set(bounds.x + bounds.width / 2f, bounds.y + bounds.height / 2f);
@@ -68,6 +76,7 @@ final class CratesScene extends Scene {
         world.addSystem(sprites);
         new TileMapRenderer(map, context.renderer(), context.time()).attachTo(sprites);
         world.addSystem(new Box2dDebugSystem(world, physics, context.debug()));
+        light(context, world, map, sprites);
 
         crate = new TextureRegion(context.assets().get("tex.level_crate", Texture.class));
         stack();
@@ -82,6 +91,7 @@ final class CratesScene extends Scene {
         panel.add(count).left().row();
         MenuList menu = new MenuList(ui);
         menu.add("Reset", this::stack);
+        menu.add("Lights", () -> lighting.environment().enabled = !lighting.environment().enabled);
         menu.add("Back", () -> back(context));
         menu.onBack(() -> back(context));
         panel.add(menu).growX();
@@ -90,11 +100,36 @@ final class CratesScene extends Scene {
         LOG.info("Crates: tap or click to drop a crate, R to reset");
     }
 
+    /**
+     * Dusk with two lamps under the ceiling (F-031): the crates cast shadows that tumble with them through
+     * {@link OccludersFromRigidBodies}, and the arena's tiles through their merged outlines.
+     */
+    private void light(EngineContext context, World world, TileMap map, SpriteRenderSystem sprites) {
+        lighting = new Lighting(world, context.renderer(), context.time(), new LightingSettings());
+        lighting.environment().ambient.set(0.32f, 0.3f, 0.45f, 1f);
+        Occluders.fromTileGrid(lighting.occluders(), map.collision(), 1);
+        world.addSystem(new OccludersFromRigidBodies(world, ~0, 1));
+        float top = bounds.y + bounds.height - 3f;
+        lamp(world, bounds.x + bounds.width * 0.25f, top, new Color(1f, 0.8f, 0.55f, 1f));
+        lamp(world, bounds.x + bounds.width * 0.75f, top, new Color(0.65f, 0.8f, 1f, 1f));
+        lighting.attach(sprites);
+    }
+
+    private void lamp(World world, float x, float y, Color color) {
+        int e = world.create();
+        world.add(e, new Transform()).teleport(x, y);
+        Light l = world.add(e, new Light());
+        l.color.set(color);
+        l.radius = bounds.height * 1.1f;
+        l.intensity = 1f;
+        l.sourceRadius = 0.3f;
+    }
+
     /** Three stacks: 7 in the middle (as tall as the view allows), 5 on each side. */
     private void stack() {
         World world = world();
         for (int e : world.family(RigidBody.class).entities().toArray()) {
-            world.destroy(e);
+            world.destroy(e);   // their occluders go with them
         }
         float floor = bounds.y + 2f;   // the arena's floor is two tiles deep
         float mid = bounds.x + bounds.width / 2f;
@@ -150,6 +185,7 @@ final class CratesScene extends Scene {
 
     @Override
     protected void exit() {
+        lighting.dispose();
         physics.dispose();
         while (!"gameplay".equals(input.topContext())) {
             input.popContext();
