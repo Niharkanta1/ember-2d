@@ -3,7 +3,7 @@
 - Time box: 2 days (used: about half a day)
 - Phase: 6
 - Related spec/ADR: F-031, ADR-023
-- Spike code: branch `spike/s-05-lighting` (pushed for reference, never merged): `demos/demo-rpg/.../spike/SpikeLights.java`, `BenchScene.java`
+- Spike code: kept in the RPG demo (moved from the branch `spike/s-05-lighting` on 2026-11-29 at the developer's request): `demos/demo-rpg/core/.../spike/SpikeLights.java` and `BenchScene.java`, started in desktop dev runs with `-Dspike.bench=1` (`SpikeBench`). The engine's own bench is `bench/LightingBenchScene.java` (`-Dbench.lighting=1`).
 - Date: 2026-11-29
 
 ## Question

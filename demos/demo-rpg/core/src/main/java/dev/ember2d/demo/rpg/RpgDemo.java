@@ -2,6 +2,7 @@ package dev.ember2d.demo.rpg;
 
 import dev.ember2d.app.EngineConfig;
 import dev.ember2d.demo.rpg.bench.LightingBenchScene;
+import dev.ember2d.demo.rpg.spike.SpikeBench;
 import dev.ember2d.render.RenderMode;
 
 /**
@@ -36,6 +37,13 @@ public final class RpgDemo {
         if (devMode && LightingBenchScene.requested()) {   // the lighting bench (F-031): -Dbench.lighting=1
             boolean hd = LightingBenchScene.hd();
             config.firstScene = LightingBenchScene::new;
+            config.virtualWidth = hd ? 1920 : 320;
+            config.virtualHeight = hd ? 1080 : 180;
+            config.renderMode = hd ? RenderMode.SMOOTH : RenderMode.PIXEL_PERFECT;
+        }
+        if (devMode && SpikeBench.requested()) {   // the S-05 spike's prototype bench, kept for reference: -Dspike.bench=1
+            boolean hd = SpikeBench.hd();
+            config.firstScene = dev.ember2d.demo.rpg.spike.BenchScene::new;
             config.virtualWidth = hd ? 1920 : 320;
             config.virtualHeight = hd ? 1080 : 180;
             config.renderMode = hd ? RenderMode.SMOOTH : RenderMode.PIXEL_PERFECT;

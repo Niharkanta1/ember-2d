@@ -3,8 +3,10 @@
 - Time box: 2 days (used: about half a day)
 - Phase: 6
 - Related spec/ADR: F-032, F-033, F-034, ADR-024
-- Spike code: none kept apart. The measurements are the tests in `kits/kit-platformer-box2d/.../Box2dMotorTest.java`
-  (kept as regression tests); the cost run was a temporary test, removed.
+- Spike code: the feel measurements are the tests in `kits/kit-platformer-box2d/.../Box2dMotorTest.java`; the cost
+  measurement is kept as a scene in the physics demo (2026-11-29, at the developer's request):
+  `demos/demo-physics-platformer/core/.../PhysicsBenchScene.java`, started from the main menu (Bench) or with
+  `-Dbench.physics=1`.
 - Date: 2026-11-29
 
 ## Questions
