@@ -59,7 +59,7 @@ public final class EmberArchitectureRules {
     private static final List<String> TIER_3 = List.of(
             "render", "camera", "animation", "collision", "audio", "ui", "particles", "debug", "i18n");
     private static final List<String> TIER_4 = List.of("tilemap");
-    private static final List<String> TIER_5 = List.of("scene", "data", "save");
+    private static final List<String> TIER_5 = List.of("scene", "data", "save", "light");
     /** Composition root (ADR-022): may depend on everything; nothing depends on it. */
     private static final List<String> TIER_APP = List.of("app");
 
@@ -128,6 +128,9 @@ public final class EmberArchitectureRules {
         for (String p : TIER_5) {
             allowed.put(p, belowApp);
         }
+        // Lighting (F-031, ADR-023): draws through render passes, adapts collision and tile geometry, registers its
+        // components; nothing in the engine depends on it.
+        allowed.put("light", concat(TIER_1, TIER_2, List.of("render", "camera", "collision", "tilemap", "data")));
         allowed.put("app", ENGINE_PACKAGES);
         return allowed;
     }

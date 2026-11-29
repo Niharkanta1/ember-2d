@@ -1,6 +1,8 @@
 package dev.ember2d.demo.rpg;
 
 import dev.ember2d.app.EngineConfig;
+import dev.ember2d.demo.rpg.bench.LightingBenchScene;
+import dev.ember2d.render.RenderMode;
 
 /**
  * RPG demo setup (I-450), shared by the desktop and Android launchers: a small town and a cellar with an Ink
@@ -31,6 +33,13 @@ public final class RpgDemo {
         config.saveFolder = "demo-rpg";
         config.components = new RpgComponents();
         config.devMode = devMode;
+        if (devMode && LightingBenchScene.requested()) {   // the lighting bench (F-031): -Dbench.lighting=1
+            boolean hd = LightingBenchScene.hd();
+            config.firstScene = LightingBenchScene::new;
+            config.virtualWidth = hd ? 1920 : 320;
+            config.virtualHeight = hd ? 1080 : 180;
+            config.renderMode = hd ? RenderMode.SMOOTH : RenderMode.PIXEL_PERFECT;
+        }
         return config;
     }
 

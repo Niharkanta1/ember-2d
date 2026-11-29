@@ -54,6 +54,11 @@ public final class DesktopLauncher {
         configuration.useVsync(true);
         configuration.setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1);
         configuration.setWindowedMode(1280, 720);
+        if (System.getProperty("bench.lighting") != null) {   // the lighting bench: uncapped, a 1080p window
+            configuration.useVsync(false);
+            configuration.setForegroundFPS(0);
+            configuration.setWindowedMode(1920, 1080);
+        }
         try {
             EngineConfig config = RpgDemo.config(devMode, version);
             for (String arg : args) {
