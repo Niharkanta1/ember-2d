@@ -22,7 +22,10 @@ public final class DemoAiGame {
         config.virtualWidth = 480;   // the whole squad room (30 x 18 tiles) nearly fits
         config.virtualHeight = 270;
         config.backgroundColor.set(0.08f, 0.07f, 0.12f, 1f);
-        config.firstScene = SquadScene::new;
+        String start = System.getProperty("demo.ai.start", "");   // desktop runs: -Ddemo.ai.start=squad or village
+        config.firstScene = start.equals("squad") ? SquadScene::new
+                : start.equals("village") ? () -> new VillageScene("town") : MenuScene::new;
+        config.climate = "climate";   // the village's clock and weather (F-039): climate/calendar, sky, weather
         config.inputBindings = "input";
         config.saveFolder = "demo-ai";
         config.components = new DemoAiComponents();

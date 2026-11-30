@@ -238,6 +238,7 @@ final class SquadScene extends Scene {
         button(buttons, "Watch", this::toggleWatch);
         button(buttons, "AI view", this::toggleView);
         button(buttons, "New round", this::restart);
+        button(buttons, "Menu", () -> context().scenes().replace(new MenuScene(), Transition.fade(0.3f)));
         ui.root().add(buttons).bottom().right();
         boolean desktop = Gdx.app.getType() == Application.ApplicationType.Desktop;
         show(desktop ? "WASD move, mouse fires, R reload, T watch, V AI view, N new round"
@@ -277,7 +278,8 @@ final class SquadScene extends Scene {
     @Override
     protected void update(float delta) {
         if (input.justPressed("quit")) {
-            Gdx.app.exit();
+            context().scenes().replace(new MenuScene(), Transition.fade(0.3f));
+            return;
         }
         if (input.justPressed("restart")) {
             restart();

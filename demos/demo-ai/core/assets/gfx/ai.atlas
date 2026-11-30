@@ -7,6 +7,22 @@ player
   bounds: 0,0,16,16
 soldier
   bounds: 16,16,16,16
+robin
+  bounds: 16,0,16,16
+eve
+  bounds: 32,0,16,16
+cora
+  bounds: 48,0,16,16
+dan
+  bounds: 0,16,16,16
+gus
+  bounds: 32,16,16,16
+ada
+  bounds: 48,16,16,16
+ben
+  bounds: 0,32,16,16
+finn
+  bounds: 16,32,16,16
 
 guns.png
 size: 64,128

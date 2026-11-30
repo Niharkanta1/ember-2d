@@ -1,0 +1,2 @@
+{"version": 1,
+ "slots": {"place_point": "point", "place_radius": "float", "talk": "bool"}}

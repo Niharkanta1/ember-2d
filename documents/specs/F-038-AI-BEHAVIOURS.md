@@ -1,7 +1,7 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
-  I-1000 to I-1060 done 2026-11-30 to 2026-12-01 (change notes at the end)
+  I-1000 to I-1070 done 2026-11-30 to 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -526,3 +526,18 @@ final class SweepAction implements Action {
    and position (version 1), used while the saved entry still runs.
 5. **Built-in leaf `wander`:** walks to random points within `radius` (or `place_radius`) of a point slot (default
    `place_point`), pausing between.
+
+## Change notes (I-1070, 2026-12-01)
+1. **Demo (deviation, developer's rule 2026-11-30: existing demos are not edited):** the village is a scene of
+   `demo-ai` instead of `demo-rpg`: three maps (town, farm, mill; the farm and the mill are the two off-screen maps)
+   and eight villagers whose routines are only data (`ai/<name>.routine.json`, four routines each: the spring fair,
+   rain, the Saturday market, the default day). Only the shown map's villagers are entities; the others are simulated
+   by `Residents` and walk in through the door when their day brings them. Buttons: the three maps, clock speed,
+   rain, next day, the fair, talk (an interrupt with a speech bubble), AI view, menu. The demo now opens on a menu
+   (squad room, village) and has F-039's climate (data copied from `demo-climate`).
+2. **Schedule fix:** the walk to an entry's place starts once the previous tree is unbound (its abort used to stop
+   the new walk).
+3. **Acceptance 2:** `VillageScenarioTest` runs the shipped routines, maps and calendar headless: every villager at
+   each entry's place on time off the map, a full day in town with everyone within a tile (or the place's area) of
+   their place at eight times, the rain, market and fair days, and leaving the town at 12:30 and coming back at 15:00
+   with everyone where their day says (within a tile).

@@ -1,0 +1,211 @@
+{
+ "version": 1,
+ "character": "cora",
+ "home": "town",
+ "speed": 2.5,
+ "routines": [
+  {
+   "when": {
+    "festival": "spring_fair"
+   },
+   "entries": [
+    {
+     "at": "06:00",
+     "do": "wake",
+     "place": "town/cora_bed",
+     "anim": "stretch"
+    },
+    {
+     "at": "08:00",
+     "do": "breakfast",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "10:00",
+     "do": "fair",
+     "place": "town/square",
+     "tree": "ai/stroll",
+     "radius": 3
+    },
+    {
+     "at": "19:00",
+     "do": "dinner",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "23:00",
+     "do": "sleep",
+     "place": "town/cora_bed",
+     "anim": "sleep"
+    }
+   ]
+  },
+  {
+   "when": {
+    "weather": [
+     "rain",
+     "storm"
+    ]
+   },
+   "entries": [
+    {
+     "at": "06:00",
+     "do": "wake",
+     "place": "town/cora_bed",
+     "anim": "stretch"
+    },
+    {
+     "at": "07:00",
+     "do": "breakfast",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "08:00",
+     "do": "work",
+     "place": "town/inn_counter",
+     "anim": "work"
+    },
+    {
+     "at": "12:00",
+     "do": "lunch",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "13:00",
+     "do": "work",
+     "place": "town/inn_counter",
+     "anim": "work"
+    },
+    {
+     "at": "18:00",
+     "do": "dinner",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "21:00",
+     "do": "sleep",
+     "place": "town/cora_bed",
+     "anim": "sleep"
+    }
+   ]
+  },
+  {
+   "when": {
+    "weekday": "sat"
+   },
+   "entries": [
+    {
+     "at": "06:00",
+     "do": "wake",
+     "place": "town/cora_bed",
+     "anim": "stretch"
+    },
+    {
+     "at": "07:00",
+     "do": "breakfast",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "09:00",
+     "do": "market",
+     "place": "town/stall2",
+     "anim": "sell"
+    },
+    {
+     "at": "13:00",
+     "do": "lunch",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "14:00",
+     "do": "market",
+     "place": "town/stall2",
+     "anim": "sell"
+    },
+    {
+     "at": "19:00",
+     "do": "dinner",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "22:00",
+     "do": "sleep",
+     "place": "town/cora_bed",
+     "anim": "sleep"
+    }
+   ]
+  },
+  {
+   "when": "default",
+   "entries": [
+    {
+     "at": "06:00",
+     "do": "wake",
+     "place": "town/cora_bed",
+     "anim": "stretch"
+    },
+    {
+     "at": "07:00",
+     "do": "breakfast",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "08:00",
+     "do": "work",
+     "place": "town/inn_counter",
+     "anim": "work"
+    },
+    {
+     "at": "12:00",
+     "do": "lunch",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "13:00",
+     "do": "work",
+     "place": "town/inn_counter",
+     "anim": "work"
+    },
+    {
+     "at": "18:00",
+     "do": "visit",
+     "place": "town/inn_counter",
+     "tree": "ai/stroll",
+     "radius": 2
+    },
+    {
+     "at": "20:00",
+     "do": "dinner",
+     "place": "town/inn_counter",
+     "anim": "eat"
+    },
+    {
+     "at": "22:00",
+     "do": "sleep",
+     "place": "town/cora_bed",
+     "anim": "sleep"
+    }
+   ]
+  }
+ ],
+ "interrupts": [
+  {
+   "when": {
+    "condition": "check",
+    "slot": "talk",
+    "is": true
+   },
+   "tree": "ai/talk"
+  }
+ ]
+}

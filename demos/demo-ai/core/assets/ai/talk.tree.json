@@ -1,0 +1,4 @@
+{"version": 1, "root": {"sequence": [
+   {"action": "say", "text": "Good day to you!", "seconds": 2.5},
+   {"action": "wait", "seconds": 2.5},
+   {"action": "set", "slot": "talk", "value": false}]}}

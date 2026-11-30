@@ -165,9 +165,8 @@ public final class ScheduleSystem extends EntitySystem implements Thinker {
                 leave(agent, s, placeMap);
                 return;
             }
-            places.find(door, point);
-            mover.moveTo(agent, point.x, point.y, 1f);
             s.phase = Schedule.Phase.LEAVING;
+            s.walkPending = true;
             s.activity = entry.activity + " (" + placeMap + ")";
             return;
         }
@@ -176,8 +175,8 @@ public final class ScheduleSystem extends EntitySystem implements Thinker {
             activity(agent, b, s, entry);
             return;
         }
-        mover.moveTo(agent, point.x, point.y, 1f);
         s.phase = Schedule.Phase.GOING;
+        s.walkPending = true;   // the old tree is aborted (and may stop the mover) before the walk starts
     }
 
     private void write(Blackboard board, RoutineEntry entry) {
@@ -219,17 +218,29 @@ public final class ScheduleSystem extends EntitySystem implements Thinker {
     @Override
     protected void process(int agent, float delta) {
         Schedule s = world().get(agent, Schedule.class);
-        if (mover == null || (s.phase != Schedule.Phase.GOING && s.phase != Schedule.Phase.LEAVING)
-                || !mover.arrived(agent)) {
+        if (mover == null || (s.phase != Schedule.Phase.GOING && s.phase != Schedule.Phase.LEAVING)) {
             return;
         }
-        mover.stop(agent);
         Brain brain = world().get(agent, Brain.class);
         if (brain.schedule == null) {
             return;
         }
         RoutineSet set = routines.routine(brain.schedule);
         RoutineEntry entry = set.routine(s.routine).entry(s.entry);
+        if (s.walkPending) {
+            if (world().get(agent, Behaviour.class).running() != null) {
+                return;   // the previous tree is still bound: its abort could stop this walk
+            }
+            s.walkPending = false;
+            String target = s.phase == Schedule.Phase.LEAVING ? places.door(map) : entry.place;
+            places.find(target, point);
+            mover.moveTo(agent, point.x, point.y, 1f);
+            return;
+        }
+        if (!mover.arrived(agent)) {
+            return;
+        }
+        mover.stop(agent);
         if (s.phase == Schedule.Phase.LEAVING) {
             leave(agent, s, places.mapOf(entry.place));
         } else {

@@ -21,6 +21,8 @@ public final class Schedule {
     public Phase phase = Phase.IDLE;
     /** Runtime: the tree of a running interrupt, or null. */
     public String interrupt;
+    /** Runtime: the walk is issued on the next fixed step, after the previous tree has been stopped. */
+    boolean walkPending;
 
     /** Where a scheduled character is in its entry. */
     public enum Phase { IDLE, GOING, ACTIVITY, LEAVING, INTERRUPTED }
