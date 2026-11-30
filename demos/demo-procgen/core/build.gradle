@@ -21,3 +21,23 @@ tasks.register('tiledTypes', JavaExec) {
     mainClass = 'dev.ember2d.data.TiledTypes'
     args 'dev.ember2d.demo.procgen.DemoProcgenComponents', file('assets').path, file('assets/maps/demo-procgen.tiled-project').path
 }
+
+// Seed sweep (F-040, I-1270): every pipeline over N consecutive seeds, headless, with timings and failures:
+//   ./gradlew :demos:demo-procgen:core:seedSweep -Pseeds=1000
+tasks.register('seedSweep', JavaExec) {
+    description = 'Generates every pipeline over N seeds headless and reports timings and failures (F-040).'
+    group = 'ember2d'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.ember2d.demo.procgen.SeedSweep'
+    workingDir = file('.')
+    args(project.findProperty('seeds') ?: '1000')
+}
+
+// Prints the stored checksums' current values (after a deliberate change): ./gradlew :demos:demo-procgen:core:checksums
+tasks.register('checksums', JavaExec) {
+    description = 'Prints the checksums of the fixed seeds checked by ChecksumTest (F-040).'
+    group = 'ember2d'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.ember2d.demo.procgen.ChecksumTest'
+    workingDir = file('.')
+}

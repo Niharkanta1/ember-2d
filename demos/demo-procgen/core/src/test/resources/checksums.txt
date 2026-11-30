@@ -1,0 +1,21 @@
+# pipeline seed checksum (F-040 I-1270); regenerate with gradlew :demos:demo-procgen:core:checksums after a deliberate change
+levelgen/dungeon 0 2ab30cf93bcf1689
+levelgen/dungeon 1 6778b62cc45130a3
+levelgen/dungeon 2 0f39176f5ac19d64
+levelgen/dungeon 3 995a86487067e300
+levelgen/dungeon 2134516169 533c40f44b79233d
+levelgen/cave 0 a688b44d4d886b88
+levelgen/cave 1 eb32980a1e62c100
+levelgen/cave 2 e09ed972f199d91b
+levelgen/cave 3 c484b5673825f131
+levelgen/cave 2134516169 ad67c0368f5df919
+levelgen/rooms 0 39507329f1ee11dd
+levelgen/rooms 1 127322ddf7fd4ee1
+levelgen/rooms 2 a0a6d077eee2f813
+levelgen/rooms 3 db38bc739dea38bf
+levelgen/rooms 2134516169 d237825f04d84b2a
+levelgen/town 0 531b8a4f1509daea
+levelgen/town 1 a348e5f9426169af
+levelgen/town 2 99071a1c609b1c9f
+levelgen/town 3 f97f2e09b257948a
+levelgen/town 2134516169 b4a4f3c378eeeb34

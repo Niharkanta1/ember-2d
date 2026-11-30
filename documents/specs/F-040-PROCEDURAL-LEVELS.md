@@ -1,7 +1,7 @@
 # F-040 — Procedural level generation
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 to I-1260 done 2026-12-01 (change notes at the end)
+  all tasks approved 2026-11-30). I-1200 to I-1270 done 2026-12-01 (change notes and measured results at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -429,3 +429,35 @@ collision.setTileGrid(map.collision());
    (1.8), rooms 0.1 ms (1.0), town 81 ms mean, worst 611 ms (4.9 attempts: the context model meets contradictions).
 4. **Not done:** TMX export from the dev tools (the panel cannot write files; `GeneratedLevel.toTmx()` gives the text);
    a playable hero in the stages (the demo is a viewer; playability is checked by the reachabilities).
+
+## Change notes (I-1270, 2026-12-01)
+1. **Seed sweep:** `gradlew :demos:demo-procgen:core:seedSweep -Pseeds=N` (headless, every pipeline, timings,
+   attempts, failures; fails the build when a seed gives no level). `SeedSweepTest` keeps the 1,000-seed check in the
+   test suite.
+2. **Stored checksums:** `demos/demo-procgen/core/src/test/resources/checksums.txt` (seeds 0 to 3 and 7F3A21C9 of every
+   pipeline), checked by `ChecksumTest`; `gradlew :demos:demo-procgen:core:checksums` prints the current values after
+   a deliberate change.
+3. **Deviation (developer's rule: existing demos are not edited):** timings come from the demo's **Time** button
+   (20 seeds of each pipeline, every attempt counted) instead of a Stress Lab scene; the demo logs each level's full
+   checksum, generation time and map build time.
+4. **Fix found on Android 6:** `String.lines()` is missing there (the demo's timing log used it).
+
+## Measured results (I-1270, 2026-12-01)
+Generation (data work, every attempt), mean and worst over consecutive seeds:
+
+| Pipeline (size) | Desktop, dev run, 200 seeds | API 23 emulator, release, 20 seeds | Attempts |
+| --- | --- | --- | --- |
+| Dungeon, 7 + 3 rooms (56 x 40) | 0.5 ms, worst 38 ms (first, JIT) | 0.4 ms, worst 1.0 ms | 2.7 to 3.5 |
+| Cave + autotile + place (64 x 36) | 1.8 ms, worst 13 ms | 1.4 ms, worst 3.7 ms | 1.9 to 2.0 |
+| Room grid 4 x 4 (40 x 32) | 0.2 ms, worst 4.7 ms | 0.3 ms, worst 0.7 ms | 1.0 |
+| Town, wave function collapse with context (48 x 28) | 82 ms, worst 435 ms | 194 ms, worst 469 ms | 5.0 |
+
+- **Determinism (acceptance 2):** the emulator's release build showed the same full checksums as desktop for seed
+  7F3A-21C9 of all four pipelines (dungeon 533c40f44b79233d, cave ad67c0368f5df919, rooms d237825f04d84b2a, town
+  b4a4f3c378eeeb34).
+- **Map building** on the render thread: 0.06 to 0.37 ms on the emulator for these sizes (two or three layers).
+- **Targets:** the room-stitched dungeon is far under its 100 ms (emulator) target; the cave pipeline is under its
+  150 ms target at this size (128 x 128 was not measured); wave function collapse meets its 1 s emulator target
+  (worst 469 ms) but the town needs about 5 attempts on average, because the context model (tiles with their
+  matching neighbours) meets contradictions; more backtracking or a sample with more variety would cut that. In a
+  loading screen it spreads over frames (the demo's town took 9 frames at 6 ms a frame on the emulator, 329 ms).

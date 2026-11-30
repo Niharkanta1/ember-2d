@@ -56,6 +56,9 @@ final class ProcgenScene extends Scene {
     private Label status;
     private ProcgenPanel panel;
     private final StringBuilder line = new StringBuilder();
+    /** Time spent generating this level (every attempt), and in how many frames. */
+    private long genNanos;
+    private int genFrames;
 
     ProcgenScene() {
         this(0, 0x7F3A21C9L);
@@ -90,6 +93,7 @@ final class ProcgenScene extends Scene {
         }
         button(buttons, "New seed", () -> go(pipeline, nextSeed()));
         button(buttons, "Again", () -> go(pipeline, seed));
+        button(buttons, "Time", this::time);
         ui.root().add(buttons).bottom().left();
     }
 
@@ -119,7 +123,11 @@ final class ProcgenScene extends Scene {
         }
         if (job != null) {
             try {
-                if (job.work(BUDGET_MILLIS)) {
+                long start = System.nanoTime();
+                boolean done = job.work(BUDGET_MILLIS);
+                genNanos += System.nanoTime() - start;
+                genFrames++;
+                if (done) {
                     level = job.result();
                     job = null;
                     show();
@@ -140,7 +148,9 @@ final class ProcgenScene extends Scene {
         EngineContext context = context();
         World world = world();
         float ppu = context.renderer().pixelsPerUnit();
+        long buildStart = System.nanoTime();
         level.finish(ppu);
+        long buildNanos = System.nanoTime() - buildStart;
         TileMap map = level.map();
         for (com.badlogic.gdx.maps.MapLayer layer : map.tiled().getLayers()) {
             if (layer.getProperties().get(TileMapRenderer.RENDER_LAYER) == null) {
@@ -171,7 +181,19 @@ final class ProcgenScene extends Scene {
                 .append(level.attempts()).append("  ").append(Math.round(total / 100_000.0) / 10.0).append(" ms  #")
                 .append(Checksum.hex(level.checksum()), 0, 8);
         status.setText(line);
-        LOG.info(line.toString() + "  objects " + level.objects().size());
+        LOG.info(line.toString() + "  objects " + level.objects().size() + "  checksum "
+                + Checksum.hex(level.checksum()) + String.format(java.util.Locale.ROOT,
+                "  generated in %.1f ms over %d frames, map built in %.2f ms", genNanos / 1e6, genFrames,
+                buildNanos / 1e6));
+    }
+
+    /** Times 20 seeds of every pipeline (blocking for a few seconds) and shows and logs the result. */
+    private void time() {
+        String result = Timing.run(generator, 20);
+        status.setText(result.trim());
+        for (String l : result.trim().split("\n")) {   // String.lines() is missing on Android 6
+            LOG.info("Timing " + l);
+        }
     }
 
     @Override
