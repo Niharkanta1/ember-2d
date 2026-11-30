@@ -216,7 +216,7 @@ class SquadScenarioTest {
                 count++;
             }
         }
-        assertThat(count).as("the soldier's eleven and the village's two").isEqualTo(13);
+        assertThat(count).as("the soldier's eleven, the village's two, the crowd's two").isEqualTo(15);
         assertThat(room.options.set("ai/soldier.options")).isNotNull();
         assertThat(room.cover.size()).isGreaterThan(40);
         assertThat(grid.solid(0, 8) || grid.solid(0, 9)).as("the exit gap").isFalse();

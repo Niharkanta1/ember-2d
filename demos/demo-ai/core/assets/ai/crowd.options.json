@@ -1,0 +1,9 @@
+{"version": 1, "board": "ai/crowd.board", "commitment": 0.1, "minSwitchSeconds": 0.5, "random": 0.2,
+ "options": {
+   "wander":  {"tree": "ai/stroll", "weight": 0.5,
+               "considerations": [{"input": "place_radius", "range": [0, 1], "curve": "step", "at": 0.5}]},
+   "rest":    {"tree": "ai/rest", "weight": 0.45, "cooldown": 4,
+               "considerations": [{"input": "place_radius", "range": [0, 1], "curve": "step", "at": 0.5}]},
+   "scatter": {"tree": "ai/scatter", "weight": 1.2, "cooldown": 3,
+               "considerations": [{"input": "heard_loudness", "range": [0, 0.3], "curve": "linear"},
+                                  {"input": "heard_age", "range": [0, 2], "curve": "inverse"}]}}}

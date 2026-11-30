@@ -13,7 +13,7 @@ import dev.ember2d.input.Input;
 import dev.ember2d.ui.Ui;
 import dev.ember2d.ui.UiSkins;
 
-/** The AI demo's menu (F-038): the squad room, the village. Escape (Back) quits. */
+/** The AI demo's menu (F-038): the squad room, the village, the AI crowd. Escape (Back) quits. */
 final class MenuScene extends Scene {
 
     private Input input;
@@ -27,6 +27,7 @@ final class MenuScene extends Scene {
         menu.add(new Label("AI demo", ui.skin())).padBottom(10f).row();
         button(menu, "Squad room: soldiers in cover", () -> go(new SquadScene()));
         button(menu, "Village: a day of routines", () -> go(new VillageScene("town")));
+        button(menu, "AI crowd: measure thinking agents", () -> go(new CrowdScene()));
         menu.add(new Label("v" + DemoAiGame.version(), ui.skin())).padTop(10f).row();
         ui.root().add(menu).expand().center();
     }

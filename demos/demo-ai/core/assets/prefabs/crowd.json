@@ -1,0 +1,9 @@
+{"version": 1, "components": {
+  "Sprite": {"regionId": "atlas.ai/robin", "origin": [8, 0], "z": 1},
+  "Collider": {"box": {"x": -0.25, "y": 0, "width": 0.5, "height": 0.4}, "layer": 1},
+  "Actor": {},
+  "TopDownBody": {"maxSpeed": 2},
+  "Steering": {"mode": "NONE", "arriveRadius": 0.3},
+  "Brain": {"options": "ai/crowd.options", "thinkHz": 8},
+  "Blackboard": {"layout": "ai/crowd.board"},
+  "Hearing": {"range": 16}}}

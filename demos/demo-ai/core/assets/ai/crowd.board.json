@@ -1,0 +1,3 @@
+{"version": 1,
+ "slots": {"place_point": "point", "place_radius": "float",
+           "heard_point": "point", "heard_loudness": "float", "heard_source": "entity", "heard_age": "float"}}

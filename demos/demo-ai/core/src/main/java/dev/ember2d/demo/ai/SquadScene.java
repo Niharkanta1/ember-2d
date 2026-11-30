@@ -123,6 +123,9 @@ final class SquadScene extends Scene {
         world.addSystem(new AiDebugSystem(world, context.debug()));
         panel = new AiDebugPanel(world, room.utility);
         context.debug().addPanel(panel);
+        if (Boolean.getBoolean("demo.ai.view")) {
+            context.debug().setVisible(true);   // desktop runs: -Ddemo.ai.view=true starts with the AI view
+        }
 
         IntArray spawned = new MapSpawner(context.prefabs()).spawn(world, map);
         for (int i = 0; i < spawned.size; i++) {

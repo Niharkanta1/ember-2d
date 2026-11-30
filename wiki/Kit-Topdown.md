@@ -41,6 +41,9 @@ world.addSystem(new WeaponSystem(world, bullets, new WeaponLibrary(context.asset
 - Enemies: leave `fireAction` empty and set `weapon.trigger` from code.
 - Events: `ShotEvents.Fired`, `ReloadStarted` and `Reloaded` are **reused objects**, so read them inside the handler.
 
+### Grenades (throwable weapons)
+A weapon with `"throw"` instead of `"emit"` throws: `{"version": 1, "fireRate": 1, "throw": {"range": 9, "speed": 8, "arc": 1.6, "fuse": 1.8, "radius": 2.2, "damage": 2}}`. Add a `ThrowSystem(world, health, events)` (with `setGrid(grid)` so throws land on free cells) and give it to the weapon system with `setThrowSystem`; `Weapon.throwDistance` sets how far. A `Thrown` projectile flies in an arc (`height` for drawing) and explodes after the fuse, hurting the other team in its radius. Events: `ShotEvents.Thrown`, `ShotEvents.Exploded`.
+
 ### Aiming
 `Aim` + `AimSystem(world, input)` (`UPDATE`): aims along the `aim` axis when held (the touch aim stick or keys). Otherwise it aims at the mouse when `mouse` is true, or keeps its last aim. Set `mouse` only on desktop, so a touch never becomes an aim.
 
@@ -134,5 +137,13 @@ sprites.addLayerContent(fog);                                   // dispose it in
 - `VisionSystem` sets `Sprite.visible` on `HiddenInFog` entities and queues `CameIntoView(entity)` and `WentOutOfView(entity)` when that changes. A creature can growl when it is first seen, for example.
 - **Your own checks:** `field.isVisible(x, y)` / `isVisible(x, y, radius)` answer "can the hero see this?", and `field.visibility(x, y)` gives 0 to 1 at the soft edge. kit-bullets uses this: `bulletRenderer.setVisibility(field::isVisible)` hides shots of bullet types marked `"fogged": true`.
 - `field.enabled = false` or `fog.enabled = false` turns it off, for a lit room or a debug key.
+
+## 6. Tactics (`tactics`, with `kit-ai`)
+- `CoverPoints(grid, map)`: a cover point on every free cell next to a wall, plus Tiled objects of class `cover`; `nearest(TacticalQuery, out)` finds one hidden from a threat, not taken, optionally flanking; agents `reserve` and `release` points.
+- `TopDownMover(world)`: the `Mover` behaviour trees and schedules walk with (steering and A* paths).
+- `TopDownActions.register(actions, tactics)`: the combat leaves `find_cover`, `crouch`, `shoot_burst`, `peek`, `unpeek`, `reload`, `heal`, `loot`, `throw`, `back_off`, `flee`, `search`, `patrol`; `TacticalInputs.register(options, tactics, world)`: consideration inputs such as `cover_distance` and `threat_in_cover_seconds`; senses `FacingSense` and `DangerSense`.
+- Map layers with the property `spawn = false` are skipped by the map spawner: use them for cover points and places.
+
+See [AI Behaviours](AI-Behaviours).
 
 The complete RPG is in [Guide: RPG](Guide-RPG); the shooter in [Guide: Top-Down Shooter](Guide-Top-Down-Shooter); field of view, fog, creatures and a whole campaign in [Guide: Gold in Shadows](Guide-Gold-in-Shadows).

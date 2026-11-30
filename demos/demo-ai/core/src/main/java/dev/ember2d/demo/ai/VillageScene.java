@@ -64,6 +64,11 @@ final class VillageScene extends Scene {
     private float arrivalsIn;
     private final Map<Integer, Float> talking = new HashMap<>();
     private final StringBuilder line = new StringBuilder();
+    /** The fixed-step phase (schedules, trees, steering, movement) averaged over a second, for the status line. */
+    private long fixedNanos;
+    private int fixedFrames;
+    private float fixedMillis;
+    private float fixedClock;
 
     VillageScene(String mapId) {
         this.mapId = mapId;
@@ -140,10 +145,10 @@ final class VillageScene extends Scene {
         }
         button(buttons, "Speed", this::nextSpeed);
         button(buttons, "Rain", this::toggleRain);
-        button(buttons, "Next day", () -> climate.clock().advanceDays(1));
+        button(buttons, "Day+", () -> climate.clock().advanceDays(1));
         button(buttons, "Fair", this::fairDay);
         button(buttons, "Talk", this::talk);
-        button(buttons, "AI view", () -> context().debug().toggle());
+        button(buttons, "AI", () -> context().debug().toggle());
         button(buttons, "Menu", () -> context().scenes().replace(new MenuScene(), Transition.fade(0.3f)));
         ui.root().add(buttons).bottom().left();
     }
@@ -247,9 +252,17 @@ final class VillageScene extends Scene {
         if (noteTime <= 0f) {
             note.setText("");
         }
+        fixedNanos += world.phaseNanos(dev.ember2d.core.Phase.FIXED);
+        fixedFrames++;
+        if ((fixedClock += delta) >= 1f) {
+            fixedMillis = fixedNanos / 1e6f / fixedFrames;
+            fixedNanos = 0;
+            fixedFrames = 0;
+            fixedClock = 0f;
+        }
         GameClock clock = climate.clock();
         line.setLength(0);
-        line.append(Character.toUpperCase(mapId.charAt(0))).append(mapId, 1, mapId.length()).append("   ")
+        line.append(Character.toUpperCase(mapId.charAt(0))).append(mapId, 1, mapId.length()).append("  ")
                 .append(clock.weekday()).append(' ');
         if (clock.hour() < 10) {
             line.append('0');
@@ -258,9 +271,10 @@ final class VillageScene extends Scene {
         if (clock.minute() < 10) {
             line.append('0');
         }
-        line.append(clock.minute()).append("   ").append(clock.season()).append(" day ").append(clock.day())
-                .append("   ").append(climate.weather().current()).append("   x").append((int) SPEEDS[speed])
-                .append("   here: ").append(list.size);
+        line.append(clock.minute()).append("  ").append(clock.season()).append(' ').append(clock.day())
+                .append("  ").append(climate.weather().current()).append("  x").append((int) SPEEDS[speed])
+                .append("  ").append(list.size).append(" here  AI ")
+                .append(Math.round(fixedMillis * 100f) / 100f).append(" ms");
         status.setText(line);
     }
 

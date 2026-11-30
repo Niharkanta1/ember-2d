@@ -53,5 +53,10 @@
   {"id": "ai/gus.routine", "path": "ai/gus.routine.json", "type": "json", "group": "global"},
   {"id": "ai/ada.routine", "path": "ai/ada.routine.json", "type": "json", "group": "global"},
   {"id": "ai/ben.routine", "path": "ai/ben.routine.json", "type": "json", "group": "global"},
-  {"id": "ai/finn.routine", "path": "ai/finn.routine.json", "type": "json", "group": "global"}
+  {"id": "ai/finn.routine", "path": "ai/finn.routine.json", "type": "json", "group": "global"},
+  {"id": "crowd", "path": "prefabs/crowd.json", "type": "prefab", "group": "global"},
+  {"id": "ai/crowd.board", "path": "ai/crowd.board.json", "type": "json", "group": "global"},
+  {"id": "ai/crowd.options", "path": "ai/crowd.options.json", "type": "json", "group": "global"},
+  {"id": "ai/rest", "path": "ai/rest.tree.json", "type": "json", "group": "global"},
+  {"id": "ai/scatter", "path": "ai/scatter.tree.json", "type": "json", "group": "global"}
 ] }

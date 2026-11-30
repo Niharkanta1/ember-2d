@@ -1,7 +1,8 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
-- Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
-  I-1000 to I-1070 done 2026-11-30 to 2026-12-01 (change notes at the end)
+- Status: Implemented 2026-12-01 (approved by the developer 2026-11-30 with the recommended answers; decisions at the
+  end). I-1000 to I-1080 done (change notes and measured results at the end); acceptance 9 not done (existing demos
+  are not edited); guide chapter `06-ai.md` waiting for review
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -541,3 +542,30 @@ final class SweepAction implements Action {
    each entry's place on time off the map, a full day in town with everyone within a tile (or the place's area) of
    their place at eight times, the rain, market and fair days, and leaving the town at 12:30 and coming back at 15:00
    with everyone where their day says (within a tile).
+
+## Change notes (I-1080, 2026-12-01)
+1. **AI crowd (deviation: a scene of `demo-ai` instead of a Stress Lab option, as existing demos are not edited):**
+   200 to 2,000 agents with the crowd option set (`wander`, `rest`, `scatter` from a bang heard) and trees, moving
+   through the top-down mover with straight seeking (no paths) and tile collision; **Measure** averages five seconds
+   (frame rate, frame time and worst frame, the fixed-step phase, the think system per step), **Auto** measures every
+   count; results go to the log. The village's status line shows its fixed-step time.
+2. **Docs:** guide chapter `documents/guide/06-ai.md` (draft), wiki page `AI-Behaviours` with Home, sidebar and the
+   dev tools' AI panel.
+
+## Measured results (I-1080, 2026-12-01)
+Fixed steps = thinking, trees, steering, movement and collision, per frame; think = the `ThinkSystem` per step.
+
+| Device | Agents | Frame rate | Fixed steps | Think | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Desktop (developer's PC, dev run) | 200 | 179 fps | 0.04 ms | 0.02 ms | frame capped at about 180 fps |
+| Desktop | 2,000 | 180 fps | 0.26 ms | 0.10 ms | worst frame 11 ms |
+| API 23 emulator (release) | 200 | 57 fps | 0.70 ms | 0.33 ms | |
+| API 23 emulator | 500 | 57 fps | 1.61 ms | 0.71 ms | |
+| API 23 emulator | 1,000 | 49 fps | 3.76 ms | 1.40 ms | |
+| API 23 emulator | 2,000 | 40 fps | 7.16 ms | 1.71 ms | thinking over its 1.5 ms budget: agents wait |
+
+The targets are met: 2,000 thinking agents with trees at 60 fps on desktop (the AI is 0.26 ms of a frame), 200 on the
+API 23 emulator. The boundary on the emulator is about 1,000 agents for 50 fps; the bottleneck there is per-agent
+movement and tree ticking each fixed step (fixed steps grow about 3.5 ms per 1,000 agents), then thinking at its budget.
+The village was measured with its own 8 residents (5 on the town map) instead of 30 and 10: 0.08 ms a frame on the
+emulator (release build), well under the 0.5 ms target.

@@ -24,6 +24,7 @@
 - [Sprite Materials](Sprite-Materials)
 - [Post-Processing](Post-Processing)
 - [Climate: Day, Weather and Seasons](Climate-Day-Weather-Seasons)
+- [AI Behaviours](AI-Behaviours)
 - [Animation](Animation)
 - [Collision](Collision)
 - [Physics with Box2D](Physics-Box2D)
