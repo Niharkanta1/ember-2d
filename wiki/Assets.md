@@ -43,6 +43,7 @@ Package `ember.assets` (`Assets`, `AsyncLoad`, `AssetReloaded`, `AssetReloadFail
 | `particle` | `ParticleEffect` | a libGDX `.p` effect; its images are next to it |
 | `shader` | `String` | GLSL source for [materials](Sprite-Materials) (`.frag`, `.vert`, `.glsl`) |
 | `material` | `JsonValue` | a sprite material: shaders by asset ID, uniforms, textures (`*.material.json`) |
+| `text` | `String` | any text file, for example a Tiled tileset (`.tsx`) whose Wang sets the level painter reads ([procedural levels](Procedural-Levels)) |
 
 Check what a build supports with an unknown type: the error lists every valid type.
 

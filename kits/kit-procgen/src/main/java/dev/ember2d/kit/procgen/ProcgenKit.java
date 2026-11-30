@@ -7,6 +7,7 @@ import dev.ember2d.kit.procgen.gen.CaveStep;
 import dev.ember2d.kit.procgen.gen.NoiseStep;
 import dev.ember2d.kit.procgen.gen.WalkStep;
 import dev.ember2d.kit.procgen.paint.KindTiles;
+import dev.ember2d.kit.procgen.paint.PaintSteps;
 
 /** Registers the built-in pipeline steps (F-040). */
 @PublicApi
@@ -22,5 +23,6 @@ public final class ProcgenKit {
         steps.step("walk", WalkStep::new);
         steps.step("noise", NoiseStep::new);
         steps.step("tiles", KindTiles::new);
+        PaintSteps.register(steps);
     }
 }

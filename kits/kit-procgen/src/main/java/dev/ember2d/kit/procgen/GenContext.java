@@ -22,12 +22,15 @@ public final class GenContext {
     final GenParams gen;
     final int tileSize;
     final String tiles;
+    final dev.ember2d.assets.Assets assets;
     final com.badlogic.gdx.utils.ObjectMap<String, Object> shared = new com.badlogic.gdx.utils.ObjectMap<>();
     RandomXS rng;
     JsonValue params;
     String stepName;
 
-    GenContext(int width, int height, CellKinds kinds, GenParams gen, int tileSize, String tiles) {
+    GenContext(int width, int height, CellKinds kinds, GenParams gen, int tileSize, String tiles,
+            dev.ember2d.assets.Assets assets) {
+        this.assets = assets;
         grid = new IntGrid(width, height);
         layers = new TileLayers(width, height);
         this.kinds = kinds;
@@ -74,6 +77,11 @@ public final class GenContext {
     /** The tile source map's asset ID (the pipeline's {@code "tiles"}), or null. */
     public String tiles() {
         return tiles;
+    }
+
+    /** The assets, for data a step reads (tilesets, tables, room maps). */
+    public dev.ember2d.assets.Assets assets() {
+        return assets;
     }
 
     /** The running step's name. */

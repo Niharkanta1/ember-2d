@@ -51,6 +51,8 @@ public final class AssetManifest {
         PARTICLE("particle", ParticleEffect.class),
         /** GLSL source text, for materials (F-035). */
         SHADER("shader", String.class),
+        /** Any text file, as a string: Tiled tilesets ({@code .tsx}) for Wang-set painting (F-040), notes, CSV. */
+        TEXT("text", String.class),
         /** A sprite material JSON file: shaders, uniforms and textures by asset ID (F-035). */
         MATERIAL("material", JsonValue.class);
 

@@ -1,7 +1,7 @@
 # F-040 — Procedural level generation
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 to I-1210 done 2026-12-01 (change notes at the end)
+  all tasks approved 2026-11-30). I-1200 to I-1220 done 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -348,3 +348,19 @@ collision.setTileGrid(map.collision());
 2. **Helpers:** `GridRegions` (iterative flood-fill labelling, sizes, largest), `Carve` (L corridors, lines, joining
    every floor region to the largest by a breadth-first shortest tunnel), `ValueNoise` (lattice values from an integer
    hash, smoothed, octaves).
+
+## Change notes (I-1220, 2026-12-01)
+1. **`TerrainPainter`** (`paint`): `fromWangSet(tsxText, setName, file)` reads corner, edge and mixed Wang sets
+   (colours, Wang ids, tile and colour probabilities) with `XmlReader`; `fromBitmaskTable(json, file)` reads
+   `wang16` and `blob47` tables (missing masks are an error unless the table has `fill`). From a terrain per cell, a
+   tile corner takes the highest terrain of its four cells (later colours win: walls over floor) and an edge the
+   shared terrain or the lower one; the matching tile is chosen by probability; no match uses the terrain's full tile
+   and is logged once. `autotile(map, terrainLayer, outLayer, firstgid, rng)` paints a hand-made map whose terrain
+   layer's tiles name their terrain in a `terrain` property.
+2. **Steps:** `paint` (Wang set; `tileset` is a `text` asset with the TSX, `terrains` maps cell kinds to colours,
+   `firstgid`), `autotile` (bitmask table; `kinds`), `decorate` (`tiles`, `on`, `nextTo`, `chance`); all take
+   `layer` and layer `properties`. `GenContext.assets()` for steps that read data.
+3. **Engine:** a manifest asset type `text` (a `String`), for TSX files; the wiki's asset table lists it.
+4. **Deviation (acceptance 3):** no map painted in Tiled is part of the test (Tiled is not available to the agent);
+   the tests check the tiles Tiled defines for each corner and edge pattern of hand-made Wang sets.
+5. Cell kinds map to one painting step per layer (instead of one step with a kind-to-layer map).
