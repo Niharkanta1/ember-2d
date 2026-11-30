@@ -54,7 +54,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `kit-procgen` | Shared kit | No | Approved, not yet created: procedural levels, room stitching, autotiling (F-040, ADR-026). |
 | `kit-platformer` | Genre kit | No | Platformer controller and affordances (F-015). |
 | `kit-platformer-box2d` | Bridge | No | The platformer kit moved by Box2D: `Box2dMotor` (F-032, ADR-024). |
-| `kit-topdown` | Genre kit | No | Top-down movement plus `shooter` and `rpg` packages (F-016, F-017). |
+| `kit-topdown` | Genre kit | No | Top-down movement plus `shooter`, `rpg` and `tactics` (F-016, F-017, F-038; uses `kit-ai`). |
 | `kit-novel` | Genre kit | No | Visual novel staging, reader features and saves on top of Ink (F-023). |
 | `demos/demo-*` | Demo | — | `demo-platformer`, `demo-shooter` (with a bullet-hell boss stage), `demo-rpg`, `demo-novel`; each doubles as a project template. Feature demos: `demo-gold-in-shadows`, `demo-physics-platformer`, `demo-stress-lab`, `demo-climate` (F-039). |
 

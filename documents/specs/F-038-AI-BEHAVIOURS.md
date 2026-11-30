@@ -1,7 +1,7 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
-  I-1000 to I-1030 done 2026-11-30 (change notes at the end)
+  I-1000 to I-1040 done 2026-11-30 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -459,3 +459,22 @@ final class SweepAction implements Action {
 4. **Additions:** `Brain.paused` (thinking and the tree stop), `UtilitySystem.force(agent, option)`,
    `Choice.log()` (last 16 decisions, "12.3 s: fight -> flee (0.82)") and `Choice.forced()`; `AiKit` also registers
    `Behaviour` and `Squad`.
+
+## Change notes (I-1040, 2026-11-30)
+1. **Tactics (`kit.topdown.tactics`; `kit-topdown` now depends on `kit-ai`):** `CoverPoints(grid, map)` generates a
+   high cover point on every free cell next to a solid one (facing that wall) and adds Tiled objects of class
+   `cover` (`height` low/high, `facing` in degrees); `add`, `reserve/release/releaseDead`, `takenBy`.
+   `nearest(TacticalQuery, out)` keeps points within `maxDistance`, not held by another agent, outside
+   `minThreatDistance` and (when `hidden`) out of the threat's line of sight with the wall on the threat's side;
+   it scores closeness plus `flank` times the sideways angle from the threat.
+2. **Movement:** `TopDownMover(world)` implements `Mover` through `Steering` (path following on the grid with the
+   `AiSystem`); the speed scale changes `maxSpeed` while moving and is restored on stop; a new target more than
+   0.5 units away plans at once. `Patrol` (component, `points`) for the `patrol` action.
+3. **Combat actions:** `TopDownActions.register(registry, tactics)` with a `Tactics` holder (cover, optional path
+   planner, weapon system and library): `find_cover`, `release_cover`, `crouch`, `shoot_burst` (reaction delay,
+   aim error settling while the burst goes on), `peek`, `unpeek`, `reload`, `heal`, `loot`, `back_off`, `flee`,
+   `search`, `patrol`; parameters in the class comment.
+4. **Engine:** object layers with the property `spawn = false` are skipped by `MapSpawner` (for cover points, places
+   and other markers that are data, not entities).
+5. **Deviation (developer's rule, 2026-11-30: existing demos are not edited):** the Gold in Shadows creatures are not
+   moved onto the tactics (acceptance 9 not done); the tactics are shown in the new `demo-ai` instead (I-1050).

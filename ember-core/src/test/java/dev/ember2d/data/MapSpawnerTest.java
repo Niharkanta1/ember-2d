@@ -177,6 +177,19 @@ class MapSpawnerTest {
         assertThat(spawnedOrder).isEmpty();
     }
 
+    /** F-038: object layers with {@code spawn = false} hold markers for the game; their objects are not spawned. */
+    @Test
+    void layersMarkedSpawnFalseAreSkipped() {
+        TileMap map = map("errors", "map.errors");
+        for (Object off : new Object[] {Boolean.FALSE, "false"}) {
+            for (com.badlogic.gdx.maps.MapLayer layer : map.tiled().getLayers()) {
+                layer.getProperties().put(MapSpawner.SPAWN, off);
+            }
+            new MapSpawner(prefabs).spawn(world, map);
+            assertThat(world.entityCount()).as("the broken objects are skipped, not reported").isZero();
+        }
+    }
+
     @Test
     void tiled19ClassAttributesAreRejected() {
         assertThat(catchThrowable(() -> assets.loadGroup("old-tmx").finish()))

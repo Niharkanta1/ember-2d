@@ -8,5 +8,6 @@ dependencies {
     testImplementation testFixtures(project(':ember-core'))
     api project(':kits:kit-common')
     api project(':kits:kit-bullets')
+    api project(':kits:kit-ai')        // tactics build on the AI kit (F-038, ADR-025)
     implementation libs.gdx.ai   // behind the AI adapter (dev.ember2d.kit.topdown.ai); gdx-ai types do not leak (I-330)
 }

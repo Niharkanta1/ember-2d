@@ -50,6 +50,12 @@ import java.util.Set;
 @PublicApi
 public final class MapSpawner {
 
+    /**
+     * An object layer property: {@code spawn = false} keeps its objects out of spawning (F-038: layers of markers such
+     * as cover points and places, read by the game or a kit instead).
+     */
+    public static final String SPAWN = "spawn";
+
     private static final Set<String> RESERVED = Set.of("id", "x", "y", "width", "height", "type", "rotation", "gid");
 
     private final PrefabLibrary prefabs;
@@ -261,7 +267,9 @@ public final class MapSpawner {
         for (MapLayer layer : layers) {
             if (layer instanceof MapGroupLayer group) {
                 collect(group.getLayers(), out);
-            } else if (!(layer instanceof TiledMapTileLayer) && !(layer instanceof TiledMapImageLayer)) {
+            } else if (!(layer instanceof TiledMapTileLayer) && !(layer instanceof TiledMapImageLayer)
+                    && !Boolean.FALSE.equals(layer.getProperties().get(SPAWN))
+                    && !"false".equals(layer.getProperties().get(SPAWN))) {
                 for (MapObject object : layer.getObjects()) {
                     out.add(object);
                 }
