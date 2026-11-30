@@ -1,0 +1,153 @@
+# 06 — Procedural levels
+
+This chapter generates levels at run time with Ember2D's procedural kit, `kit-procgen` (F-040, tasks I-1200 to
+I-1280):
+- a **level grid** of cell kinds that every step reads and writes, with marks (start, exit) and tagged regions;
+- **pipelines** in JSON: shape generators, room stitching, painting, placement and checks, run with a seed;
+- the result is an **ordinary tile map**: rendering, collision, `MapSpawner`, lights, vision and AI work unchanged;
+- the **same seed gives the same level** on every device, and every level is **checked playable**.
+
+The example is the **procedural levels demo**, `demos/demo-procgen`.
+
+> Status: draft, written 2026-12-01 from the delivered code and demo; waiting for the developer's review.
+
+| Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
+|---|---|---|---|
+| ![Rooms joined by corridors](../../wiki/images/procgen-dungeon.png) | ![A cave with grass edges](../../wiki/images/procgen-cave.png) | ![A 4 x 4 grid of rooms](../../wiki/images/procgen-rooms.png) | ![Streets and blocks](../../wiki/images/procgen-town.png) |
+
+Run it: `gradlew :demos:demo-procgen:desktop:run` (`-Ddemo.procgen.level=0..3` through `JAVA_TOOL_OPTIONS` opens a
+pipeline directly). The buttons switch pipelines, **New seed**, **Again** (the same seed: the same checksum), **Time**
+(20 seeds of every pipeline, logged). A green coin marks the start, a heart the exit. F1 > Panels > **Level** shows the
+seed, attempts, checksum and each step's time.
+
+## 1. How it works
+A **pipeline** is a list of steps. The `LevelGenerator` runs them in order on a `GenContext`: the `IntGrid` (one cell
+kind per cell, y up like tile maps), painted `TileLayers`, `PlacedObjects`, marks and regions. Each step gets its own
+random numbers (`RandomXS`, xoroshiro128**: the same on every platform) from the seed, the attempt and its place in the
+pipeline. A step can reject the attempt (`c.fail(reason)`): a failed check starts again with a seed derived from the
+first, up to `attempts` times; after that a `LevelGenerationException` lists every seed and the last reason.
+
+```java
+StepRegistry steps = new StepRegistry();
+ProcgenKit.register(steps);                                  // the built-in steps and the "walk" reachability
+steps.reach("jump", new JumpReachability(3, 5, new String[] {"rock"}, new String[0]));   // kit-platformer
+LevelGenerator generator = new LevelGenerator(context.assets(), steps);
+
+GenerationJob job = generator.generateAsync("levelgen/cave", seed, params);   // in a loading scene
+// every frame:
+if (job.work(6f)) {                                          // a few milliseconds of steps, then back to the frame
+    GeneratedLevel level = job.result();
+    level.finish(context.renderer().pixelsPerUnit());        // builds the TiledMap on the render thread
+    TileMap map = level.map();                               // then exactly as for a Tiled map
+    new TileMapRenderer(map, context.renderer(), context.time()).attachTo(sprites);
+    new MapSpawner(context.prefabs()).spawn(world, map);
+}
+```
+Kits run no threads (ARCHITECTURE.md), so `work(millis)` is how generation stays off the gameplay frames; `progress()`
+feeds a loading bar. `generate(...)` does it all at once.
+
+## 2. A pipeline
+```json
+{"version": 1, "size": [64, 36], "tileSize": 16, "kinds": ["empty", "air", "rock"],
+ "tiles": "map.tiles_terrain", "attempts": 40,
+ "steps": [
+   {"step": "cave", "floor": "air", "wall": "rock", "fill": 0.47, "smooth": 5, "minRegion": 60, "tunnel": 3},
+   {"step": "marks", "on": "air", "ground": true, "solid": ["rock"], "start": "leftmost"},
+   {"step": "marks", "on": "air", "ground": true, "solid": ["rock"], "reach": "jump", "exit": "farthest"},
+   {"step": "check", "reach": "jump", "minPath": 8},
+   {"step": "autotile", "table": "tiles/grass", "kinds": ["rock"], "layer": "terrain"},
+   {"step": "place", "reach": "jump", "solid": ["rock"], "rules": [
+      {"prefab": "pickup/coin", "on": "air", "at": "ground", "density": 3, "minApart": 2},
+      {"prefab": "enemy/slime", "on": "air", "at": "ground", "anchor": "bottom", "count": [3, 6],
+       "minFromStart": 12, "minApart": 4}]}]}
+```
+`tiles` names a small map asset whose tilesets the painted tiles come from (load it like any map). Errors list every
+problem with file and JSON path; pipelines reload with the assets.
+
+## 3. Shape generators
+| Step | Makes | Main parameters |
+| --- | --- | --- |
+| `cave` | cellular caves, joined by tunnels | `fill`, `smooth`, `minRegion`, `connect`, `tunnel` |
+| `bsp` | rooms in a binary split, joined by corridors | `minLeaf`, `roomMin`, `padding`, `corridor`, `loops` |
+| `walk` | drunkard walks | `walkers`, `fill`, `turn`, `branch` |
+| `noise` | a side-on surface (`height`) or bands of kinds (`map`) | `base`, `amplitude`, `scale`, `octaves`, `bands` |
+| `wfc` | wave function collapse from a sample | `sample`, `context`, `backtracks`, `out` |
+| `fill`, `border`, `rect`, `mark`, `connect` | the basics | `kind`, ... |
+
+**Wave function collapse** learns which tiles sit next to which in a small sample and fills the grid so every pair was
+seen. With `"context": true` each tile is learned with which neighbours match, so shapes (blocks, streets) carry over
+even from a two-tile sample; the town uses it, then `connect` joins any islands.
+
+## 4. Prebuilt rooms
+A room is a small Tiled map: its tiles (solid tiles are wall), objects (moved with the room), and **connectors** on an
+object layer `connectors` (rectangles on the edges, property `side`). Map properties `tags` (start, exit, treasure,
+...), `weight`, `min`, `max`, `difficulty`; `empty = floor` for side-on rooms where no tile means air. A room set lists
+the room maps:
+```json
+{"version": 1, "rooms": [{"map": "room.start", "max": 1}, {"map": "room.exit", "max": 1},
+  {"map": "room.vault", "max": 1}, {"map": "room.hall", "weight": 3}, {"map": "room.cross", "weight": 2}]}
+```
+- `rooms_graph`: a main path of `count` rooms from the start room to the exit room, `branches` (the `special` tags
+  first), straight corridors between matching connectors, `loops`; unused doorways are walled up.
+- `rooms_grid`: equal rooms in `slots`, a path from the top row to the bottom row with the openings it needs
+  (Spelunky style); tiles on a `chance` layer are rock or air by their `chance`.
+- `rooms_chain`: segments left to right, doorways at matching heights; segments above the difficulty are left out.
+
+The stitched `RoomGraph` (rooms, links, depth, main path) is shared as `level.shared("rooms")`.
+
+## 5. Painting
+- `paint` with a **Tiled Wang set** (corner, edge or mixed), read from the tileset's TSX (a `text` asset; libGDX skips
+  Wang sets): `terrains` maps cell kinds to the set's colours; later colours win at corners (walls over floor).
+- `autotile` with a **bitmask table** (`wang16` or `blob47` JSON), for tilesets without Wang sets: the cave paints
+  Pixel Adventure's grass block this way.
+- `tiles` (one tile, or a random one of a list, per kind) and `decorate` (scatter tiles by kind and neighbour).
+- Hand-made maps: `TerrainPainter.autotile(map, "terrain", "ground", firstgid, rng)` paints a terrain layer at load.
+
+## 6. Placement and checks
+- `marks`: `leftmost`, `rightmost`, `top`, `bottom`, `center`, `random`, `farthest` (by moves from the start); `ground`
+  for platformers.
+- `place`: rules with `count` or `density`, `perDepth`, `on`, `at` (`ground`, `ceiling`, `dead_end`), `nextTo`,
+  `room`, `minFromStart`, `path` (on or off the way to the exit), `hidden`, `minApart`, `layer`, `properties`.
+  Objects never go where the player cannot get. They become Tiled objects with the prefab as class; places and cover
+  points go to a `markers` layer that is not spawned.
+- `check`: the exit (and listed marks) reachable from the start, `minPath`, a reachable room per listed tag, every
+  object reachable and not in a wall.
+- **Reachability** is pluggable: `walk` (built in) or kit-platformer's `JumpReachability` (stand, walk, fall, and jump
+  up to a height and across a distance with a clear arc; `fromBody` from a `PlatformerBody`).
+
+## 7. Your own step
+```java
+steps.step("lava_lakes", () -> c -> {
+    IntGrid g = c.grid();
+    int lava = c.kinds().id("lava");
+    for (int i = 0; i < 3; i++) {
+        g.fill(c.rng().nextInt(g.width() - 6), c.rng().nextInt(g.height() - 4), 6, 4, lava);
+    }
+});
+```
+Keep state in the context (steps are shared by every generation of their pipeline); read data through `c.assets()`.
+
+## 8. Testing and tuning
+- `gradlew :demos:demo-procgen:core:seedSweep -Pseeds=1000` generates every pipeline over that many seeds and reports
+  timings, attempts and failures; `SeedSweepTest` does it in the test suite with its own reachability checks.
+- `ChecksumTest` compares fixed seeds with `checksums.txt`, so a level never changes by accident; `GeneratedLevel
+  .checksum()` is the same on desktop and Android (checked on the API 23 emulator).
+- `GeneratedLevel.toTmx()` gives the level as a Tiled map to inspect or to bake a good seed into a hand-made level.
+
+## 9. Measured
+Generation over consecutive seeds, every attempt counted:
+
+| Pipeline | Desktop (dev run) | API 23 emulator (release) |
+| --- | --- | --- |
+| Dungeon of rooms (56 x 40) | 0.5 ms | 0.4 ms, worst 1.0 ms |
+| Cave, autotiled, placed (64 x 36) | 1.8 ms | 1.4 ms, worst 3.7 ms |
+| Room grid (40 x 32) | 0.2 ms | 0.3 ms, worst 0.7 ms |
+| Town by wave function collapse (48 x 28) | 82 ms, worst 435 ms | 194 ms, worst 469 ms |
+
+Building the map takes under 0.4 ms. The town needs about five attempts (contradictions of the context model);
+spread over frames it is fine for a loading screen.
+
+## 10. Limits
+- No streamed or infinite worlds; orthogonal maps only.
+- The dev tools cannot write files: TMX export is `toTmx()` text, not a button.
+- The demo is a viewer: playability is checked by the reachabilities, there is no hero to play.

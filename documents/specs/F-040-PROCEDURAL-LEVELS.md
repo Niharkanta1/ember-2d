@@ -1,7 +1,8 @@
 # F-040 — Procedural level generation
 
-- Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 to I-1270 done 2026-12-01 (change notes and measured results at the end)
+- Status: Implemented 2026-12-01 (approved by the developer 2026-11-30 with the recommended answers; decisions at the
+  end; all tasks approved 2026-11-30). I-1200 to I-1280 done (change notes and measured results at the end); guide
+  chapter `06-procgen.md` waiting for review
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -461,3 +462,7 @@ Generation (data work, every attempt), mean and worst over consecutive seeds:
   (worst 469 ms) but the town needs about 5 attempts on average, because the context model (tiles with their
   matching neighbours) meets contradictions; more backtracking or a sample with more variety would cut that. In a
   loading screen it spreads over frames (the demo's town took 9 frames at 6 ms a frame on the emulator, 329 ms).
+
+## Change notes (I-1280, 2026-12-01)
+1. **Docs:** guide chapter `documents/guide/06-procgen.md` (draft), wiki page `Procedural-Levels` with Home, the
+   sidebar, the dev tools' Level panel and kit-platformer's `JumpReachability`; ROADMAP lists the chapter.
