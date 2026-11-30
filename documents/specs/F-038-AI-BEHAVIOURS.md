@@ -1,7 +1,7 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
-  I-1000 to I-1050 done 2026-11-30 to 2026-12-01 (change notes at the end)
+  I-1000 to I-1060 done 2026-11-30 to 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -502,3 +502,27 @@ final class SweepAction implements Action {
    when shot at, two shooters at a time with the turns going round, a grenade only at a player camping behind a crate,
    reload in cover, heal only when unseen, back off at close range, the last wounded soldier fleeing to the exit, and
    the same decisions for the same seed.
+
+## Change notes (I-1060, 2026-12-01)
+1. **Routines (`kit.ai.schedule`):** `RoutineSet` parses `ai/<id>.routine.json` as in the data model, with
+   `speed` (off-screen walking speed, default 2 units/s) and `interrupts` (`{"when": {condition}, "tree": id}`);
+   routines are in priority order and the first whose `when` holds is followed (`festival`, `weather`, `season`,
+   `weekday` (a name or list), `flag`, `notFlag`, or `"default"`); entries in time order, the last running past
+   midnight. Errors list file and JSON path (times out of order, unknown fields and conditions, missing places);
+   `ScheduleLibrary.checkPlaces` reports places no map has. `ScheduleClock` reads F-039's clock and weather and the
+   world flags (the weather can also come from a supplier).
+2. **Places:** `Places` holds named points per map, from Tiled objects of class `place` (`addFrom(mapId, map)`,
+   optional `radius`) or code; `<map>/door` is a map's door.
+3. **Running:** `ScheduleSystem` (a `Thinker` and a fixed-step system, like the utility AI) re-picks the routine and
+   entry at every think, so a change of weather switches the day at once; the character walks to the place through
+   the `Mover` (blackboard `place_point`, `place_radius`), then runs the entry's tree, looping, and publishes
+   `RoutineActivity` (with `anim`). A place on another map sends it out through this map's door (`ResidentLeft`,
+   entity destroyed). Interrupts (data or `interrupt(agent, tree)`) suspend the routine until their tree ends; it
+   resumes with the entry the clock says. `Schedule` component (registered by `AiKit`).
+4. **Residents:** `Residents` (service) computes where each character is from its routine and the clock: straight
+   lines at the routine's speed between places, through the doors between maps (a route table from path lengths is
+   not built: straight-line time, which the spec allows). `spawnFor(map, world, prefabs)` spawns the characters due
+   on a map where they should be, not again during an entry they walked out in; `save/load` keep routine, entry, map
+   and position (version 1), used while the saved entry still runs.
+5. **Built-in leaf `wander`:** walks to random points within `radius` (or `place_radius`) of a point slot (default
+   `place_point`), pausing between.

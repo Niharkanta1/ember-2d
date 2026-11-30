@@ -16,6 +16,7 @@ public final class AiKit {
                 .register(Sight.class, Sight::new)
                 .register(Hearing.class, Hearing::new)
                 .register(dev.ember2d.kit.ai.tree.Behaviour.class, dev.ember2d.kit.ai.tree.Behaviour::new)
-                .register(dev.ember2d.kit.ai.squad.Squad.class, dev.ember2d.kit.ai.squad.Squad::new);
+                .register(dev.ember2d.kit.ai.squad.Squad.class, dev.ember2d.kit.ai.squad.Squad::new)
+                .register(dev.ember2d.kit.ai.schedule.Schedule.class, dev.ember2d.kit.ai.schedule.Schedule::new);
     }
 }

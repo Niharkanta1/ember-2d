@@ -20,6 +20,9 @@ import java.util.List;
  *   <li>{@code move_to} a {@code target} slot (point or entity; an entity is followed) or {@code x, y}, at
  *       {@code speed} (default 1), through the system's {@link Mover}: success on arrival, failure without a mover or
  *       target;</li>
+ *   <li>{@code wander} around the point in slot {@code around} (default {@code place_point}) within {@code radius}
+ *       (or the float slot {@code place_radius}; default 2): walks to a random point there at {@code speed} (default
+ *       0.6), then pauses 1 to {@code pause} seconds (default 3); succeeds after the pause;</li>
  *   <li>{@code face} a {@code target} slot (point or entity): turns {@link Sight#facing};</li>
  *   <li>{@code emit} {@code name}: queues an {@link AiSignal};</li>
  *   <li>{@code say} {@code text} for {@code seconds} (default 2): queues a {@link Say};</li>
@@ -38,6 +41,7 @@ final class BuiltIns {
         r.action("wait", Wait::new);
         r.action("set", SetSlot::new);
         r.action("move_to", MoveTo::new);
+        r.action("wander", Wander::new);
         r.action("face", Face::new);
         r.action("emit", Emit::new);
         r.action("say", SayAction::new);
@@ -123,6 +127,68 @@ final class BuiltIns {
         @Override
         public void validate(Params p, List<String> problems) {
             require(p, "slot", true, problems);
+        }
+    }
+
+    static final class Wander implements Action {
+        private final Vector2 point = new Vector2();
+
+        @Override
+        public int intSlots() {
+            return 1;   // 0 nothing, 1 walking, 2 pausing
+        }
+
+        @Override
+        public int floatSlots() {
+            return 1;   // pause left
+        }
+
+        @Override
+        public void start(AiContext c) {
+            c.setIntState(0, 0);
+            String around = c.paramString("around");
+            int key = c.board().key(around != null ? around : "place_point");
+            if (c.mover() == null || !target(c, key, point)) {
+                return;
+            }
+            float radius = c.param("radius", -1f);
+            if (radius < 0f) {
+                int r = c.board().key("place_radius");
+                radius = r != BlackboardLayout.NO_KEY && BlackboardLayout.type(r) == SlotType.FLOAT
+                        && c.board().getFloat(r) > 0f ? c.board().getFloat(r) : 2f;
+            }
+            float angle = c.random().nextFloat() * 360f;
+            float d = (float) Math.sqrt(c.random().nextFloat()) * radius;
+            c.mover().moveTo(c.agent(), point.x + com.badlogic.gdx.math.MathUtils.cosDeg(angle) * d,
+                    point.y + com.badlogic.gdx.math.MathUtils.sinDeg(angle) * d, c.param("speed", 0.6f));
+            c.setIntState(0, 1);
+            c.setFloatState(0, 1f + c.random().nextFloat() * Math.max(0f, c.param("pause", 3f) - 1f));
+        }
+
+        @Override
+        public Status update(AiContext c, float delta) {
+            int s = c.intState(0);
+            if (s == 0) {
+                return Status.FAILURE;
+            }
+            if (s == 1) {
+                if (c.mover().arrived(c.agent())) {
+                    c.mover().stop(c.agent());
+                    c.setIntState(0, 2);
+                }
+                return Status.RUNNING;
+            }
+            float left = c.floatState(0) - delta;
+            c.setFloatState(0, left);
+            return left <= 0f ? Status.SUCCESS : Status.RUNNING;
+        }
+
+        @Override
+        public void abort(AiContext c) {
+            if (c.intState(0) == 1 && c.mover() != null) {
+                c.mover().stop(c.agent());
+            }
+            c.setIntState(0, 0);
         }
     }
 
