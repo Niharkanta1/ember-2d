@@ -1,0 +1,3 @@
+{"version": 1, "root": {"sequence": [{"action": "release_cover"},
+                {"action": "move_to", "target": "exit_point", "speed": 1.4},
+                {"action": "emit", "name": "escaped"}]}}

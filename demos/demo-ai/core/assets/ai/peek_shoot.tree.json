@@ -1,0 +1,5 @@
+{"version": 1, "root": {"selector": [
+   {"sequence": [{"action": "peek", "threat": "see_point", "distance": 0.9},
+                 {"action": "shoot_burst", "rounds": 3},
+                 {"action": "unpeek"}]},
+   {"action": "shoot_burst", "rounds": 3}]}}

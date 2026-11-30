@@ -73,3 +73,8 @@ include 'demos:demo-stress-lab:android'
 include 'demos:demo-climate:core'
 include 'demos:demo-climate:desktop'
 include 'demos:demo-climate:android'
+
+// demo-ai (created by newGame, F-027)
+include 'demos:demo-ai:core'
+include 'demos:demo-ai:desktop'
+include 'demos:demo-ai:android'

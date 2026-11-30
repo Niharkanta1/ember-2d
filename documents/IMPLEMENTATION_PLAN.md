@@ -165,7 +165,7 @@ until the developer starts it.** Order: F-039 first, then F-038 (its schedules n
 - **F-038 AI behaviours** (ADR-025; includes a `Throwable` weapon kind in `kit-topdown`) — I-1000 `kit-ai` core (done 2026-11-30: `Blackboard` and layouts, `Brain`,
   sight, hearing, damage and self senses, `TileLineOfSight`, `ThinkSystem`, `AiLibrary`; F-038's change notes); I-1010 behaviour trees (done 2026-11-30: `kit.ai.tree` with composites,
   decorators, `ActionRegistry`, built-in leaves, `Mover`, `BehaviourSystem`, `TreeLibrary`); I-1020 utility AI (done 2026-11-30: `kit.ai.utility`); I-1030 squads
-  and debug view (done 2026-11-30: `kit.ai.squad`, `kit.ai.debug`, overlay labels and game panels in the engine); I-1040 top-down tactics (done 2026-11-30: `kit.topdown.tactics`, map layers with `spawn = false`; the Gold in Shadows extraction not done, demos are not edited); I-1050 squad scene; I-1060 schedules;
+  and debug view (done 2026-11-30: `kit.ai.squad`, `kit.ai.debug`, overlay labels and game panels in the engine); I-1040 top-down tactics (done 2026-11-30: `kit.topdown.tactics`, map layers with `spawn = false`; the Gold in Shadows extraction not done, demos are not edited); I-1050 squad scene (done 2026-12-01: `Throwable` weapons (`ThrowDef`, `ThrowSystem`), the `throw` action, `DangerSense`, `TacticalInputs`; the squad room in the new feature demo `demo-ai` instead of `demo-shooter`, with headless soldier scenarios); I-1060 schedules;
   I-1070 village scene; I-1080 Stress Lab AI crowd and docs
 - **F-040 Procedural levels** (ADR-026) — I-1200 core and map building; I-1210 shape generators; I-1220 painting;
   I-1230 rooms; I-1240 placement, checks, jump reachability; I-1250 wave function collapse; I-1260 demos; I-1270 seed

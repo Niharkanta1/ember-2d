@@ -1,0 +1,8 @@
+{"version": 1,
+ "slots": {
+   "see_target": "entity", "see_visible": "bool", "see_point": "point", "see_age": "float", "see_distance": "float",
+   "heard_point": "point", "heard_loudness": "float", "heard_source": "entity", "heard_age": "float",
+   "hurt_by": "entity", "hurt_point": "point", "hurt_age": "float", "under_fire": "float",
+   "squad_threat": "entity", "squad_point": "point", "squad_age": "float",
+   "danger_point": "point", "danger_time": "float",
+   "cover_point": "point", "crouched": "bool", "exit_point": "point"}}

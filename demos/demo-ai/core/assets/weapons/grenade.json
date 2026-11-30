@@ -1,0 +1,2 @@
+{"version": 1, "fireRate": 1, "muzzle": 0.4,
+ "throw": {"range": 9, "speed": 8, "arc": 1.6, "fuse": 1.8, "radius": 2.2, "damage": 2, "knockback": 7}}

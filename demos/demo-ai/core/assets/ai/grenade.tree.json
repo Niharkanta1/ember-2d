@@ -1,0 +1,1 @@
+{"version": 1, "root": {"sequence": [{"action": "throw", "target": "see_point", "windup": 0.5}, {"action": "wait", "seconds": 0.5}]}}

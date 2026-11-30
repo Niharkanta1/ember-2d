@@ -1,0 +1,18 @@
+{"version": 1, "components": {
+  "Sprite": {"regionId": "atlas.ai/soldier", "origin": [8, 0], "z": 1},
+  "Collider": {"box": {"x": -0.35, "y": 0, "width": 0.7, "height": 0.6}, "layer": 1},
+  "Actor": {},
+  "TopDownBody": {"maxSpeed": 3.2},
+  "Steering": {"mode": "NONE", "arriveRadius": 0.25},
+  "Weapon": {"weapon": "weapon.rifle"},
+  "Health": {"max": 4, "invulnerableSeconds": 0.05},
+  "Team": {"id": 2},
+  "BulletTarget": {"radius": 0.4, "offsetY": 0.45},
+  "Hurtbox": {},
+  "HitFlash": {},
+  "Brain": {"options": "ai/soldier.options"},
+  "Blackboard": {"layout": "ai/soldier.board"},
+  "Sight": {"fovDegrees": 140, "range": 13, "memorySeconds": 6},
+  "Hearing": {"range": 16},
+  "Squad": {"id": "room"},
+  "Inventory": {}}}

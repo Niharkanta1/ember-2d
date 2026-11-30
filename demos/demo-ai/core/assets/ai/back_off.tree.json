@@ -1,0 +1,2 @@
+{"version": 1, "root": {"sequence": [{"action": "back_off", "min": 4.5, "threat": "see_point", "speed": 1.2},
+                {"action": "shoot_burst", "rounds": 2}]}}

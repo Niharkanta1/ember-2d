@@ -1,0 +1,2 @@
+{"version": 1, "fireRate": 9, "auto": true, "magazine": 20, "reload": 1.0, "muzzle": 0.6,
+ "emit": {"type": "random", "bullet": "player", "spread": 5, "speed": 14}}

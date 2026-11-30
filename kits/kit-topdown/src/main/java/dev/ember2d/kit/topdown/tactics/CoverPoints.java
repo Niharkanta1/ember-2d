@@ -104,6 +104,11 @@ public final class CoverPoints {
         return x < 0 || y < 0 || x >= grid.width() || y >= grid.height() || grid.solid(x, y);
     }
 
+    /** Whether nothing solid lies between two points on the grid (the line of sight the queries use). */
+    public boolean clear(float x1, float y1, float x2, float y2) {
+        return lineOfSight.clear(x1, y1, x2, y2);
+    }
+
     /** Adds a cover point (for example from game data). Returns its index. */
     public int add(float x, float y, float faceX, float faceY, boolean isHigh) {
         float len = (float) Math.sqrt(faceX * faceX + faceY * faceY);

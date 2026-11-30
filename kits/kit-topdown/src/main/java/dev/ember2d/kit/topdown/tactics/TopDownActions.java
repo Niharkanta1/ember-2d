@@ -13,7 +13,6 @@ import dev.ember2d.kit.ai.SlotType;
 import dev.ember2d.kit.ai.tree.Action;
 import dev.ember2d.kit.ai.tree.ActionRegistry;
 import dev.ember2d.kit.ai.tree.AiContext;
-import dev.ember2d.kit.ai.tree.Params;
 import dev.ember2d.kit.ai.tree.Status;
 import dev.ember2d.kit.common.Health;
 import dev.ember2d.kit.topdown.TopDownBody;
@@ -22,7 +21,6 @@ import dev.ember2d.kit.topdown.rpg.ItemPickup;
 import dev.ember2d.kit.topdown.shooter.Aim;
 import dev.ember2d.kit.topdown.shooter.Weapon;
 import dev.ember2d.kit.topdown.shooter.WeaponDef;
-import java.util.List;
 
 /**
  * The top-down combat actions for behaviour trees (F-038), built on the kit's movement (through the tree's
@@ -40,6 +38,9 @@ import java.util.List;
  *       {@code cover_point});</li>
  *   <li>{@code reload}; {@code heal} with one {@code item} (default {@code medkit}) for {@code amount} (1);</li>
  *   <li>{@code loot}: walk to the nearest {@code ItemPickup} within {@code radius} (6);</li>
+ *   <li>{@code throw} the throwable {@code weapon} (default {@code grenade}, a weapon asset with {@code "throw"}) at
+ *       the {@code target} (point or entity slot, default {@code see_point}) after a {@code windup} (0.4 s), using one
+ *       {@code item} (default {@code grenade}) from the agent's inventory when it has one;</li>
  *   <li>{@code back_off} to at least {@code min} (3) from the threat; {@code flee} {@code distance} (10) away, through
  *       walkable points; {@code search} the {@code point} (default {@code see_point}) and look around for
  *       {@code look} seconds (2); {@code patrol} the agent's {@link Patrol} route.</li>
@@ -64,6 +65,7 @@ public final class TopDownActions {
         r.action("reload", () -> new Reload(tactics));
         r.action("heal", Heal::new);
         r.action("loot", Loot::new);
+        r.action("throw", () -> new Throw(tactics));
         r.action("back_off", BackOff::new);
         r.action("flee", () -> new Flee(tactics));
         r.action("search", Search::new);
@@ -431,6 +433,62 @@ public final class TopDownActions {
         }
     }
 
+    static final class Throw implements Action {
+        private final Tactics tactics;
+        private final Vector2 at = new Vector2();
+        private final Vector2 target = new Vector2();
+
+        Throw(Tactics tactics) {
+            this.tactics = tactics;
+        }
+
+        @Override
+        public int floatSlots() {
+            return 1;
+        }
+
+        @Override
+        public void start(AiContext c) {
+            c.setFloatState(0, 0f);
+        }
+
+        @Override
+        public Status update(AiContext c, float delta) {
+            if (tactics.throwing == null || tactics.weaponDefs == null
+                    || !slotPoint(c, "target", "see_point", target)) {
+                return Status.FAILURE;
+            }
+            String item = c.paramString("item");
+            item = item != null ? item : "grenade";
+            Inventory inv = c.world().get(c.agent(), Inventory.class);
+            if (inv != null && !inv.has(item, 1)) {
+                return Status.FAILURE;
+            }
+            position(c, at);
+            float dx = target.x - at.x;
+            float dy = target.y - at.y;
+            face(c, dx, dy);
+            float t = c.floatState(0) + delta;
+            c.setFloatState(0, t);
+            if (t < c.param("windup", 0.4f)) {
+                return Status.RUNNING;
+            }
+            String weapon = c.paramString("weapon");
+            WeaponDef def = tactics.weaponDefs.get(weapon != null ? weapon : "grenade");
+            if (def.thrown == null) {
+                return Status.FAILURE;
+            }
+            if (inv != null) {
+                inv.remove(item, 1);
+            }
+            float d = (float) Math.sqrt(dx * dx + dy * dy);
+            float m = d < 1e-4f ? 0f : def.muzzle / d;
+            tactics.throwing.launch(c.agent(), def.thrown, at.x + dx * m, at.y + dy * m, dx, dy,
+                    Math.max(0.01f, d - def.muzzle));
+            return Status.SUCCESS;
+        }
+    }
+
     static final class BackOff implements Action {
         private final Vector2 at = new Vector2();
         private final Vector2 threat = new Vector2();
@@ -637,9 +695,5 @@ public final class TopDownActions {
                 c.mover().stop(c.agent());
             }
         }
-    }
-
-    /** Validation shared by the actions that need a slot parameter (none at present). */
-    static void noProblems(Params p, List<String> problems) {
     }
 }

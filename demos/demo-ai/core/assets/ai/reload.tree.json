@@ -1,0 +1,4 @@
+{"version": 1, "root": {"sequence": [
+   {"succeed": {"sequence": [{"action": "find_cover", "threat": "see_point", "maxDistance": 6},
+                             {"action": "move_to", "target": "cover_point", "speed": 1.3}]}},
+   {"action": "reload"}]}}

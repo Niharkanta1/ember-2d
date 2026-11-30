@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "types": {
+  "player": {"region": "atlas.ai/bullet.player", "radius": 0.12, "damage": 1, "lifetime": 1.5, "walls": true, "rotate": true, "graze": false},
+  "rifle": {"region": "atlas.ai/orb.red", "radius": 0.12, "damage": 1, "lifetime": 2, "walls": true, "graze": false}
+ }
+}

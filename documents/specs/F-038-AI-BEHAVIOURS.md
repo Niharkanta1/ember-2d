@@ -1,7 +1,7 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
-  I-1000 to I-1040 done 2026-11-30 (change notes at the end)
+  I-1000 to I-1050 done 2026-11-30 to 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -478,3 +478,27 @@ final class SweepAction implements Action {
    and other markers that are data, not entities).
 5. **Deviation (developer's rule, 2026-11-30: existing demos are not edited):** the Gold in Shadows creatures are not
    moved onto the tactics (acceptance 9 not done); the tactics are shown in the new `demo-ai` instead (I-1050).
+
+## Change notes (I-1050, 2026-12-01)
+1. **Throwable weapons (`kit.topdown.shooter`, decision 3):** a weapon file with `"throw"` instead of `"emit"`
+   (`ThrowDef`: `range`, `speed`, `arc`, `fuse`, `radius`, `damage`, `knockback`, `friendlyFire`); `ThrowSystem(world,
+   health, events)` flies `Thrown` projectiles along the ground (with `height` for drawing), lands them on the last
+   free cell when a grid is set, and explodes them after the fuse: area damage through `HealthSystem` to everyone in
+   the radius except the thrower's team. `WeaponSystem.setThrowSystem` throws for such weapons,
+   `Weapon.throwDistance` far; events `ShotEvents.Thrown` and `ShotEvents.Exploded`.
+2. **Tactics:** the `throw` action (a throwable weapon asset, default `grenade`, at a slot; uses an inventory item);
+   `DangerSense` (`danger_point`, `danger_time` for a dodge option); `FacingSense` (sight follows the body while it
+   moves); `TacticalInputs.register(options, tactics, world)` with `health_fraction`, `threat_distance`,
+   `threat_in_cover_seconds` (the threat is hidden, has not moved on, and has something solid right next to it),
+   `cover_distance`, `ammo_fraction`, `grenades`, `medkits`, `allies`; `CoverPoints.clear`; `TacticsKit` registers
+   `Patrol`; `OptionLibrary.inputFor` is public.
+3. **Demo (deviation, developer's rule 2026-11-30: existing demos are not edited):** the squad room is the first scene
+   of a new feature demo `demo-ai` instead of a scene in `demo-shooter`: four soldiers with a medkit and a grenade each,
+   whose behaviour is only data (`ai/soldier.options.json`, eleven trees, `ai/soldier.board.json`); labels name each
+   soldier's option, "AI view" (V) toggles the F3 view, "Watch" (T) puts the player on autopilot so the soldiers can be
+   watched. `SquadRoom` holds the room's systems for the scene and the tests. Art is copied from `demo-shooter`;
+   `assets-src/demo-ai` makes the map and two sounds.
+4. **Acceptance 1 and 3:** `SquadScenarioTest` runs the shipped data on the shipped map, headless and seeded: cover
+   when shot at, two shooters at a time with the turns going round, a grenade only at a player camping behind a crate,
+   reload in cover, heal only when unseen, back off at close range, the last wounded soldier fleeing to the exit, and
+   the same decisions for the same seed.

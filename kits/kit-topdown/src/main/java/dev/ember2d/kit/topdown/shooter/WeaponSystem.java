@@ -14,8 +14,9 @@ import dev.ember2d.kit.topdown.TopDownBody;
 /**
  * Fires {@link Weapon}s through kit-bullets (F-016), in {@code FIXED}: counts down cooldowns and reloads, reads the
  * trigger from input for weapons with a {@code fireAction}, fires at the muzzle along the {@link Aim} (or the
- * {@code TopDownBody} facing) with the shooter's {@code Team}, and reloads an empty magazine by itself. Publishes the
- * reused {@link ShotEvents} objects, so shooting allocates nothing.
+ * {@code TopDownBody} facing) with the shooter's {@code Team}, and reloads an empty magazine by itself. Weapons with a
+ * {@link ThrowDef} throw through the {@link ThrowSystem} instead (F-038), {@link Weapon#throwDistance} far.
+ * Publishes the reused {@link ShotEvents} objects, so shooting allocates nothing.
  */
 @PublicApi
 public final class WeaponSystem extends EntitySystem {
@@ -27,6 +28,7 @@ public final class WeaponSystem extends EntitySystem {
     private final ShotEvents.Fired fired = new ShotEvents.Fired();
     private final ShotEvents.ReloadStarted reloadStarted = new ShotEvents.ReloadStarted();
     private final ShotEvents.Reloaded reloaded = new ShotEvents.Reloaded();
+    private ThrowSystem throwing;
 
     /** @param input reads {@code fireAction} and {@code reloadAction}; may be null when only code pulls triggers */
     public WeaponSystem(World world, BulletSystem bullets, WeaponLibrary weapons, EventBus events, Input input) {
@@ -35,6 +37,11 @@ public final class WeaponSystem extends EntitySystem {
         this.weapons = weapons;
         this.events = events;
         this.input = input;
+    }
+
+    /** Throws for weapons with a {@link ThrowDef} (F-038); without it, firing one fails. */
+    public void setThrowSystem(ThrowSystem throwing) {
+        this.throwing = throwing;
     }
 
     /** Starts a reload when the magazine is not full and no reload runs; returns whether one started. */
@@ -115,8 +122,16 @@ public final class WeaponSystem extends EntitySystem {
         }
         float x = t.position.x + dx * def.muzzle;
         float y = t.position.y + dy * def.muzzle;
-        Team team = world().get(entity, Team.class);
-        bullets.fire(def.emitter, x, y, angle, World.NONE, team == null ? 0 : team.id);
+        if (def.thrown != null) {
+            if (throwing == null) {
+                throw new IllegalStateException("Weapon \"" + def.id + "\" is thrown: give the WeaponSystem a "
+                        + "ThrowSystem (setThrowSystem)");
+            }
+            throwing.launch(entity, def.thrown, x, y, dx, dy, w.throwDistance);
+        } else {
+            Team team = world().get(entity, Team.class);
+            bullets.fire(def.emitter, x, y, angle, World.NONE, team == null ? 0 : team.id);
+        }
         if (def.magazine > 0) {
             w.ammo--;
         }

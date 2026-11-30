@@ -15,12 +15,14 @@ import java.util.Set;
  *   "emit": { "type": "arc", "bullet": "pellet", "count": 3, "spread": 12, "speed": 14 } } }</pre>
  * {@code fireRate} (shots per second) and {@code emit} (a kit-bullets emitter; its angle is replaced by the aim) are
  * required; {@code auto} false, {@code magazine} 0 (unlimited), {@code reload} 1 second, {@code muzzle} 0.5.
+ *
+ * <p>A throwable weapon (F-038) has {@code "throw"} instead of {@code "emit"}; see {@link ThrowDef}.
  */
 @PublicApi
 public final class WeaponDef {
 
     private static final Set<String> FIELDS = Set.of("version", "fireRate", "auto", "magazine", "reload", "muzzle",
-            "emit");
+            "emit", "throw");
 
     public final String id;
     public final float fireRate;
@@ -28,10 +30,13 @@ public final class WeaponDef {
     public final int magazine;
     public final float reload;
     public final float muzzle;
+    /** The bullets, or null for a throwable weapon. */
     public final Emitter emitter;
+    /** The thrown projectile, or null for a gun. */
+    public final ThrowDef thrown;
 
     private WeaponDef(String id, float fireRate, boolean auto, int magazine, float reload, float muzzle,
-            Emitter emitter) {
+            Emitter emitter, ThrowDef thrown) {
         this.id = id;
         this.fireRate = fireRate;
         this.auto = auto;
@@ -39,6 +44,7 @@ public final class WeaponDef {
         this.reload = reload;
         this.muzzle = muzzle;
         this.emitter = emitter;
+        this.thrown = thrown;
     }
 
     /**
@@ -69,15 +75,23 @@ public final class WeaponDef {
             problems.add(file + ": \"magazine\" and \"reload\" must be >= 0");
         }
         Emitter emitter = null;
-        try {
-            emitter = BulletPatterns.parseEmitter(json.get("emit"), file + ": emit", types);
-        } catch (IllegalArgumentException e) {
-            problems.add(e.getMessage().replace("Bad emitter:\n  ", ""));
+        ThrowDef thrown = null;
+        if (json.has("throw")) {
+            if (json.has("emit")) {
+                problems.add(file + ": a weapon has \"emit\" or \"throw\", not both");
+            }
+            thrown = ThrowDef.parse(json.get("throw"), file + ": throw", problems);
+        } else {
+            try {
+                emitter = BulletPatterns.parseEmitter(json.get("emit"), file + ": emit", types);
+            } catch (IllegalArgumentException e) {
+                problems.add(e.getMessage().replace("Bad emitter:\n  ", ""));
+            }
         }
         if (!problems.isEmpty()) {
             throw new IllegalArgumentException("Bad weapon \"" + id + "\":\n  " + String.join("\n  ", problems));
         }
         return new WeaponDef(id, rate.asFloat(), json.getBoolean("auto", false), magazine, reload,
-                json.getFloat("muzzle", 0.5f), emitter);
+                json.getFloat("muzzle", 0.5f), emitter, thrown);
     }
 }

@@ -25,4 +25,6 @@ public final class Weapon {
     public boolean reloading;
     /** Runtime: the trigger was pulled on the previous step (single-shot weapons need a new pull). */
     public boolean wasPulled;
+    /** Throwable weapons (F-038): how far to throw, world units (0 or less: the full range). Set by AI or game code. */
+    public float throwDistance;
 }

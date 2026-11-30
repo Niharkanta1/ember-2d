@@ -22,6 +22,16 @@ import dev.ember2d.event.internal.DefaultEventBus;
 import dev.ember2d.input.Input;
 import dev.ember2d.kit.ai.AiLibrary;
 import dev.ember2d.kit.ai.Blackboard;
+import dev.ember2d.kit.ai.squad.Squad;
+import dev.ember2d.kit.ai.tree.AiContext;
+import dev.ember2d.kit.ai.utility.OptionLibrary;
+import dev.ember2d.kit.bullets.BulletTypes;
+import dev.ember2d.kit.common.HealthSystem;
+import dev.ember2d.kit.common.Team;
+import dev.ember2d.kit.topdown.shooter.ThrowSystem;
+import dev.ember2d.kit.topdown.shooter.Thrown;
+import dev.ember2d.kit.topdown.shooter.WeaponLibrary;
+import com.badlogic.gdx.math.RandomXS128;
 import dev.ember2d.kit.ai.tree.ActionRegistry;
 import dev.ember2d.kit.ai.tree.Behaviour;
 import dev.ember2d.kit.ai.tree.BehaviourSystem;
@@ -133,7 +143,8 @@ class TacticsTest {
         TopDownActions.register(registry, tactics);
         assets.put("ai/soldier.board", """
                 {"version": 1, "slots": {"see_target": "entity", "see_point": "point", "cover_point": "point",
-                                         "crouched": "bool"}}
+                                         "crouched": "bool", "see_visible": "bool", "see_age": "float",
+                                         "danger_point": "point", "danger_time": "float"}}
                 """);
         Collision collision = new Collision(world, events);
         collision.addTileGrid(grid, 0);
@@ -392,5 +403,95 @@ class TacticsTest {
         }
         assertThat(reachedSecond).isTrue();
         assertThat(world.get(p, Behaviour.class).isDone()).as("patrols forever").isFalse();
+    }
+
+    void grenades() {
+        BulletTypes types = BulletTypes.parse(new JsonReader().parse("""
+                {"version": 1, "types": {"pellet": {"region": "tex.p", "radius": 0.1, "lifetime": 30}}}
+                """), "bullets.json");
+        assets.put("grenade", """
+                {"version": 1, "fireRate": 1, "muzzle": 0.5, "throw": {"range": 10, "fuse": 2, "radius": 2}}
+                """);
+        tactics.weaponDefs = new WeaponLibrary(assets, types);
+        HealthSystem health = new HealthSystem(world, events);
+        tactics.throwing = new ThrowSystem(world, health, events);
+        world.addSystem(tactics.throwing);
+    }
+
+    @Test
+    void throwUsesAGrenadeAndTheDangerSenseWarnsThoseNearby() {
+        grenades();
+        ItemCatalog catalog = ItemCatalog.parse(new JsonReader().parse("""
+                {"version": 1, "items": {"grenade": {"name": "Grenade", "stack": 3}}}
+                """), "items.json");
+        int e = agent(2.5f, 2.5f, "{\"action\": \"throw\", \"windup\": 0.1}");
+        world.add(e, new Inventory()).add(catalog, "grenade", 1);
+        steps(1);
+        board(e).setPoint(board(e).key("see_point"), 10.5f, 2.5f);
+        world.get(e, Behaviour.class).restart();
+        assertThat(runUntilDone(e, 60)).isEqualTo(Status.SUCCESS);
+        assertThat(world.get(e, Inventory.class).count("grenade")).isZero();
+        steps(1);
+        Thrown t = world.get(world.family(Thrown.class).entities().first(), Thrown.class);
+        assertThat(t.toX).isCloseTo(10.5f, within(1e-3f));
+        assertThat(t.toY).isCloseTo(2.5f, within(1e-3f));
+        assertThat(world.get(e, TopDownBody.class).facingX).as("faced the target").isCloseTo(1f, within(1e-4f));
+
+        int near = agent(11.5f, 2.5f, "{\"action\": \"wait\", \"seconds\": 100}");
+        int away = agent(2.5f, 7.5f, "{\"action\": \"wait\", \"seconds\": 100}");
+        steps(1);
+        DangerSense danger = new DangerSense(world);
+        danger.sense(world, near, board(near), 0f);
+        danger.sense(world, away, board(away), 0f);
+        assertThat(board(near).getFloat(board(near).key("danger_time"))).isBetween(1f, 2f);
+        assertThat(board(near).getPoint(board(near).key("danger_point"), new Vector2()).x)
+                .isCloseTo(10.5f, within(1e-3f));
+        assertThat(board(away).getFloat(board(away).key("danger_time"))).isEqualTo(DangerSense.NONE);
+
+        world.get(e, Behaviour.class).restart();
+        assertThat(runUntilDone(e, 60)).as("no grenades left").isEqualTo(Status.FAILURE);
+    }
+
+    @Test
+    void tacticalInputsReadTheSituation() {
+        grenades();
+        OptionLibrary options = new OptionLibrary(assets, registry, layouts);
+        TacticalInputs.register(options, tactics, world);
+        int foe = world.create();
+        world.add(foe, new Transform()).teleport(9.5f, 4.5f);   // right behind the crate
+        int e = agent(4.5f, 4.5f, "{\"action\": \"wait\", \"seconds\": 100}");
+        world.add(e, new Squad()).id = "a";
+        int mate = agent(2.5f, 2.5f, "{\"action\": \"wait\", \"seconds\": 100}");
+        world.add(mate, new Squad()).id = "a";
+        int stranger = agent(2.5f, 7.5f, "{\"action\": \"wait\", \"seconds\": 100}");
+        world.add(stranger, new Squad()).id = "b";
+        Weapon gun = world.add(e, new Weapon());
+        gun.weapon = "grenade";
+        steps(1);
+        Blackboard b = board(e);
+        b.setEntity(b.key("see_target"), foe);
+        b.setPoint(b.key("see_point"), 9.5f, 4.5f);
+        b.set(b.key("see_age"), 2.5f);
+        AiContext c = new AiContext().set(world, e, b, events, new RandomXS128(1));
+        Health h = world.get(e, Health.class);
+        h.max = 4;
+        h.current = 1;
+        assertThat(options.inputFor("health_fraction").read(c)).isEqualTo(0.25f);
+        assertThat(options.inputFor("threat_distance").read(c)).isCloseTo(5f, within(1e-4f));
+        assertThat(options.inputFor("threat_in_cover_seconds").read(c)).as("hidden and still there").isEqualTo(2.5f);
+        world.get(foe, Transform.class).teleport(9.5f, 8f);
+        assertThat(options.inputFor("threat_in_cover_seconds").read(c)).as("moved on").isZero();
+        b.setPoint(b.key("see_point"), 12.5f, 4.5f);
+        world.get(foe, Transform.class).teleport(12.5f, 4.5f);
+        assertThat(options.inputFor("threat_in_cover_seconds").read(c)).as("hidden only by the agent's own cover")
+                .isZero();
+        b.set(b.key("see_visible"), true);
+        assertThat(options.inputFor("threat_in_cover_seconds").read(c)).as("in sight").isZero();
+        assertThat(options.inputFor("cover_distance").read(c)).as("the crate at 6.5").isCloseTo(2f, within(1e-4f));
+        assertThat(options.inputFor("grenades").read(c)).isZero();
+        assertThat(options.inputFor("ammo_fraction").read(c)).as("no magazine").isEqualTo(1f);
+        assertThat(options.inputFor("allies").read(c)).isEqualTo(1f);
+        world.get(mate, Health.class).dead = true;
+        assertThat(options.inputFor("allies").read(c)).isZero();
     }
 }

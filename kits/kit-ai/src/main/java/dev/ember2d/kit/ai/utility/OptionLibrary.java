@@ -45,7 +45,7 @@ public final class OptionLibrary {
     }
 
     /** A registered input, or null (then the blackboard slot of that name is read). */
-    Input inputFor(String name) {
+    public Input inputFor(String name) {
         return inputs.get(name);
     }
 

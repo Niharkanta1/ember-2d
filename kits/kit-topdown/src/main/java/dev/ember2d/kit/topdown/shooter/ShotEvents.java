@@ -35,4 +35,23 @@ public final class ShotEvents {
         public String weapon;
         public int ammo;
     }
+
+    /** A projectile was thrown (F-038); it lands at x, y and explodes after {@code fuse} seconds. */
+    public static final class Thrown {
+        public int entity;
+        public int thrower;
+        public float x;
+        public float y;
+        public float fuse;
+    }
+
+    /** A thrown projectile exploded (F-038); {@code hits} entities took damage. The entity is being destroyed. */
+    public static final class Exploded {
+        public int entity;
+        public int thrower;
+        public float x;
+        public float y;
+        public float radius;
+        public int hits;
+    }
 }
