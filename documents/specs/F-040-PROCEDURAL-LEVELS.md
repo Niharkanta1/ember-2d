@@ -1,7 +1,7 @@
 # F-040 — Procedural level generation
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 to I-1220 done 2026-12-01 (change notes at the end)
+  all tasks approved 2026-11-30). I-1200 to I-1230 done 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -364,3 +364,19 @@ collision.setTileGrid(map.collision());
 4. **Deviation (acceptance 3):** no map painted in Tiled is part of the test (Tiled is not available to the agent);
    the tests check the tiles Tiled defines for each corner and edge pattern of hand-made Wang sets.
 5. Cell kinds map to one painting step per layer (instead of one step with a kind-to-layer map).
+
+## Change notes (I-1230, 2026-12-01)
+1. **Rooms (`rooms`):** `Room.fromMap(map, id, problems)` reads a room map: cells (wall: a `solid` tile or
+   `kind = wall`; floor: any other tile; chance: a tile on the layer `chance` with a `chance` property), tile layers
+   (global ids of the level's tileset), objects (moved with the room), connectors (rectangles on the object layer
+   `connectors` with `side`), map properties `tags`, `weight`, `min`, `max`, `difficulty`. `RoomSet.load(assets, id)`
+   reads `rooms/<set>.rooms.json` (entries override the map properties) and reports rooms without connectors,
+   connectors off the edge and missing maps. `RoomGraph` (shared as `"rooms"`): placed rooms, links, depth, main path.
+2. **Steps:** `rooms_graph` (main path of `count` rooms from a `start` to an `exit` room, `branches` with `special`
+   tags first, straight corridors `corridor` [min, max] long with walls beside them, `loops`; it picks among every
+   fitting option by weight and the space left to grow on; unused connectors are walled up), `rooms_grid` (equal
+   rooms in `slots`, a path from the top row to the bottom row with the openings it needs; chance cells; the outer
+   frame walled), `rooms_chain` (segments joined at their left and right connectors' heights; segments harder than
+   `GenParams.difficulty` are left out). Marks `start` and `exit`; tags become grid regions.
+3. **Changes from the spec:** path and plain branch rooms are the set's untagged rooms (tagged rooms only where their
+   tag is asked for); lists, not libGDX arrays, in `RoomGraph` and `RoomSet` (nested iteration).

@@ -8,6 +8,7 @@ import dev.ember2d.kit.procgen.gen.NoiseStep;
 import dev.ember2d.kit.procgen.gen.WalkStep;
 import dev.ember2d.kit.procgen.paint.KindTiles;
 import dev.ember2d.kit.procgen.paint.PaintSteps;
+import dev.ember2d.kit.procgen.rooms.RoomSteps;
 
 /** Registers the built-in pipeline steps (F-040). */
 @PublicApi
@@ -24,5 +25,6 @@ public final class ProcgenKit {
         steps.step("noise", NoiseStep::new);
         steps.step("tiles", KindTiles::new);
         PaintSteps.register(steps);
+        RoomSteps.register(steps);
     }
 }
