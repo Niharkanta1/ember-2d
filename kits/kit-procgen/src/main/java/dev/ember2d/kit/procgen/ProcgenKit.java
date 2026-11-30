@@ -2,6 +2,10 @@ package dev.ember2d.kit.procgen;
 
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.kit.procgen.gen.BasicSteps;
+import dev.ember2d.kit.procgen.gen.BspStep;
+import dev.ember2d.kit.procgen.gen.CaveStep;
+import dev.ember2d.kit.procgen.gen.NoiseStep;
+import dev.ember2d.kit.procgen.gen.WalkStep;
 import dev.ember2d.kit.procgen.paint.KindTiles;
 
 /** Registers the built-in pipeline steps (F-040). */
@@ -13,6 +17,10 @@ public final class ProcgenKit {
 
     public static void register(StepRegistry steps) {
         BasicSteps.register(steps);
+        steps.step("cave", CaveStep::new);
+        steps.step("bsp", BspStep::new);
+        steps.step("walk", WalkStep::new);
+        steps.step("noise", NoiseStep::new);
         steps.step("tiles", KindTiles::new);
     }
 }

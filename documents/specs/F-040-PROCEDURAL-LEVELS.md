@@ -1,7 +1,7 @@
 # F-040 — Procedural level generation
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 done 2026-12-01 (change notes at the end)
+  all tasks approved 2026-11-30). I-1200 to I-1210 done 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -339,3 +339,12 @@ collision.setTileGrid(map.collision());
 5. **Built-in steps so far:** `fill`, `border`, `rect`, `mark`, and `tiles` (one tile or a random one of a list per
    cell kind, on a named layer with properties). Objects of class `place` and `cover` go to a `markers` layer with
    `spawn = false`.
+
+## Change notes (I-1210, 2026-12-01)
+1. **Steps:** `cave` (`fill`, `smooth`, `minRegion`, `connect`, `tunnel`), `bsp` (`minLeaf`, `roomMin`, `padding`,
+   `corridor`, `loops`, `tag`: rooms become tagged regions), `walk` (`walkers`, `fill`, `turn`, `branch`,
+   `maxWalkers`, `width`; mark `walk_start`), `noise` (`height` mode: a surface from `base` and `amplitude`; `map`
+   mode: `bands` of kinds by noise value). Kind names default to `floor`, `wall`, `empty` and are parameters.
+2. **Helpers:** `GridRegions` (iterative flood-fill labelling, sizes, largest), `Carve` (L corridors, lines, joining
+   every floor region to the largest by a breadth-first shortest tunnel), `ValueNoise` (lattice values from an integer
+   hash, smoothed, octaves).
