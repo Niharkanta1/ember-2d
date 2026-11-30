@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "emit": {
+  "type": "spiral",
+  "bullet": "blue",
+  "count": 6,
+  "speed": 2.2,
+  "repeat": 1000000,
+  "interval": 0.08,
+  "angleStep": 11
+ }
+}

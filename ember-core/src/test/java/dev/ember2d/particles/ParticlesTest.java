@@ -166,4 +166,22 @@ class ParticlesTest {
         assertThat(keep.finished).as("not started again").isTrue();
         assertThat(particles.active()).isZero();
     }
+
+    /** The width of an effect's particles in world units (the first emitter's largest X scale). */
+    static float width(Particles.Effect handle) throws ReflectiveOperationException {
+        java.lang.reflect.Field f = Particles.Effect.class.getDeclaredField("effect");
+        f.setAccessible(true);
+        ParticleEffect effect = (ParticleEffect) f.get(handle);
+        return effect.getEmitters().first().getXScale().getHighMax();
+    }
+
+    @Test
+    void aReusedEffectKeepsItsWorldUnitSize() throws ReflectiveOperationException {
+        Particles.Effect first = particles.spawn("fx.burst", 0f, 0f);
+        assertThat(width(first)).as("8 px at 16 px per unit").isEqualTo(0.5f);
+        run(0.5f);
+        assertThat(first.isValid()).isFalse();
+        Particles.Effect reused = particles.spawn("fx.burst", 0f, 0f);
+        assertThat(width(reused)).as("the same pooled effect, spawned again (F-037)").isEqualTo(0.5f);
+    }
 }

@@ -89,3 +89,10 @@ if (body.moving && (dustWait -= delta) <= 0f) {
 | Effects never appear | not attached with `addLayerContent`, or the layer name doesn't exist | attach it; declare the layer |
 | Effects freeze | `update` not called | call `particles.update(delta)` every frame |
 | Effects stay after a scene change | not cleared | `particles.clear()` in `exit()` |
+| Effects grow huge after a while | before 2026-11-30, reused pooled effects lost their world-unit scale | fixed in the engine (F-037); update |
+
+## 6. Performance
+Each running effect costs one draw call today: additive effects set and reset the blend function, which flushes the
+batch. On the reference desktop the [Stress Lab](Performance-and-Stress-Lab) held 60 fps with about 9,400 running
+effects (about 113,000 particles); on phones keep the number of running effects low. Batching effects by blend mode is
+a planned improvement.

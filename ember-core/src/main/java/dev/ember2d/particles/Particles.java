@@ -98,7 +98,9 @@ public final class Particles implements LayerContent {
     /** Starts an effect at a point (world units); it is freed when complete. */
     public Effect spawn(String effectId, float x, float y) {
         ParticleEffectPool.PooledEffect pooled = pool(effectId).obtain();
-        pooled.reset();
+        // Not reset(): it restores a reused effect's pixel size, because the pool copies the prototype's world-unit
+        // scale onto every freed effect (F-037 found reused effects drawn 16 times too big).
+        pooled.reset(false);
         pooled.setPosition(x, y);
         pooled.start();
         Effect handle = freeHandles.size > 0 ? freeHandles.pop() : new Effect();

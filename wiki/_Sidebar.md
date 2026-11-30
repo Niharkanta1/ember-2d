@@ -1,6 +1,7 @@
 **[Home](Home)**
 
 **Start**
+- [Why Ember2D, not plain libGDX](Why-Ember2D-over-libGDX)
 - [Getting Started](Getting-Started)
 - [Creating a New Game Project](Creating-a-New-Game-Project)
 - [Working Without an Editor](Working-Without-an-Editor)
@@ -33,6 +34,7 @@
 - [Localisation](Localisation)
 - [Particles](Particles)
 - [Logging, Debug Overlay and Dev Tools](Debugging-and-Dev-Tools)
+- [Performance and the Stress Lab](Performance-and-Stress-Lab)
 
 **Kits**
 - [Kits Overview](Kits-Overview)

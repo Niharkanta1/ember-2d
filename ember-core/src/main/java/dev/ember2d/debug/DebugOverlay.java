@@ -235,8 +235,52 @@ public final class DebugOverlay {
 
     private CharSequence line3() {
         text.setLength(0);
-        return text.append("fixed steps ").append(stepsLastFrame).append("   dropped ").append(droppedSteps);
+        text.append("fixed steps ").append(stepsLastFrame).append("   dropped ").append(droppedSteps);
+        if (phasesRecorded) {
+            text.append("   fixed ");
+            appendMs(fixedMs);
+            text.append("  update ");
+            appendMs(updateMs);
+            text.append("  render ");
+            appendMs(renderMs);
+            text.append(" ms");
+        }
+        return text;
     }
+
+    /**
+     * The scene world's time per phase in the last frame (F-037), averaged over the overlay's one-second window:
+     * fixed (all steps of a frame), update and late together, and render (the systems; the renderer's passes and
+     * post-processing are on their own line).
+     */
+    public void recordPhases(long fixedNanos, long updateNanos, long renderNanos) {
+        if (!visible) {
+            return;
+        }
+        phaseWindowFrames++;
+        phaseFixedSum += fixedNanos;
+        phaseUpdateSum += updateNanos;
+        phaseRenderSum += renderNanos;
+        if (phaseWindowFrames >= Math.max(1, fps)) {
+            fixedMs = (float) (phaseFixedSum / phaseWindowFrames / 1_000_000d);
+            updateMs = (float) (phaseUpdateSum / phaseWindowFrames / 1_000_000d);
+            renderMs = (float) (phaseRenderSum / phaseWindowFrames / 1_000_000d);
+            phaseWindowFrames = 0;
+            phaseFixedSum = 0d;
+            phaseUpdateSum = 0d;
+            phaseRenderSum = 0d;
+            phasesRecorded = true;
+        }
+    }
+
+    private boolean phasesRecorded;
+    private int phaseWindowFrames;
+    private double phaseFixedSum;
+    private double phaseUpdateSum;
+    private double phaseRenderSum;
+    private float fixedMs;
+    private float updateMs;
+    private float renderMs;
 
     private CharSequence line4() {
         text.setLength(0);

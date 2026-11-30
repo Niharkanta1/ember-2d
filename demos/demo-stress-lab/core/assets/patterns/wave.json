@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "emit": {
+  "type": "wave",
+  "bullet": "green",
+  "count": 3,
+  "spread": 50,
+  "speed": 2.6,
+  "repeat": 1000000,
+  "interval": 0.12,
+  "amplitude": 30,
+  "frequency": 8
+ }
+}

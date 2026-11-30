@@ -137,6 +137,16 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-870 Physics platformer demo: Android and budgets** — done 2026-11-29: the API 23 emulator runs in debug and release at the frame cap in every level with every effect (F-036's performance section). Still open: completing each level by hand (keyboard, pad, touch) and a real phone, both with the developer
 - **G-7 Physics platformer chapter** — draft written 2026-11-29, waiting for the developer's review: `documents/guide/07-physics-platformer.md`; wiki pages Post-Processing and Guide-Physics-Platformer added, Physics-Box2D, Kit-Platformer, Sprite-Materials, Assets, Debugging, Home, Glossary and the sidebar updated
 
+**Stress Lab (F-037) — approved 2026-11-30 (all seven scenes; engine phase timing).** In this order:
+- **I-900 Demo and measuring HUD** — done 2026-11-30 (changes in F-037's change notes; also `Renderer.renderCallsLastFrame()` and a particle reuse fix in the engine) — `World.phaseNanos` (engine), the demo module, menu, `FrameStats` (average, 1 % low, worst), the HUD, the ramp and the results log
+- **I-910 Crate Drop** — done 2026-11-30 — plain and lit (lighting with shadowed lamps, post-processing)
+- **I-920 Sprite Swarm** — done 2026-11-30 — animated sprites with Y-sort, rotation, textures and material options, and the raw libGDX baseline
+- **I-930 Bullet Storm** — done 2026-11-30 — enemies with continuous patterns, the player ship, graze and hits
+- **I-940 Particle Storm** — done 2026-11-30 — pooled particle effects
+- **I-950 Everything** — done 2026-11-30 — crates, swarm, bullets and particles together, lit, with post-processing
+- **I-960 ECS throughput** — done 2026-11-30 — 10,000 to 100,000 entities with three logic systems, nothing drawn
+- **I-970 Measurements** — desktop done 2026-11-30 (F-037's measured results); the API 23 emulator runs every scene but held only about 37 fps that day, so no 60 fps boundary there; phone numbers still open; guide section waiting for review — release builds on desktop and the API 23 emulator; boundaries written into F-037 and a guide section
+
 - **G-6 Guide chapters** — one chapter per adopted extra in `documents/guide/`; developer review and approval required. Drafts written 2026-11-28 (particles, materials, Box2D, gamepad, project and asset tools); waiting for review
 
 ### Demo: Gold in Shadows (F-029, F-030) — approved 2026-11-28

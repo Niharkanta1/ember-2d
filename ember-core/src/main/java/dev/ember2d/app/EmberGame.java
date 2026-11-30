@@ -15,21 +15,23 @@ import dev.ember2d.assets.internal.GdxAssets;
 import dev.ember2d.audio.internal.GdxAudio;
 import dev.ember2d.camera.CameraRig;
 import dev.ember2d.core.Log;
+import dev.ember2d.core.Phase;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.core.internal.GameLoop;
 import dev.ember2d.core.internal.GdxClock;
 import dev.ember2d.debug.DebugOverlay;
 import dev.ember2d.debug.internal.GdxDebugCanvas;
+import dev.ember2d.ecs.World;
 import dev.ember2d.event.AppResumed;
 import dev.ember2d.event.AppSuspended;
 import dev.ember2d.input.InputBindings;
 import dev.ember2d.input.internal.DefaultInput;
 import dev.ember2d.light.Lighting;
 import dev.ember2d.render.internal.GdxRenderer;
+import dev.ember2d.render.internal.ScreenLayout;
 import dev.ember2d.save.SaveStore;
 import dev.ember2d.save.internal.FileSaveStore;
 import dev.ember2d.save.internal.SaveFolders;
-import dev.ember2d.render.internal.ScreenLayout;
 import dev.ember2d.ui.Insets;
 import dev.ember2d.ui.Ui;
 import dev.ember2d.ui.UiMode;
@@ -238,6 +240,11 @@ public class EmberGame implements ApplicationListener {
                     renderer == null ? 0 : renderer.renderCallsLastFrame());
             if (renderer != null) {
                 debug.recordPasses(renderer.passCount(), renderer.passMillisLastFrame());
+            }
+            if (scene != null) {   // F-037: where the frame's CPU time went
+                World w = scene.worldInternal();
+                debug.recordPhases(w.phaseNanos(Phase.FIXED), w.phaseNanos(Phase.UPDATE) + w.phaseNanos(Phase.LATE),
+                        w.phaseNanos(Phase.RENDER));
             }
             Array<Lighting> lightings = Lighting.attached();
             debugLine.setLength(0);

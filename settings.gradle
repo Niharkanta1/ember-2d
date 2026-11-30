@@ -62,3 +62,8 @@ include 'demos:demo-gold-in-shadows:android'
 include 'demos:demo-physics-platformer:core'
 include 'demos:demo-physics-platformer:desktop'
 include 'demos:demo-physics-platformer:android'
+
+// demo-stress-lab (created by newGame, F-027)
+include 'demos:demo-stress-lab:core'
+include 'demos:demo-stress-lab:desktop'
+include 'demos:demo-stress-lab:android'

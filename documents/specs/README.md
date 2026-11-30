@@ -41,6 +41,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-034 | Post-processing: bloom, colour grading, vignette, god rays, chromatic aberration, film grain | 6 | `ember-core` (`ember.render.post`) | Ready (I-840; ADR-024) |
 | F-035 | Custom sprite materials: wind, dissolve, scroll, water and reflections | 6 | `ember-core` (`ember.render`) | Ready (I-850; ADR-024) |
 | F-036 | Physics platformer demo | demos | `demos/demo-physics-platformer` | Ready (I-860, I-870; ADR-024) |
+| F-037 | Stress Lab: performance scenes (physics, lit physics, sprite swarm, bullet storm, particles, everything, ECS throughput) with ramps to the 60 fps boundary | demos | `demos/demo-stress-lab` | Implemented, awaiting review (I-900 to I-970) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

@@ -33,9 +33,10 @@ Press **F3** in a dev build. Release builds have it only with `debugOverlayInRel
 
 The panel shows:
 - FPS, frame time and engine time (average and maximum over the last second);
-- fixed steps in the last frame and dropped steps;
+- fixed steps in the last frame and dropped steps, and the CPU time of the fixed, update and render phases (from
+  `World.phaseNanos(Phase)`, averaged over a second);
 - the current scene's entity count;
-- draw calls, and the number of render passes and their time (when a scene has any);
+- draw calls (also `Renderer.renderCallsLastFrame()` for your own HUD), and the number of render passes and their time (when a scene has any);
 - with lighting: lights drawn out of the total, shadowed lights, lightmap draw calls, the lightmap's size and the lighting pass time.
 
 Debug shapes (world units, this frame only; free while hidden):

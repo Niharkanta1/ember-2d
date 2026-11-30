@@ -77,4 +77,11 @@ public interface Renderer {
 
     /** The sprite materials (F-035): built-ins and {@code material} assets, by ID. */
     MaterialLibrary materialLibrary();
+
+    /**
+     * Draw calls the world batch issued in the last frame: sprites, layer content and particles, not the UI or
+     * full-screen passes (F-037; the F3 overlay's "render calls"). Free to read, unlike libGDX's {@code GLProfiler},
+     * which checks for GL errors after every call.
+     */
+    int renderCallsLastFrame();
 }

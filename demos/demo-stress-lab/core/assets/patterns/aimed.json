@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "emit": {
+  "type": "aimed",
+  "bullet": "magenta",
+  "count": 5,
+  "spread": 40,
+  "speed": 3.2,
+  "repeat": 1000000,
+  "interval": 0.35
+ }
+}

@@ -93,6 +93,8 @@ public final class World {
     private final Array<Family> families = new Array<>(false, 16);
     @SuppressWarnings({"unchecked", "rawtypes"})
     private final Array<EntitySystem>[] systemsByPhase = new Array[Phase.values().length];
+    private final long[] phaseNanosThisFrame = new long[Phase.values().length];
+    private final long[] phaseNanosLastFrame = new long[Phase.values().length];
     private final ObjectSet<Class<?>> systemClasses = new ObjectSet<>();
     private final IntMap<String> names = new IntMap<>();
     private final ObjectIntMap<String> entitiesByName = new ObjectIntMap<>();
@@ -326,6 +328,12 @@ public final class World {
      * its previous state.
      */
     public void runPhase(Phase phase, Time time) {
+        long start = System.nanoTime();
+        if (phase == Phase.INPUT) {
+            // INPUT starts every frame: the totals of the frame that just ended become "last frame" (F-037)
+            System.arraycopy(phaseNanosThisFrame, 0, phaseNanosLastFrame, 0, phaseNanosThisFrame.length);
+            java.util.Arrays.fill(phaseNanosThisFrame, 0L);
+        }
         if (phase == Phase.FIXED) {
             storePreviousTransforms();
         }
@@ -348,6 +356,15 @@ public final class World {
             runSystem(system, unscaled ? time.unscaledDelta() : delta);
         }
         applyPending();
+        phaseNanosThisFrame[phase.ordinal()] += System.nanoTime() - start;
+    }
+
+    /**
+     * Wall-clock nanoseconds the phase took in the last complete frame (F-037), all its systems and the structural
+     * changes they queued included. {@code FIXED} adds up every fixed step of the frame. 0 before the first frame.
+     */
+    public long phaseNanos(Phase phase) {
+        return phaseNanosLastFrame[phase.ordinal()];
     }
 
     // ------------------------------------------------------------------------------------------------

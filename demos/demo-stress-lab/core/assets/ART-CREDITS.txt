@@ -1,0 +1,21 @@
+Stress Lab - asset credits (F-037)
+
+All art is copied unchanged, except for file names, from the other demos and the developer's packs by
+assets-src/demo-stress-lab/make_assets.py:
+
+From the "Pixel Adventure" asset pack by Pixel Frog (https://pixelfrog-assets.itch.io/pixel-adventure-1, CC0;
+the licence is listed in assets/LICENCE.txt):
+  gfx/props/crate.png, spiked-ball.png (via the physics platformer demo),
+  gfx/swarm/frog.png (Main Characters/Ninja Frog Run, via the physics platformer demo),
+  gfx/swarm/pig.png, bunny.png, chicken.png, mushroom.png (Enemies/AngryPig, Bunny, Chicken, Mushroom Run).
+
+From the shooter demo:
+  gfx/shooter.atlas and its pages (characters, guns, bullets, enemies, boss, splatter, pickups) are from the
+  developer's "shooter-tiny" asset pack, whose licence the developer confirmed on 2026-11-27 allows including them in
+  this project (see demos/demo-shooter/core/assets/ART-CREDITS.txt);
+  fx/hit.p, fx/dust.p and fx/dot.png are original (assets-src/demo-shooter/fx/MakeEffects.java).
+
+Original: gfx/props/lantern.png (drawn by assets-src/demo-physics-platformer/gfx/make_art.py), and the data written
+by make_assets.py: anim/swarm.clips.json, bullets.json and patterns/*.json.
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).

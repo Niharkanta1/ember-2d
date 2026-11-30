@@ -1,0 +1,29 @@
+{
+ "version": 1,
+ "types": {
+  "blue": {
+   "region": "atlas.shooter/orb.blue",
+   "radius": 0.16,
+   "lifetime": 7,
+   "graze": true
+  },
+  "red": {
+   "region": "atlas.shooter/orb.red",
+   "radius": 0.16,
+   "lifetime": 7,
+   "graze": true
+  },
+  "green": {
+   "region": "atlas.shooter/orb.green",
+   "radius": 0.16,
+   "lifetime": 7,
+   "graze": true
+  },
+  "magenta": {
+   "region": "atlas.shooter/orb.magenta",
+   "radius": 0.16,
+   "lifetime": 7,
+   "graze": true
+  }
+ }
+}

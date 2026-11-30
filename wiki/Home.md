@@ -16,7 +16,9 @@ This wiki is the developer handbook. It has four parts:
 | If you want to… | Read |
 | --- | --- |
 | Build the engine and run a demo in 10 minutes | [Getting Started](Getting-Started) |
+| Decide between Ember2D and plain libGDX | [Why Ember2D, not plain libGDX](Why-Ember2D-over-libGDX) |
 | Understand how Ember2D is organised | [Architecture Overview](Architecture-Overview), [Design Principles](Design-Principles) |
+| See how far it goes at 60 fps, or measure your device | [Performance and the Stress Lab](Performance-and-Stress-Lab) |
 | Start your own game | [Creating a New Game Project](Creating-a-New-Game-Project) |
 | Make prefabs, enemies, manifests, clips, cameras and effects without an editor | [Working Without an Editor](Working-Without-an-Editor) |
 | Learn one subsystem | the **Engine reference** in the sidebar |
@@ -39,7 +41,7 @@ This wiki is the developer handbook. It has four parts:
 | `kit-bullets` | Thousands of bullets, JSON patterns, grazing, bullet clearing |
 | `kit-novel` | Visual novels on Ink: staging tags, reader features, save anywhere, gallery |
 
-Six demos show the kits in real games:
+Seven demos show the kits in real games and measure the engine:
 
 | Demo | Kits | What it is |
 | --- | --- | --- |
@@ -48,6 +50,7 @@ Six demos show the kits in real games:
 | `demos/demo-rpg` | top-down (rpg), novel, common | A town and a cellar, an Ink conversation, a locked door, a chest, a cutscene |
 | `demos/demo-novel` | novel, common | "Kero and the Lost Cherries": one chapter with two endings |
 | `demos/demo-physics-platformer` | platformer (on Box2D), common | Three lit levels with crates, seesaws, rope bridges, water, breakables, post-processing and materials ([guide](Guide-Physics-Platformer)) |
+| `demos/demo-stress-lab` | bullets (and Box2D) | Seven stress scenes (physics, lit physics, sprites, bullets, particles, all at once, ECS) with a ramp to the 60 fps boundary ([results](Performance-and-Stress-Lab)) |
 | `demos/demo-gold-in-shadows` | top-down (vision), bullets, common | A port of a finished libGDX game: three levels in a field of view and fog, four creatures, a campaign ([guide](Guide-Gold-in-Shadows)) |
 
 ## Conventions in this wiki

@@ -1,0 +1,21 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "anim.swarm", "path": "anim/swarm.clips.json", "type": "clips", "group": "global"},
+  {"id": "bullets", "path": "bullets.json", "type": "json", "group": "global"},
+  {"id": "fx.dust", "path": "fx/dust.p", "type": "particle", "group": "global"},
+  {"id": "fx.hit", "path": "fx/hit.p", "type": "particle", "group": "global"},
+  {"id": "tex.props_crate", "path": "gfx/props/crate.png", "type": "texture", "group": "global"},
+  {"id": "tex.props_lantern", "path": "gfx/props/lantern.png", "type": "texture", "group": "global"},
+  {"id": "tex.props_spiked-ball", "path": "gfx/props/spiked-ball.png", "type": "texture", "group": "global"},
+  {"id": "atlas.shooter", "path": "gfx/shooter.atlas", "type": "atlas", "group": "global"},
+  {"id": "tex.swarm_bunny", "path": "gfx/swarm/bunny.png", "type": "texture", "group": "global"},
+  {"id": "tex.swarm_chicken", "path": "gfx/swarm/chicken.png", "type": "texture", "group": "global"},
+  {"id": "tex.swarm_frog", "path": "gfx/swarm/frog.png", "type": "texture", "group": "global"},
+  {"id": "tex.swarm_mushroom", "path": "gfx/swarm/mushroom.png", "type": "texture", "group": "global"},
+  {"id": "tex.swarm_pig", "path": "gfx/swarm/pig.png", "type": "texture", "group": "global"},
+  {"id": "pattern.aimed", "path": "patterns/aimed.json", "type": "json", "group": "global"},
+  {"id": "pattern.ring", "path": "patterns/ring.json", "type": "json", "group": "global"},
+  {"id": "pattern.spiral", "path": "patterns/spiral.json", "type": "json", "group": "global"},
+  {"id": "pattern.wave", "path": "patterns/wave.json", "type": "json", "group": "global"}
+] }

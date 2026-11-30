@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "defaults": {
+  "frameDuration": 0.05
+ },
+ "clips": {
+  "frog": {
+   "sheet": "tex.swarm_frog",
+   "frameWidth": 32,
+   "frameHeight": 32,
+   "frames": [
+    0,
+    11
+   ]
+  },
+  "pig": {
+   "sheet": "tex.swarm_pig",
+   "frameWidth": 36,
+   "frameHeight": 30,
+   "frames": [
+    0,
+    11
+   ]
+  },
+  "bunny": {
+   "sheet": "tex.swarm_bunny",
+   "frameWidth": 34,
+   "frameHeight": 44,
+   "frames": [
+    0,
+    11
+   ]
+  },
+  "chicken": {
+   "sheet": "tex.swarm_chicken",
+   "frameWidth": 32,
+   "frameHeight": 34,
+   "frames": [
+    0,
+    13
+   ]
+  },
+  "mushroom": {
+   "sheet": "tex.swarm_mushroom",
+   "frameWidth": 32,
+   "frameHeight": 32,
+   "frames": [
+    0,
+    15
+   ]
+  }
+ }
+}

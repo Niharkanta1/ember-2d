@@ -432,6 +432,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     }
 
     /** Draw calls the batch issued in the last frame (0 for batches that do not count them). */
+    @Override
     public int renderCallsLastFrame() {
         return Math.max(0, renderCallsLastFrame);
     }
