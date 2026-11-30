@@ -8,6 +8,7 @@ import dev.ember2d.kit.procgen.gen.BspStep;
 import dev.ember2d.kit.procgen.gen.CaveStep;
 import dev.ember2d.kit.procgen.gen.NoiseStep;
 import dev.ember2d.kit.procgen.gen.WalkStep;
+import dev.ember2d.kit.procgen.gen.WfcStep;
 import dev.ember2d.kit.procgen.paint.KindTiles;
 import dev.ember2d.kit.procgen.paint.PaintSteps;
 import dev.ember2d.kit.procgen.place.MarkStep;
@@ -27,6 +28,7 @@ public final class ProcgenKit {
         steps.step("bsp", BspStep::new);
         steps.step("walk", WalkStep::new);
         steps.step("noise", NoiseStep::new);
+        steps.step("wfc", WfcStep::new);
         steps.step("tiles", KindTiles::new);
         PaintSteps.register(steps);
         RoomSteps.register(steps);

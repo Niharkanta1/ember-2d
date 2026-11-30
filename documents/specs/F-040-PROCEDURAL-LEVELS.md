@@ -1,7 +1,7 @@
 # F-040 — Procedural level generation
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 to I-1240 done 2026-12-01 (change notes at the end)
+  all tasks approved 2026-11-30). I-1200 to I-1250 done 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -398,3 +398,13 @@ collision.setTileGrid(map.collision());
    to a jump above a reached standing cell count as reached; `fromBody(body, cellSize, ...)` from the jump speed,
    gravity and run speed.
 4. **Async:** done in I-1200 as cooperative jobs (`GenerationJob.work`).
+
+## Change notes (I-1250, 2026-12-01)
+1. **`WaveCollapse`** (simple tiled model, `gen`): learns neighbour pairs (right and up, so left and down) and tile
+   frequencies from a sample; collapses the lowest-choice cell by frequency, propagates with bitsets (up to 1,024
+   tiles), backtracks up to a budget (the last 64 decisions kept) and bans the failed choice; not periodic.
+2. **Step `wfc`:** `sample` is a map asset (tile layer `layer`; a tile's kind from its `kind` property, `solid` as
+   `wall`, else `floor`) or inline `rows`/`tiles`/`kinds`; writes the `out` layer and the grid's kinds; a collapse that
+   fails every backtrack rejects the attempt. Learned rules are kept until the assets reload.
+3. **Measured in the unit test (desktop, dev run):** 64 x 64 from a 4-tile sample, worst of 20 seeds 51 ms
+   (the target is 200 ms); the emulator timing comes with I-1270.
