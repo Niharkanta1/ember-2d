@@ -1,7 +1,7 @@
 # F-040 — Procedural level generation
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 to I-1230 done 2026-12-01 (change notes at the end)
+  all tasks approved 2026-11-30). I-1200 to I-1240 done 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -380,3 +380,21 @@ collision.setTileGrid(map.collision());
    `GenParams.difficulty` are left out). Marks `start` and `exit`; tags become grid regions.
 3. **Changes from the spec:** path and plain branch rooms are the set's untagged rooms (tagged rooms only where their
    tag is asked for); lists, not libGDX arrays, in `RoomGraph` and `RoomSet` (nested iteration).
+
+## Change notes (I-1240, 2026-12-01)
+1. **Checks (`check`):** `Reachability` gives moves from a cell to every cell (`distances`); `WalkReachability`
+   (registered as `walk`, `wall` blocking); the step registry keeps reachabilities by name (`reach(name, r)`), steps
+   find them with `GenContext.reachability(name)`. Step `check`: `reach`, `marks` (default `exit`) reachable from
+   `start`, `minPath`, `rooms` (a reachable region per tag), `objects` (every placed object on a reachable cell, not
+   in a `solid` kind).
+2. **Placement (`place`):** step `marks` (`leftmost`, `rightmost`, `top`, `bottom`, `center`, `random`, `farthest`,
+   optional kind suffix; `on`, `ground`; existing marks kept unless `force`); step `place` with rules: `count` or
+   `density`, `perDepth`, `required`, `on`, `at` (`any`, `ground`, `ceiling`, `dead_end`), `nextTo`, `room`,
+   `minFromStart`, `maxFromStart`, `path` (`on`/`off` the shortest start-exit path, walk only), `hidden`,
+   `minApart`, `anchor`, `layer`, `properties`; never on unreachable cells; one object per cell.
+3. **`JumpReachability` (kit-platformer, which now depends on kit-procgen):** standing cells, walking, stepping off
+   and falling, jumps up to `jumpHeight` and across `jumpDistance` (further when landing lower) with a clear arc
+   (up, across at the higher height plus head room, down); one-way platforms passed from below; cells in the air up
+   to a jump above a reached standing cell count as reached; `fromBody(body, cellSize, ...)` from the jump speed,
+   gravity and run speed.
+4. **Async:** done in I-1200 as cooperative jobs (`GenerationJob.work`).

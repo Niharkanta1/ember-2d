@@ -37,6 +37,7 @@ public final class GenerationJob {
         context = new GenContext(pipeline.width, pipeline.height, pipeline.kinds,
                 params == null ? new GenParams() : params, pipeline.tileSize, pipeline.tiles, generator.assets());
         stepNanos = new long[pipeline.steps.length];
+        context.registry = generator.steps();
         startAttempt();
     }
 

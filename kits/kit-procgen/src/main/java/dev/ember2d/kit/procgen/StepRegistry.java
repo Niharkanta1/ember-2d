@@ -36,4 +36,21 @@ public final class StepRegistry {
     public Set<String> names() {
         return Collections.unmodifiableSet(steps.keySet());
     }
+
+    private final Map<String, dev.ember2d.kit.procgen.check.Reachability> reaches = new TreeMap<>();
+
+    /** Registers (or replaces) a reachability by name, for {@code check} and {@code place} ({@code "reach"}). */
+    public StepRegistry reach(String name, dev.ember2d.kit.procgen.check.Reachability reachability) {
+        reaches.put(Objects.requireNonNull(name, "name"), Objects.requireNonNull(reachability, "reachability"));
+        return this;
+    }
+
+    /** A reachability by name, or null. */
+    public dev.ember2d.kit.procgen.check.Reachability reach(String name) {
+        return reaches.get(name);
+    }
+
+    public Set<String> reachNames() {
+        return Collections.unmodifiableSet(reaches.keySet());
+    }
 }

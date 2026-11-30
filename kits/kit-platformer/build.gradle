@@ -7,4 +7,5 @@ description = 'Ember2D genre kit: platformer (F-015).'
 dependencies {
     testImplementation testFixtures(project(':ember-core'))
     api project(':kits:kit-common')
+    api project(':kits:kit-procgen')   // JumpReachability for generated stages (F-040, ADR-026)
 }

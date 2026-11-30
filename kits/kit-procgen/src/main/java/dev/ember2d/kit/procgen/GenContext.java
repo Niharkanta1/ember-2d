@@ -23,6 +23,7 @@ public final class GenContext {
     final int tileSize;
     final String tiles;
     final dev.ember2d.assets.Assets assets;
+    StepRegistry registry;
     final com.badlogic.gdx.utils.ObjectMap<String, Object> shared = new com.badlogic.gdx.utils.ObjectMap<>();
     RandomXS rng;
     JsonValue params;
@@ -82,6 +83,20 @@ public final class GenContext {
     /** The assets, for data a step reads (tilesets, tables, room maps). */
     public dev.ember2d.assets.Assets assets() {
         return assets;
+    }
+
+    /**
+     * A reachability by name (the {@code "reach"} parameter of checks and placement).
+     *
+     * @throws IllegalArgumentException for an unknown name
+     */
+    public dev.ember2d.kit.procgen.check.Reachability reachability(String name) {
+        dev.ember2d.kit.procgen.check.Reachability r = registry == null ? null : registry.reach(name);
+        if (r == null) {
+            throw new IllegalArgumentException(stepName + ": unknown reachability \"" + name + "\"; known: "
+                    + (registry == null ? "[]" : registry.reachNames()));
+        }
+        return r;
     }
 
     /** The running step's name. */
