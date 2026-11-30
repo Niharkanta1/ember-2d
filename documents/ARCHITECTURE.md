@@ -50,7 +50,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `ember-spine` | Optional | No | Spine skeletal animation adapter; created only when adopted; requires a Spine license (ADR-021). |
 | `kit-common` | Shared kit | No | Health, damage, hit/hurt boxes, triggers, pools, spawners, Ink `DialogueRunner` (F-021). |
 | `kit-bullets` | Shared kit | No | Data-oriented bullets and patterns for shooters and bullet hell (F-024, ADR-020). |
-| `kit-ai` | Shared kit | No | Blackboards, senses, thinking (I-1000), behaviour trees (I-1010); utility AI, schedules, squads follow (F-038, ADR-025). |
+| `kit-ai` | Shared kit | No | Blackboards, senses, thinking (I-1000), behaviour trees (I-1010), utility AI (I-1020); squads, schedules and the debug view follow (F-038, ADR-025). |
 | `kit-procgen` | Shared kit | No | Approved, not yet created: procedural levels, room stitching, autotiling (F-040, ADR-026). |
 | `kit-platformer` | Genre kit | No | Platformer controller and affordances (F-015). |
 | `kit-platformer-box2d` | Bridge | No | The platformer kit moved by Box2D: `Box2dMotor` (F-032, ADR-024). |

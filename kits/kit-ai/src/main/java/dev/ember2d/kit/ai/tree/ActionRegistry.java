@@ -51,8 +51,8 @@ public final class ActionRegistry {
         return f == null ? null : f.get();
     }
 
-    /** A new condition instance, or null for an unknown name. */
-    Condition newCondition(String name) {
+    /** A new condition instance, or null for an unknown name (for utility guards and schedules). */
+    public Condition newCondition(String name) {
         Supplier<? extends Condition> f = conditions.get(name);
         return f == null ? null : f.get();
     }

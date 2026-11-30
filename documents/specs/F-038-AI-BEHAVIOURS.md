@@ -1,7 +1,7 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
-  I-1000 and I-1010 done 2026-11-30 (change notes at the end)
+  I-1000 to I-1020 done 2026-11-30 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -423,3 +423,19 @@ final class SweepAction implements Action {
    `below`, `is`, `equals`). Registering a name again replaces it.
 5. **`Behaviour`:** `tree` (asset ID), `loop` (default true), `lastStatus()`, `isDone()`, `restart()`, `running()`.
    Changing `tree`, a restart or a hot reload aborts the running nodes (each running action's `abort`).
+
+## Change notes (I-1020, 2026-11-30; all remaining tasks approved by the developer in advance)
+1. **Package `dev.ember2d.kit.ai.utility`:** `OptionSet` (parse, validation), `OptionLibrary(Assets, ActionRegistry,
+   AiLibrary)` with custom `Input`s by name and hot reload, `Curve`, `Choice` (component: running option, scores,
+   idle reason), `OptionScores` (`describe` gives "take_cover 0.82 / shoot 0.61 / heal 0.12"), `TokenGate`, and
+   `UtilitySystem`, which is both a `Thinker` (add it to the `ThinkSystem`) and a fixed-step system (add it to the
+   world).
+2. **Data:** option fields `tree`, `weight`, `considerations`, `cooldown`, `when` (`{"condition": name, ...params}`,
+   a condition from the `ActionRegistry`), `urgent`, `token`; set fields `board` (a layout to check slot inputs
+   against), `commitment` (default 0.1), `minSwitchSeconds` (0.5), `random` (0, the variety margin). Curves:
+   `linear`, `inverse`, `quadratic` (`exponent`), `logistic` (`steepness`, `midpoint`), `step` (`at`), `bell`
+   (`center`, `width`) and `{"points": [...]}`; their parameters sit on the consideration.
+3. **Behaviour:** the chosen option's tree runs once (`Behaviour.loop` false); when it ends, the option cools down and
+   the agent decides again in the same fixed step. Urgent options are scored every fixed step and preempt when they
+   beat the running option's last score without its commitment bonus. Score 0 everywhere idles the agent with its
+   tree cleared and `idleReason()` set. The variety pick and everything else are seeded per agent.

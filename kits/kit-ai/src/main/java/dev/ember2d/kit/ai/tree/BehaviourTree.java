@@ -481,20 +481,7 @@ public final class BehaviourTree {
     }
 
     private static void readParams(JsonValue v, Node node, Set<String> skip, String path, List<String> problems) {
-        for (JsonValue f = v.child; f != null; f = f.next) {
-            if (skip.contains(f.name)) {
-                continue;
-            }
-            if (f.isNumber()) {
-                node.params.putNumber(f.name, f.asFloat());
-            } else if (f.isBoolean()) {
-                node.params.putNumber(f.name, f.asBoolean() ? 1f : 0f);
-            } else if (f.isString()) {
-                node.params.putString(f.name, f.asString());
-            } else {
-                problems.add(path + "." + f.name + ": parameters must be numbers, booleans or strings");
-            }
-        }
+        node.params = Params.parse(v, skip, path, problems);
     }
 
     private static void validate(Node node, String path, List<String> problems) {

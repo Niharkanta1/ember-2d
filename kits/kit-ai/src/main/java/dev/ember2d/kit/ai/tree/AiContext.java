@@ -27,7 +27,27 @@ public final class AiContext {
     int floatBase;
     float clock;
 
-    AiContext() {
+    /** A context for code outside trees that runs leaves, conditions or inputs (utility AI, schedules). */
+    public AiContext() {
+    }
+
+    /**
+     * Points the context at an agent (for code outside the {@link BehaviourSystem}); state slots are left empty.
+     * Returns this.
+     */
+    public AiContext set(World world, int agent, Blackboard board, EventBus events, RandomXS128 random) {
+        this.world = world;
+        this.agent = agent;
+        this.board = board;
+        this.events = events;
+        this.random = random;
+        return this;
+    }
+
+    /** The parameters leaves and conditions read next. Returns this. */
+    public AiContext withParams(Params params) {
+        this.params = params;
+        return this;
     }
 
     public World world() {
