@@ -26,6 +26,7 @@ include 'ember-box2d'
 // Kits
 include 'kits:kit-common'
 include 'kits:kit-bullets'
+include 'kits:kit-ai'         // shared kit: AI behaviours (F-038, ADR-025)
 include 'kits:kit-platformer'
 include 'kits:kit-topdown'
 include 'kits:kit-novel'

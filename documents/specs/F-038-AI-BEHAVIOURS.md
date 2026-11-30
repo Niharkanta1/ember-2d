@@ -1,6 +1,7 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
-- Status: Ready, not started (approved by the developer 2026-11-30 with the recommended answers; decisions at the end; development deferred)
+- Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
+  I-1000 and I-1010 done 2026-11-30 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -377,3 +378,48 @@ final class SweepAction implements Action {
 - **I-1060** Schedules: routines, places, interrupts, off-screen residents, saves (needs F-039 clock)
 - **I-1070** Village scene in `demo-rpg`
 - **I-1080** Stress Lab "AI crowd"; measurements; guide chapter and wiki page
+
+## Change notes (I-1000, 2026-11-30; plan approved by the developer)
+1. **Demos (developer's rule, 2026-11-30: existing demos stay unchanged, each feature gets a small demo of its own):**
+   the squad scene, the village and the AI crowd will be in a new `demos/demo-ai` instead of `demo-shooter`, `demo-rpg`
+   and the Stress Lab, and the Gold in Shadows creatures are not rebuilt on `kit-ai` (acceptance 9 not done).
+2. **Package:** the core types are in `dev.ember2d.kit.ai` itself (as the API sketch lists them); trees, utility,
+   schedules, squads and the debug view get sub-packages in their tasks.
+3. **Layouts:** `Blackboard.layout` holds the layout's asset ID (for example `ai/soldier.board`); the API sketch's
+   `Brain.blackboard` is not used. Layout files may declare `aliases`, so a built-in sense's slot name (for example
+   `see_target`) fills a game's own slot (`threat`). `BlackboardLayout` is public; keys encode type and place, and the
+   accessors check the type. Also `getInt/set(int, int)` and `number(key)` (any slot as a number).
+4. **Senses:** `Sight` and `Hearing` are components (view cone, range, memory; hearing range). `SightSense(LineOfSight)`
+   looks for the nearest living entity of another kit-common `Team` with `Health`; `HearingSense` and `DamageSense`
+   write a listener's blackboard when the `Noise` or `Damaged` event is delivered and age it at each think;
+   `SelfSense` runs named `Probe`s (`SelfSense.health()` built in). Slot names are the senses' constants
+   (`see_target`, `see_visible`, `see_point`, `see_age`, `see_distance`, `heard_*`, `hurt_by`, `hurt_point`,
+   `hurt_age`, `under_fire`); a sense writes only the slots the layout has. Senses are added to the `ThinkSystem` by
+   the game (`addSense`), so a game picks its line of sight.
+5. **`ThinkSystem`** runs in `FIXED`; deciding plugs in through a `Thinker` interface (`addThinker`). Agents start at a
+   share of their interval from the entity handle (staggered, deterministic) and are visited from where the budget
+   ran out last step, so a spent budget never starves the same agents. The budget reads the wall clock: set it to 0
+   for bit-identical runs. Stats: `thinksLastStep()`, `deferredLastStep()`, `millisLastStep()`.
+6. **`AiLibrary(Assets)`** loads layouts by asset ID with hot reload (bad data keeps the previous layout); it gains the
+   action registry in I-1010. `AiKit.register` registers `Brain`, `Blackboard`, `Sight`, `Hearing`.
+
+## Change notes (I-1010, 2026-11-30; plan approved by the developer)
+1. **Package `dev.ember2d.kit.ai.tree`:** `Status`, `Action`, `Condition`, `AiContext`, `ActionRegistry`, `Mover`,
+   `Params`, `BehaviourTree`, the `Behaviour` component, `BehaviourSystem`, `TreeLibrary`, and the events `AiSignal`
+   and `Say`.
+2. **`TreeLibrary(Assets, ActionRegistry)`** loads trees (asset IDs, hot reload), separate from `AiLibrary` so the core
+   package does not depend on the tree package; `BehaviourSystem(world, trees, layouts, time, events)` binds the
+   blackboard through the `AiLibrary` and ticks each agent's tree every fixed step. `setMover` and `setSeed`.
+3. **JSON:** one kind key per node (`sequence`, `selector`, `parallel` with `"policy": "one"|"all"`, `random`,
+   `invert`, `succeed`, `repeat` n or `"forever"`, `retry` n, `cooldown` s, `timeout` s, `guard` condition name,
+   `action`, `condition`); decorators other than `invert` and `succeed` take their child in `"child"`; every other field
+   is a parameter (number, boolean as 1/0, or string). `repeat` and `retry` finish at most one run of the child per
+   tick. Validation covers unknown names, missing children, bad counts and policies, bad parameter values and each
+   leaf's own `validate`.
+4. **Leaves:** `Action` gains `intSlots()`, `floatSlots()` and `validate(Params, problems)`; `AiContext` gains
+   `floatState`, `paramString`, `paramKey` (the blackboard key a string parameter names), `random()` (seeded per agent)
+   and `clock()`. Built-ins: `wait`, `set`, `move_to` (follows an entity target, retargeting every 0.25 s), `face`,
+   `emit`, `say`, `play` (Animator clip, state-machine trigger or parameter) and the condition `check` (`above`,
+   `below`, `is`, `equals`). Registering a name again replaces it.
+5. **`Behaviour`:** `tree` (asset ID), `loop` (default true), `lastStatus()`, `isDone()`, `restart()`, `running()`.
+   Changing `tree`, a restart or a hot reload aborts the running nodes (each running action's `abort`).

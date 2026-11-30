@@ -162,7 +162,9 @@ until the developer starts it.** Order: F-039 first, then F-038 (its schedules n
   RPG demo and the physics platformer extraction, which are not done; the dev-tools Climate panel); I-1160
   measurements and docs (done 2026-11-30: the demo's Heavy mode instead of a Stress Lab option, F-039's measured
   results, guide chapter `06-climate.md` approved 2026-11-30, wiki page Climate-Day-Weather-Seasons)
-- **F-038 AI behaviours** (ADR-025; includes a `Throwable` weapon kind in `kit-topdown`) — I-1000 `kit-ai` core; I-1010 behaviour trees; I-1020 utility AI; I-1030 squads
+- **F-038 AI behaviours** (ADR-025; includes a `Throwable` weapon kind in `kit-topdown`) — I-1000 `kit-ai` core (done 2026-11-30: `Blackboard` and layouts, `Brain`,
+  sight, hearing, damage and self senses, `TileLineOfSight`, `ThinkSystem`, `AiLibrary`; F-038's change notes); I-1010 behaviour trees (done 2026-11-30: `kit.ai.tree` with composites,
+  decorators, `ActionRegistry`, built-in leaves, `Mover`, `BehaviourSystem`, `TreeLibrary`); I-1020 utility AI; I-1030 squads
   and debug view; I-1040 top-down tactics and the Gold in Shadows extraction; I-1050 squad scene; I-1060 schedules;
   I-1070 village scene; I-1080 Stress Lab AI crowd and docs
 - **F-040 Procedural levels** (ADR-026) — I-1200 core and map building; I-1210 shape generators; I-1220 painting;

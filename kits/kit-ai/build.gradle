@@ -1,0 +1,11 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember2D shared kit: AI behaviours - blackboards, senses, thinking, behaviour trees, utility AI, schedules, squads (F-038, ADR-025).'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    api project(':ember-core')
+    api project(':kits:kit-common')   // health and damage as inputs (ADR-025)
+}

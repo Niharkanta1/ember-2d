@@ -50,7 +50,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `ember-spine` | Optional | No | Spine skeletal animation adapter; created only when adopted; requires a Spine license (ADR-021). |
 | `kit-common` | Shared kit | No | Health, damage, hit/hurt boxes, triggers, pools, spawners, Ink `DialogueRunner` (F-021). |
 | `kit-bullets` | Shared kit | No | Data-oriented bullets and patterns for shooters and bullet hell (F-024, ADR-020). |
-| `kit-ai` | Shared kit | No | Approved, not yet created: blackboards, senses, utility AI, behaviour trees, schedules, squads (F-038, ADR-025). |
+| `kit-ai` | Shared kit | No | Blackboards, senses, thinking (I-1000), behaviour trees (I-1010); utility AI, schedules, squads follow (F-038, ADR-025). |
 | `kit-procgen` | Shared kit | No | Approved, not yet created: procedural levels, room stitching, autotiling (F-040, ADR-026). |
 | `kit-platformer` | Genre kit | No | Platformer controller and affordances (F-015). |
 | `kit-platformer-box2d` | Bridge | No | The platformer kit moved by Box2D: `Box2dMotor` (F-032, ADR-024). |
@@ -96,7 +96,7 @@ Enforced by ArchUnit tests that run in CI (`ember-core/src/test/.../Architecture
 4c. Since F-039 (I-1100): `ember.climate` may depend on rules 1–2 and on `assets`, `data`, `save`, `render`, `tilemap` and `audio`; no engine package except `ember.app` and `ember.light` depends on it.
 4a. `ember.app` is the composition root (ADR-022): it may depend on every package; no other engine package depends on it.
 5. No engine package names a genre concept (`jump`, `weapon`, `quest`, `inventory`, `bullet`…).
-6. **Shared kits** (`kit-common`, `kit-bullets`; approved, not yet created: `kit-ai`, `kit-procgen`) depend only on `ember-core`; `kit-bullets` and `kit-ai` may also use `kit-common` (ADR-025, ADR-026).
+6. **Shared kits** (`kit-common`, `kit-bullets`, `kit-ai`; approved, not yet created: `kit-procgen`) depend only on `ember-core`; `kit-bullets` and `kit-ai` may also use `kit-common` (ADR-025, ADR-026).
 7. **Genre kits** (`kit-platformer`, `kit-topdown`, `kit-novel`) depend on `ember-core` and shared kits; genre kits never depend on each other.
 7a. **Bridge modules** join one genre kit to one optional module (ADR-024): `kit-platformer-box2d` depends on `kit-platformer` and `ember-box2d` (and what they allow). Nothing depends on a bridge except games.
 8. Nothing in `ember-core` or the kits depends on `ember-desktop`, `ember-android`, `ember-devtools`, `ember-box2d`, `ember-spine` or any backend.
