@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember2D shared kit: procedural levels - grids, shape generators, rooms, painting, placement, checks, map building (F-040, ADR-026).'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    api project(':ember-core')
+}

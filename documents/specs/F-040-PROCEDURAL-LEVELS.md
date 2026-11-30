@@ -1,6 +1,7 @@
 # F-040 — Procedural level generation
 
-- Status: Ready, not started (approved by the developer 2026-11-30 with the recommended answers; decisions at the end; development deferred)
+- Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
+  all tasks approved 2026-11-30). I-1200 done 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -317,3 +318,24 @@ collision.setTileGrid(map.collision());
 - **I-1260** Demos: shooter dungeon, platformer cave and room grid, RPG overworld; dev-tools panel
 - **I-1270** Seed sweep Gradle task, determinism checksums, Stress Lab timings
 - **I-1280** Guide chapter and wiki page
+
+## Change notes (I-1200, 2026-12-01)
+1. **Module `kit-procgen`** (ember-core only) with packages `grid` (`IntGrid`: cells y up like tile maps, marks,
+   tagged regions; `CellKinds`), `build` (`TileLayers` of Tiled global ids, `PlacedObjects` in cell units,
+   `MapBuilder`, `TmxWriter`, `Checksum`), `gen` and `paint` (first steps), and the root package: `RandomXS`
+   (xoroshiro128** seeded by SplitMix64; `split(salt)` streams), `Step`, `StepRegistry`, `GenContext`, `GenParams`,
+   `Pipeline` (JSON as in the data model, plus `"tiles"`: the map asset whose tilesets painted tiles come from),
+   `LevelGenerator`, `GenerationJob`, `GeneratedLevel`, `LevelGenerationException`, `ProcgenDataException`,
+   `GenerationFailed`, `ProcgenKit`.
+2. **Attempts:** each step gets its own stream from the attempt's seed and its index and name; a step rejects an
+   attempt with `GenContext.fail(reason)`; attempt n > 0 uses a seed derived from the seed
+   (`GenerationJob.attemptSeed`); after `attempts` the exception lists every seed tried and the last reason.
+3. **Deviation (architecture, Threading: no threads in kits):** `generateAsync` returns a `GenerationJob` that a
+   loading screen advances with `work(millis)` each frame (steps run whole; `progress()`, `cancel()`), instead of a
+   background executor. `GeneratedLevel.finish(pixelsPerUnit)` builds the map on the render thread.
+4. **Deviation (rule 11: file types stay out of public APIs):** `GeneratedLevel.toTmx()` returns the TMX text instead
+   of `writeTmx(FileHandle)`; tilesets are embedded (image path and tile properties as the source map gave them), so
+   the file belongs next to the source map.
+5. **Built-in steps so far:** `fill`, `border`, `rect`, `mark`, and `tiles` (one tile or a random one of a list per
+   cell kind, on a named layer with properties). Objects of class `place` and `cover` go to a `markers` layer with
+   `spawn = false`.
