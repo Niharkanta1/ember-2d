@@ -1,7 +1,7 @@
 # F-040 — Procedural level generation
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end;
-  all tasks approved 2026-11-30). I-1200 to I-1250 done 2026-12-01 (change notes at the end)
+  all tasks approved 2026-11-30). I-1200 to I-1260 done 2026-12-01 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-procgen` (`dev.ember2d.kit.procgen`, packages `grid`, `gen`, `rooms`,
   `paint`, `place`, `check`, `build`); platformer reachability in `kit-platformer`; dev-tools panel in
@@ -408,3 +408,24 @@ collision.setTileGrid(map.collision());
    fails every backtrack rejects the attempt. Learned rules are kept until the assets reload.
 3. **Measured in the unit test (desktop, dev run):** 64 x 64 from a 4-tile sample, worst of 20 seeds 51 ms
    (the target is 200 ms); the emulator timing comes with I-1270.
+
+## Change notes (I-1260, 2026-12-01)
+1. **Demo (deviation, developer's rule 2026-11-30: existing demos are not edited):** a new feature demo
+   `demo-procgen` instead of stages in the shooter, platformer and RPG demos and a Stress Lab option. One scene shows
+   four pipelines (`levelgen/*.gen.json`): **Dungeon** (seven prebuilt dungeon-tileset rooms stitched by a room graph
+   with corridors, a treasure room, slimes and coins placed by rules, a walk check), **Cave** (a side-on cellular cave
+   autotiled with a wang16 table on Pixel Adventure's grass block, checked with `JumpReachability`, the exit the
+   farthest reachable ground), **Rooms** (a 4 x 4 grid of side-on slot templates with chance tiles), **Town** (wave
+   function collapse with neighbour context from a 16 x 10 sample, joined up and painted). The level is generated
+   6 ms a frame (`GenerationJob.work`), shown whole (camera zoom), its objects spawned by `MapSpawner`, the start and
+   exit marked; "New seed", "Again" (same checksum), and the dev tools' **Level** panel (`ProcgenPanel`: seed,
+   attempts, checksum, step times, regenerate). Data and rooms come from `assets-src/demo-procgen/make_assets.py`.
+2. **Kit additions found by the demo:** step `connect` (joins regions with tunnels), `wfc` with `"out": ""` (kinds
+   only) and `"context": true` (tiles learned with which neighbours match, so shapes carry over), room maps with
+   `empty = floor` (side-on rooms where no tile is air), `ProcgenPanel` (`kit.procgen.debug`).
+3. **Acceptance 1:** `SeedSweepTest` runs all four pipelines for seeds 0 to 999 headless (a small TMX reader stands in
+   for the asset manager): every seed gives a level, the exit and every placed object are reachable from the start
+   (walk or jump) and nothing stands in a wall. Desktop, dev run: dungeon 0.14 ms mean (3.4 attempts), cave 0.8 ms
+   (1.8), rooms 0.1 ms (1.0), town 81 ms mean, worst 611 ms (4.9 attempts: the context model meets contradictions).
+4. **Not done:** TMX export from the dev tools (the panel cannot write files; `GeneratedLevel.toTmx()` gives the text);
+   a playable hero in the stages (the demo is a viewer; playability is checked by the reachabilities).

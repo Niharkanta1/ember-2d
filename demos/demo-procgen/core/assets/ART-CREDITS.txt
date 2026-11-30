@@ -1,0 +1,14 @@
+Procgen Demo - asset credits
+
+gfx/enemies.png, gfx/pickups.png and maps/dungeon.png are copied unchanged from demo-shooter: they come from the
+developer's "shooter-tiny" asset pack, whose licence the developer confirmed on 2026-11-27 allows including them in
+this project. gfx/procgen.atlas only names regions of them.
+
+maps/terrain.png is the terrain of the "Pixel Adventure" asset pack by Pixel Frog
+(https://pixelfrog-assets.itch.io/pixel-adventure-1, CC0), copied from demo-climate.
+
+maps/terrain.tsx, the room maps in rooms/, maps/tiles_*.tmx, the pipelines in levelgen/, the room sets and
+tiles/grass.autotile.json are original, written by assets-src/demo-procgen/make_assets.py. maps/dungeon.tsx is
+copied from demo-shooter.
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).

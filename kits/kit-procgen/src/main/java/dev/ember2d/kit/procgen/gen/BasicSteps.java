@@ -15,7 +15,9 @@ import java.util.List;
  *   <li>{@code fill} the grid with a {@code kind};</li>
  *   <li>{@code border}: a frame {@code width} cells wide (default 1) of a {@code kind} (default {@code wall});</li>
  *   <li>{@code rect}: {@code x, y, w, h} of a {@code kind};</li>
- *   <li>{@code mark} a {@code name} at {@code x, y}.</li>
+ *   <li>{@code mark} a {@code name} at {@code x, y};</li>
+ *   <li>{@code connect}: joins every region of {@code kind} (default {@code floor}) to the biggest with tunnels
+ *       {@code width} wide (default 1), for generators that can leave islands (wave function collapse).</li>
  * </ul>
  */
 @PublicApi
@@ -70,6 +72,18 @@ public final class BasicSteps {
                         problems.add("needs \"" + f + "\"");
                     }
                 }
+                kinds.id(p.getString("kind", "floor"));
+            }
+        });
+        r.step("connect", () -> new Step() {
+            @Override
+            public void run(GenContext c) {
+                Carve.connect(c.grid(), c.kind("kind", "floor"), c.params().getInt("width", 1),
+                        new dev.ember2d.kit.procgen.grid.GridRegions());
+            }
+
+            @Override
+            public void validate(JsonValue p, CellKinds kinds, List<String> problems) {
                 kinds.id(p.getString("kind", "floor"));
             }
         });

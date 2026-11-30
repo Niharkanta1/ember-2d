@@ -22,7 +22,9 @@ import java.util.List;
  * {@code wall} when {@code solid}, else {@code floor}) or an inline object:
  * <pre>{"rows": ["~~..", "~...", "...#"], "tiles": {"~": 7, ".": 1, "#": 3}, "kinds": {"~": "water", "#": "wall"}}</pre>
  * (rows top first; characters without a kind are floor). The output fills the whole grid; a level whose collapse
- * fails every backtrack rejects the attempt. Learned rules are kept while the assets do not reload.
+ * fails every backtrack rejects the attempt; {@code "out": ""} writes only the kinds (paint them after);
+ * {@code "context": true} learns each tile together with which of its neighbours are the same tile, so shapes such as
+ * blocks and streets carry over from a sample with few tiles. Learned rules are kept while the assets do not reload.
  */
 @PublicApi
 public final class WfcStep implements Step {
@@ -30,6 +32,7 @@ public final class WfcStep implements Step {
     private WaveCollapse model;
     private IntIntMap kindOfTile;
     private String learnedFrom;
+    private boolean context;
     private int generation = Integer.MIN_VALUE;
 
     @Override
@@ -41,9 +44,10 @@ public final class WfcStep implements Step {
         if (!model.generate(g.width(), g.height(), c.rng(), p.getInt("backtracks", 200), out)) {
             throw c.fail("the collapse hit a contradiction after every backtrack");
         }
-        TileLayers.Layer layer = c.layers().layer(p.getString("out", "ground"));
+        String outName = p.getString("out", "ground");
+        TileLayers.Layer layer = outName.isEmpty() ? null : c.layers().layer(outName);
         JsonValue props = p.get("properties");
-        if (props != null) {
+        if (props != null && layer != null) {
             for (JsonValue e = props.child; e != null; e = e.next) {
                 layer.properties.put(e.name, e.asString());
             }
@@ -51,9 +55,13 @@ public final class WfcStep implements Step {
         int floor = c.kinds().find("floor");
         for (int y = 0; y < g.height(); y++) {
             for (int x = 0; x < g.width(); x++) {
-                int gid = out[y * g.width() + x];
-                layer.set(x, y, gid);
-                g.set(x, y, kindOfTile.get(gid, Math.max(0, floor)));
+                int value = out[y * g.width() + x];
+                int gid = context ? value >> 4 : value;
+                if (layer != null) {
+                    layer.set(x, y, gid);
+                }
+                int kind = kindOfTile.get(value, -1);
+                g.set(x, y, kind >= 0 ? kind : Math.max(0, floor));
             }
         }
     }
@@ -116,9 +124,32 @@ public final class WfcStep implements Step {
                 }
             }
         }
+        context = p.getBoolean("context", false);
+        if (context) {
+            // each cell's symbol also says which neighbours are the same tile, so shapes (blocks, streets) carry over
+            int[] sym = new int[cells.length];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int v = cells[y * w + x];
+                    if (v == 0) {
+                        continue;
+                    }
+                    int m = same(cells, w, h, x, y + 1, v) | same(cells, w, h, x + 1, y, v) << 1
+                            | same(cells, w, h, x, y - 1, v) << 2 | same(cells, w, h, x - 1, y, v) << 3;
+                    sym[y * w + x] = v << 4 | m;
+                    kindOfTile.put(v << 4 | m, kindOfTile.get(v, -1));
+                }
+            }
+            cells = sym;
+        }
         model = new WaveCollapse(cells, w, h);
         learnedFrom = key;
         generation = c.assets().generation();
+    }
+
+    /** 1 when the cell is the same tile (or outside the sample). */
+    private static int same(int[] cells, int w, int h, int x, int y, int v) {
+        return x < 0 || y < 0 || x >= w || y >= h || cells[y * w + x] == v ? 1 : 0;
     }
 
     @Override

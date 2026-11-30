@@ -22,7 +22,8 @@ import java.util.List;
  * source, so use one tileset for all rooms), its objects, and its connectors: rectangles on the object layer
  * {@code connectors} along an edge, with {@code side} {@code left}, {@code right}, {@code up} or {@code down}. Map
  * properties: {@code tags} (comma separated: start, exit, boss, treasure, shop, ...), {@code weight}, {@code min},
- * {@code max}, {@code difficulty}.
+ * {@code max}, {@code difficulty}, and {@code empty = floor} to make cells without a tile floor (side-on rooms where
+ * no tile is air) instead of leaving the level's cell as it was.
  */
 @PublicApi
 public final class Room {
@@ -232,6 +233,13 @@ public final class Room {
                         }
                     }
                     room.objects.add(ro);
+                }
+            }
+        }
+        if ("floor".equals(mp.get("empty", String.class))) {
+            for (int i = 0; i < room.cells.length; i++) {
+                if (room.cells[i] == EMPTY) {
+                    room.cells[i] = FLOOR;   // side-on rooms: no tile is air, not "leave as it was"
                 }
             }
         }

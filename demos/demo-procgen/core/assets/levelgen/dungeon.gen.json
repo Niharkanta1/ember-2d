@@ -1,0 +1,64 @@
+{
+ "version": 1,
+ "size": [
+  56,
+  40
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall"
+ ],
+ "tiles": "map.tiles_dungeon",
+ "attempts": 30,
+ "steps": [
+  {
+   "step": "fill",
+   "kind": "empty"
+  },
+  {
+   "step": "rooms_graph",
+   "rooms": "rooms/dungeon",
+   "count": 7,
+   "branches": 3,
+   "special": [
+    "treasure"
+   ],
+   "corridor": [
+    2,
+    4
+   ],
+   "loops": 0.15,
+   "floorTile": 13,
+   "wallTile": 43,
+   "floorLayer": "floor",
+   "wallLayer": "walls"
+  },
+  {
+   "step": "place",
+   "rules": [
+    {
+     "prefab": "enemy/slime",
+     "density": 3,
+     "perDepth": 1,
+     "minFromStart": 8,
+     "minApart": 2
+    },
+    {
+     "prefab": "pickup/coin",
+     "density": 2,
+     "path": "off"
+    }
+   ]
+  },
+  {
+   "step": "check",
+   "minPath": 15,
+   "rooms": [
+    "treasure"
+   ],
+   "objects": true
+  }
+ ]
+}

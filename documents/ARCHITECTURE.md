@@ -51,12 +51,12 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `kit-common` | Shared kit | No | Health, damage, hit/hurt boxes, triggers, pools, spawners, Ink `DialogueRunner` (F-021). |
 | `kit-bullets` | Shared kit | No | Data-oriented bullets and patterns for shooters and bullet hell (F-024, ADR-020). |
 | `kit-ai` | Shared kit | No | Blackboards, senses, thinking (I-1000), behaviour trees (I-1010), utility AI (I-1020), squads and the debug view (I-1030), schedules and residents (I-1060) (F-038, ADR-025). |
-| `kit-procgen` | Shared kit | No | Procedural levels: grid, pipelines, seeded random, map building and TMX export (I-1200); generators, rooms, painting, placement and checks follow (F-040, ADR-026). |
+| `kit-procgen` | Shared kit | No | Procedural levels: grid, pipelines and seeded random, shape generators, Wang and bitmask painting, room stitching, placement and checks, wave function collapse, map building (F-040, ADR-026). |
 | `kit-platformer` | Genre kit | No | Platformer controller and affordances (F-015). |
 | `kit-platformer-box2d` | Bridge | No | The platformer kit moved by Box2D: `Box2dMotor` (F-032, ADR-024). |
 | `kit-topdown` | Genre kit | No | Top-down movement plus `shooter`, `rpg` and `tactics` (F-016, F-017, F-038; uses `kit-ai`). |
 | `kit-novel` | Genre kit | No | Visual novel staging, reader features and saves on top of Ink (F-023). |
-| `demos/demo-*` | Demo | — | `demo-platformer`, `demo-shooter` (with a bullet-hell boss stage), `demo-rpg`, `demo-novel`; each doubles as a project template. Feature demos: `demo-gold-in-shadows`, `demo-physics-platformer`, `demo-stress-lab`, `demo-climate` (F-039), `demo-ai` (F-038). |
+| `demos/demo-*` | Demo | — | `demo-platformer`, `demo-shooter` (with a bullet-hell boss stage), `demo-rpg`, `demo-novel`; each doubles as a project template. Feature demos: `demo-gold-in-shadows`, `demo-physics-platformer`, `demo-stress-lab`, `demo-climate` (F-039), `demo-ai` (F-038), `demo-procgen` (F-040). |
 
 ## Packages in `ember-core`
 Base package `dev.ember2d` (chosen in I-000). Package names in the documents are written in short form: `ember.core` means `dev.ember2d.core`, and so on.

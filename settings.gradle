@@ -79,3 +79,8 @@ include 'demos:demo-climate:android'
 include 'demos:demo-ai:core'
 include 'demos:demo-ai:desktop'
 include 'demos:demo-ai:android'
+
+// demo-procgen (created by newGame, F-027)
+include 'demos:demo-procgen:core'
+include 'demos:demo-procgen:desktop'
+include 'demos:demo-procgen:android'

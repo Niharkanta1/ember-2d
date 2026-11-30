@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Procgen demo: game code shared by the desktop and Android launchers.'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    api project(':ember-core')
+    api project(':kits:kit-procgen')
+    api project(':kits:kit-platformer')   // JumpReachability for the side-on stages
+}
+
+// Tiled custom types (F-009): writes every registered component and prefab into a Tiled project, so maps can place
+// prefabs as object classes and override their fields per object. Run it after adding a component or prefab, then
+// open assets/maps/demo-procgen.tiled-project in Tiled: ./gradlew :demos:demo-procgen:core:tiledTypes
+tasks.register('tiledTypes', JavaExec) {
+    description = 'Writes prefab and component types into assets/maps/demo-procgen.tiled-project (F-009).'
+    group = 'ember2d'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember2d.data.TiledTypes'
+    args 'dev.ember2d.demo.procgen.DemoProcgenComponents', file('assets').path, file('assets/maps/demo-procgen.tiled-project').path
+}
