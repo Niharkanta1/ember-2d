@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="20" height="13" tilewidth="16" tileheight="16" infinite="0" nextlayerid="3" nextobjectid="18">
+ <tileset firstgid="1" source="terrain.tsx"/>
+ <layer id="1" name="ground" width="20" height="13">
+  <properties><property name="renderLayer" value="ground"/></properties>
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,129,129,129,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,129,129,129,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,129,129,129,0,0,0,0,0,0,7,8,8,8,9,0,0,0,
+8,8,8,8,8,8,8,8,8,8,8,8,30,30,30,30,30,8,8,8,
+30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,
+30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,
+30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30
+</data>
+ </layer>
+ <objectgroup id="2" name="objects">
+  <object id="1" name="tree_1" type="tree" x="24" y="144">
+   <point/>
+  </object>
+  <object id="2" name="tree_2" type="tree" x="138" y="144">
+   <point/>
+  </object>
+  <object id="3" name="tree_3" type="tree" x="222" y="128">
+   <point/>
+  </object>
+  <object id="4" name="tree_4" type="tree" x="300" y="144">
+   <point/>
+  </object>
+  <object id="5" name="lamp_5" type="lamp" x="104" y="144">
+   <point/>
+  </object>
+  <object id="6" name="lamp_6" type="lamp" x="178" y="144">
+   <point/>
+  </object>
+  <object id="7" name="lamp_7" type="lamp" x="290" y="144">
+   <point/>
+  </object>
+  <object id="8" name="tuft_8" type="tuft" x="10" y="144">
+   <point/>
+  </object>
+  <object id="9" name="tuft_9" type="tuft" x="60" y="144">
+   <point/>
+  </object>
+  <object id="10" name="tuft_10" type="tuft" x="92" y="144">
+   <point/>
+  </object>
+  <object id="11" name="tuft_11" type="tuft" x="120" y="144">
+   <point/>
+  </object>
+  <object id="12" name="tuft_12" type="tuft" x="160" y="144">
+   <point/>
+  </object>
+  <object id="13" name="tuft_13" type="tuft" x="196" y="144">
+   <point/>
+  </object>
+  <object id="14" name="tuft_14" type="tuft" x="206" y="128">
+   <point/>
+  </object>
+  <object id="15" name="tuft_15" type="tuft" x="244" y="128">
+   <point/>
+  </object>
+  <object id="16" name="tuft_16" type="tuft" x="280" y="144">
+   <point/>
+  </object>
+  <object id="17" name="tuft_17" type="tuft" x="312" y="144">
+   <point/>
+  </object>
+ </objectgroup>
+</map>

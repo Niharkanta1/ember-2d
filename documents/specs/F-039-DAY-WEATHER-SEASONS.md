@@ -1,6 +1,8 @@
 # F-039 — Time of day, weather and seasons
 
-- Status: Ready, not started (approved by the developer 2026-11-30 with the recommended answers; decisions at the end; development deferred)
+- Status: Implemented (guide chapter approved by the developer 2026-11-30) (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
+  I-1100 to I-1160 done 2026-11-30 (change notes and measured results at the end; I-1150 changed by the developer;
+  acceptance 5 not done)
 - Phase: 6 (adopted extras)
 - Module / package: `ember-core`, new package `dev.ember2d.climate` (`ember.climate`); the lighting bridge in
   `ember.light`; dev-tools panel in `ember-devtools`
@@ -316,3 +318,180 @@ climate.clock().skipTo(6, 0);                                       // the playe
 - **I-1140** Seasons: seasonal tiles and sprites
 - **I-1150** Extraction of the physics platformer's weather; the RPG demo's day, weather and seasons; dev-tools panel
 - **I-1160** Measurements (Stress Lab weather option), guide chapter and wiki page
+
+## Change notes (I-1100, 2026-11-30; plan approved by the developer)
+Details the sections above left open, and what the code adds:
+1. **Day phases:** with a twilight T (calendar `"twilightMinutes"`, default 60): `DAWN` from sunrise - T to sunrise + T,
+   `DAY` to sunset - T, `DUSK` to sunset + T, `NIGHT` otherwise. The data is checked so the four bounds stay inside
+   the day and in order.
+2. **Events:** `YearChanged` (`from`, `to`) is added to the API sketch's events. Order when several change at once:
+   `DayStarted`, `SeasonChanged`, `YearChanged`, `SpecialDay`, `HourChanged`, `DayPhaseChanged`. While running, every
+   crossing fires; a jump (`skipTo`, `advanceDays`, `set`, loading, a real-time snap, or one frame moving more than a
+   day) fires each kind at most once with the values landed on.
+3. **`DayStarted.daysPassed`** (new field): days lived to get here (1 at midnight, n after `advanceDays(n)` or a skip
+   across n midnights); 0 when the date was set rather than lived (`set`, loading, a backwards device clock).
+4. **Real-time mode:** follows the device's local time (time zone and daylight saving included) whether or not the game
+   is paused; the date moves with the device's date from the day it was turned on. A device clock change of more than
+   2 minutes, or any step back, snaps as a jump.
+5. **Data and service:** `EngineConfig.climate` is the asset ID prefix (`"climate"` gives the JSON asset
+   `climate.calendar`; `climate.sky` and `climate.weather` come with I-1110 and I-1120). The data is read on first use
+   and again after a hot reload; a reload with errors is logged and the previous calendar kept. `ClimateSettings`
+   holds the asset IDs; `ClimateDataException` lists every problem with file and JSON path. `context.hasClimate()`
+   tells whether it is on. The calendar's start date is the first weekday.
+6. **Saves:** `Climate.write/read` use a versioned `climate` entry (`version` 1) with a versioned `clock` child
+   (day index, minute, speed, real-time flag and anchor). A save without a `climate` entry leaves the climate as it is.
+7. **Allocation:** the clock allocates nothing per frame; only its rare event objects are allocated (measured: under
+   64 KB over 100,000 frames at 30 game minutes per second, about 1,000 events).
+8. **`GameClock` additions:** `calendar()`, `weekdayIndex()`, `totalMinutes()` (the running total for timers),
+   `isRealTime()`, `describe(StringBuilder)`.
+
+## Change notes (I-1110, 2026-11-30; plan approved by the developer)
+1. **`SkyGrade` is in `ember.climate`, not `ember.render.post`:** it reads the climate, and `ember.render` may not depend
+   on `ember.climate` (rule 4c; the other way round would be a cycle). `Fog` (I-1130) needs no climate type and stays
+   in `ember.render.post`.
+2. **Keyframe times:** `sunrise`, `sunset`, `noon` (halfway between sunrise and sunset), `midnight` or `HH:MM`, with an
+   optional `+N` or `-N` minutes (spaces allowed). They must be in time order within the day for every season; after
+   the last keyframe values blend to the first across midnight. Blending is linear. Keyframe fields other than
+   `at`, `ambient` and `ambientIntensity` are optional (sun colour white, intensity 0, elevation 0.6, shadow length 1;
+   grade exposure 1, temperature 0, saturation 1). Per-season `"seasons": {"winter": {"keyframes": [...]}}` replace
+   the keyframes for that season.
+3. **Sun and moon:** the sun's angle (the lighting's direction of travel) moves linearly from `sun.angleAtSunrise`
+   (default 180) to `sun.angleAtSunset` (default 360) between sunrise and sunset. With a `moon` block (colour,
+   intensity, angle, elevation, shadow length), the directional light fades out and switches to the moon where
+   `daylight()` is 0.1 (half of a 0.2 handover band), so the angle never jumps while the light is visible.
+   `DirectionalLightValues.moon` says which one is lit.
+4. **`daylight()`** is `sin(pi x)` over the lit part of the day (sunrise - twilight to sunset + twilight): 0 at night,
+   1 at noon.
+5. **Applying:** a new `ClimateListener` interface (`Climate.addListener/removeListener`) is told after each update;
+   `SkyLighting` and `SkyGrade` are listeners, `Disposable`, and restore what they changed when disposed. `SkyGrade`
+   scales exposure by the sky's light level (ambient plus sun or moon by luminance, at most 1) times its `darkening`
+   field (default 1; 0 for lit games that want only the colour).
+6. **Indoors:** `Climate.setIndoors(indoors, windowLight)` and `isIndoors()`; `Sky.indoors()` and `windowLight()`.
+   `SkyLighting` treats the environment as it was when created as the interior light and adds `windowLight` of the
+   sky's ambient; the interior's directional light stays. `SkyGrade` indoors darkens only by the window's share.
+7. **Data:** `ClimateSettings` gains the `sky` asset ID (`<prefix>.sky`). The sky's data is read on the first
+   `climate.sky()` call, so games that use only the clock need no `sky.json`; calendar and sky reload together, and a
+   reload with errors in either keeps both as they were.
+8. **Allocation:** sky updates and both bridges allocate nothing per frame (test over 20,000 frames: under 32 KB, all of
+   it the clock's rare events).
+
+## Change notes (I-1120, 2026-11-30; plan approved by the developer)
+1. **Built-in types** live in code (`clear`, `cloudy`, `rain`, `storm`, `snow`, `fog`, `windy`); a type in
+   `weather.json` with a built-in name changes only the fields it gives, and new names add types. `inherits` chains
+   are followed field by field (cycles and unknown parents are errors). Extra fields beyond the data model: sky
+   `exposure` and `contrast` multipliers, `precipitation.size`, `wind.direction` (degrees; without it each forecast
+   slot blows east or west, from the seed) and `lightning.thunderSound`.
+2. **Forecast slots:** the day is split at `changeHours` (default `[6]`); a time before the first change hour belongs
+   to the previous day's last slot. Each slot's weather is drawn with `hash(seed, slot)` along a chain that starts
+   eight slots back, so any slot costs the same and is fixed by the seed and the date. Neighbouring slots follow the
+   `after` table statistically (measured: rain after rain 0.40 against 0.25 otherwise in the fixture), not strictly,
+   because each slot's chain starts fresh. `forecast(dayIndex)` is the day's first slot; `forecast(dayIndex, slot)`
+   and `slotsPerDay()` are added.
+3. **`after`** sets the chances of the listed types after the given weather; the other types share the rest in
+   proportion to the season's chances. A season with no table is always clear (with a warning).
+4. **Seed:** `Weather.setSeed(long)` (default 0); a new seed snaps the weather to the new forecast. Saved with the
+   weather.
+5. **Transitions** run on game minutes of the clock; a clock jump backwards or a new seed snaps; a jump forward longer
+   than the transition finishes it. A change of target mid-transition continues from whichever type is nearer.
+   `WeatherChanged` is queued when a change starts.
+6. **Wetness** moves towards the weather's wetness at `wetness.wetPerHour` (default 2) or dries at
+   `wetness.dryPerHour` (default 0.15) per game hour.
+7. **Lightning timing** is here: strikes are random at `perMinute` per minute of scaled game time (not game minutes),
+   `lightningFlash()` jumps to the type's flash and fades in a quarter second, and `struckThisFrame()` is added for
+   I-1130's flash, bolt and thunder.
+8. **Sky:** the weather's multipliers apply to the sky's ambient intensity, sun or moon intensity, exposure and
+   saturation; `Sky.contrast()` is new and `SkyGrade` writes it.
+9. **Audio:** `Audio` gains `loop(soundId, volume)`, `setLoopVolume(handle, volume)` and `stopLoop(handle)` (approved
+   API addition; implemented in `GdxAudio`, following category volumes and suspend). Loops crossfade with the blend,
+   play at 35 % indoors, and `Weather.setSoundVolume(volume)` scales them (menus). The engine passes its audio to the
+   climate through a new `Climate` constructor.
+10. **Running:** the weather loads when first used, or on the first update when the manifest lists
+    `<prefix>.weather`, and then runs every frame; `Climate.hasWeather()` is added. Saves hold seed (hex), current,
+    next, blend, forced type and its minutes, and wetness, in a versioned `climate.weather` entry.
+11. **Allocation:** the weather allocates nothing per frame (test over 20,000 frames with sky and grade: under 32 KB,
+    the clock's events only).
+
+## Change notes (I-1130, 2026-11-30; plan approved by the developer, cloud shadows included)
+1. **Precipitation art** is named in `weather.json` under `"effects"` (`rain`, `snow`, `hail`, `splash`, `bolt`
+   region IDs, one atlas for one draw call); the atlas must be in the manifest. Built-in sizes are now in world units
+   (rain streaks 0.6, flakes 0.25); `precipitation.speed` is world units per second.
+2. **`PrecipitationLayer`:** drops are fractions of the camera's view (read from the batch's projection), so they stay
+   on screen and wrap; slant = the type's angle plus up to 20 degrees for wind strength, towards the wind's east or
+   west side; snow sways. Splashes appear in the lower third of the view where rain lands (2D has no ground height).
+   The count is `maxDrops` times the density, capped at 3,000 (desktop) or 800 (Android, iOS); `setMaxDrops` lowers it
+   for a quality setting. `drawnLastFrame()` counts drops. Nothing is drawn indoors.
+3. **Lightning:** `SkyLighting` adds 1.2 x the flash to the ambient light, `SkyGrade` multiplies exposure by
+   1 + 0.8 x the flash (both by the window's share indoors). Thunder plays the type's `lightning.thunderSound` after
+   its delay through `Audio.play`, muffled indoors (up to four pending). The layer draws the `bolt` region from the top
+   of the view for 0.2 s when lightning strikes.
+4. **Fog:** `Fog` (`ember.render.post`) is a grading effect merged into the existing grading shader (applied before the
+   grade), with colour, density, noise scale, drift speed and angle, and height (fraction of the image from the
+   bottom; 1 = everywhere); `"Fog"` is accepted in post-processing JSON. `climate.attachFog(fog)` drives density,
+   colour, height and drift angle from the weather (density 0 indoors) and returns a `Disposable`.
+5. **Wind:** `SpriteRenderSystem.setWind(scale, lean)` (new) scales the `material.wind` sway and adds a steady lean;
+   `climate.attachWind(sprites)` sets scale 1 + 3 x strength and lean cos(angle) x strength x 0.6 (calm indoors).
+   **Deviation:** tiles do not sway; the wind material bends whole sprite quads and tile layers draw without it (as
+   F-035 already states).
+6. **Cloud shadows:** `DirectionalLight` gains `cloudShadows`, `cloudScale`, `cloudOffsetX/Y`; the sun's shader
+   multiplies the sunlight by soft world-space value noise (ambient and other lights are untouched). Weather types have
+   `"clouds": {"shadows", "scale"}` (built in: cloudy 0.45 at 14 units, windy 0.25 at 18); `Weather` publishes them
+   and drifts the offset with the wind (3 units per second at strength 1); `SkyLighting` applies them. Procedural noise
+   instead of a shadow texture: no asset needed.
+7. **Shaders** (fog, cloud shadows) compile only on a GPU; they are checked on screen in I-1150.
+
+## Change notes (I-1140, 2026-11-30; plan approved by the developer)
+1. **`SeasonalTiles`** swaps each seasonal tileset's texture (`TextureRegion.setTexture`, so the layout stays) to the
+   texture asset `<tileset name>_<season>`, or back to the tileset's own image for a season without one (logged once
+   per tileset and season). The tileset property `seasonal` may be a Tiled bool or the string `"true"`. A seasonal
+   tileset must be a single image (an image collection is an error); a variant of another size throws
+   `ClimateDataException` naming both sizes. `tilesets()` and `season()` are added. Variants are ordinary manifest
+   assets loaded with the map's group.
+2. **`Seasonal` and `SeasonalSystem(world, climate)`:** `UPDATE` phase; an entity is updated only when the season
+   differs from the one last applied to it. The sprite's own `regionId`, direct `region` and `paletteId` are
+   remembered the first time and restored for seasons not listed. Changing `regionId` clears `region` so the renderer
+   resolves the new one.
+3. **Prefabs (`ember.data`):** final `ObjectMap<String, String>` fields are filled in place from a JSON object of
+   strings (new field kind; other value types are skipped as unsupported; Tiled custom types leave them out). The
+   engine registers `Seasonal` in the component registry from `ember.app` when `EngineConfig.climate` is set, since
+   `ember.data` may not depend on `ember.climate`.
+
+## Change notes (I-1150, 2026-11-30; changed by the developer)
+1. **Demos (developer's instruction, 2026-11-30: "don't edit existing demos, keep demos small and feature
+   oriented"):** the RPG demo and the physics platformer are not changed. A new demo, `demos/demo-climate` (made with
+   `newGame`), shows the whole feature on one side-view meadow: day and night through `SkyLighting` (sun shadows from
+   the house and trees swing and lengthen, the moon at night, street lamps light below 0.3 daylight), an unlit mode
+   (`SkyGrade` alone), every weather type with rain, snow, lightning and thunder, fog, wind on grass tufts, cloud
+   shadows and ambience loops, seasons with a seasonal tileset and seasonal trees (bare in winter, an autumn palette),
+   an indoors toggle (30 % window light), and saves. On-screen buttons (touch) with keys on desktop. Dev runs with
+   `-Dclimate.tour` step through twelve set scenes for timed screenshots and then exit.
+2. **Not done because of 1:** acceptance 5 (the physics platformer's `WeatherSystem` extracted and removed) and the
+   RPG town's day, weather and seasons. Acceptance 1 to 3 are shown in `demo-climate` instead. The precipitation
+   `width`/`color` and lightning flicker additions planned for the extraction were not made.
+3. **Art:** `assets-src/demo-climate/MakeClimateAssets.java` palette-shifts Pixel Adventure's terrain (CC0) into
+   `terrain_winter` (greens to snow, the rest cooled) and `terrain_autumn` (greens to orange), as decision 3 says, and
+   draws the trees, the autumn palette, the weather sprites (one atlas) and the sounds; `make_map.py` writes the map.
+4. **`ClimateKit.register(registry)`** (new): registers `Seasonal`. The engine registers it after the game's
+   components only if the game has not, so a game using `Seasonal` in prefabs registers it in its `ComponentSetup`
+   and the Android release keep rules include it (found when the release build failed to set the maps).
+5. **Release builds:** R8 strips generic signatures, so `ObjectMap` fields' element types are unknown at run time;
+   the prefab map field kind now accepts unknown element types and checks the values as strings when set.
+6. **Dev tools:** a Climate panel (shown when the game has a climate): time-of-day slider, speed, real-time switch,
+   "Next day", season picker, weather picker (forecast or forced), today's and tomorrow's forecast, indoors.
+7. **Checked:** desktop tour (12 scenes, screenshots), API 23 emulator debug (57 fps, storm and winter) and release
+   (winter after season taps), all without errors; the fog and cloud-shadow shaders compile on both.
+
+## Measured results (I-1160, 2026-11-30)
+Measured in `demo-climate`'s **Heavy** mode instead of a Stress Lab option (the developer keeps existing demos
+unchanged): a night storm with fog (`tempest`, inheriting `storm`), lighting with three lamps, the most drops. The demo
+averages over five seconds the climate's CPU time per frame: `Climate.lastUpdateNanos()` (clock, weather, sky and the
+bridges) plus `PrecipitationLayer.lastDrawNanos()` (batching the drops; both added for this task). Dev builds.
+
+| Device | Drops | Update | Precipitation | Total | Frame rate |
+| --- | --- | --- | --- | --- | --- |
+| Desktop (developer's PC) | 3,000 | 0.004 ms | 0.064 ms | 0.07 ms | about 180 fps |
+| API 23 emulator | 800 | 0.04 ms | 0.10 ms | 0.15 ms | 35 fps, the same as without heavy mode (36) |
+
+The target (under 0.3 ms on the API 23 emulator with heavy rain, fog and lighting) is met for the climate's own work.
+The fog adds no pass (one grading pass, 0.06 ms on the emulator); the lightmap with three lamps took 0.28 ms (lighting's
+cost, not the climate's). The GPU time of drawing the drops is not separated; the emulator's frame rate did not change.
+A real phone is still open, as for F-037.

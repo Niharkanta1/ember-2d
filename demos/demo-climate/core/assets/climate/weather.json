@@ -1,0 +1,13 @@
+{"version": 1,
+ "types": {"rain": {"sound": "sfx.rain"},
+           "storm": {"sound": "sfx.rain", "lightning": {"thunderSound": "sfx.thunder"}},
+           "windy": {"sound": "sfx.wind"},
+           "snow": {"precipitation": {"density": 0.6}},
+           "tempest": {"inherits": "storm", "fog": {"color": "#8a90a0", "density": 0.45, "height": 0.7}}},
+ "seasons": {"spring": {"chances": {"clear": 0.45, "cloudy": 0.2, "rain": 0.25, "storm": 0.05, "windy": 0.05},
+                        "after": {"rain": {"rain": 0.4}}},
+             "summer": {"chances": {"clear": 0.6, "cloudy": 0.15, "rain": 0.1, "storm": 0.1, "windy": 0.05}},
+             "autumn": {"chances": {"clear": 0.3, "cloudy": 0.25, "rain": 0.2, "fog": 0.15, "windy": 0.1}},
+             "winter": {"chances": {"clear": 0.35, "cloudy": 0.2, "snow": 0.35, "fog": 0.1}}},
+ "transitionMinutes": 20, "changeHours": [6, 13],
+ "effects": {"rain": "fx/drop", "snow": "fx/flake", "hail": "fx/hail", "splash": "fx/splash", "bolt": "fx/bolt"}}

@@ -67,3 +67,8 @@ include 'demos:demo-physics-platformer:android'
 include 'demos:demo-stress-lab:core'
 include 'demos:demo-stress-lab:desktop'
 include 'demos:demo-stress-lab:android'
+
+// demo-climate (created by newGame, F-027)
+include 'demos:demo-climate:core'
+include 'demos:demo-climate:desktop'
+include 'demos:demo-climate:android'

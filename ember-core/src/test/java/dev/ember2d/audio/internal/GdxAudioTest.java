@@ -278,4 +278,34 @@ class GdxAudioTest {
         assertThatThrownBy(() -> audio.playMusic("sfx.jump", 0f)).hasMessageContaining("is not a Music");
         assertThatThrownBy(() -> audio.play("sfx.nope")).hasMessageContaining("Unknown asset id");
     }
+
+    @Test
+    void loopsFollowTheirVolumeAndTheCategoryVolumesUntilStopped() {
+        audio.setVolume(AudioCategory.MASTER, 0.5f);
+        long handle = audio.loop("sfx.jump", 0.8f);
+        assertThat(handle).isPositive();
+        assertThat(jump.calls).containsExactly("loop [0.4]");
+        audio.setLoopVolume(handle, 0.2f);
+        audio.setVolume(AudioCategory.SFX, 0.5f);
+        assertThat(jump.calls).endsWith("setVolume [0, 0.1]", "setVolume [0, 0.05]");
+        audio.stopLoop(handle);
+        assertThat(jump.calls).last().isEqualTo("stop [0]");
+        jump.calls.clear();
+        audio.setLoopVolume(handle, 1f);   // stopped: ignored
+        audio.stopLoop(handle);
+        assertThat(jump.calls).isEmpty();
+    }
+
+    @Test
+    void aLoopStartedWhileSuspendedStartsOnResumeAndAReleasedSoundForgetsItsLoops() {
+        audio.suspend();
+        long handle = audio.loop("sfx.coin", 1f);
+        assertThat(coin.calls).isEmpty();
+        audio.resume();
+        assertThat(coin.calls).contains("loop [1.0]");
+        audio.release("sfx.coin");
+        coin.calls.clear();
+        audio.setLoopVolume(handle, 0.5f);
+        assertThat(coin.calls).isEmpty();
+    }
 }

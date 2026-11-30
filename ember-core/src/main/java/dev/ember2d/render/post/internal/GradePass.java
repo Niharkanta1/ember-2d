@@ -83,6 +83,11 @@ public final class GradePass {
         s.setUniformf("u_grainSize", 1f);
         s.setUniformf("u_resolution", c.width(), c.height());
         s.setUniformf("u_time", c.time());
+        s.setUniformf("u_fog", 0f);
+        s.setUniformf("u_fogColor", 0f, 0f, 0f);
+        s.setUniformf("u_fogScale", 1f);
+        s.setUniformf("u_fogDrift", 0f, 0f);
+        s.setUniformf("u_fogHeight", 1f);
     }
 
     private static ShaderProgram shader() {

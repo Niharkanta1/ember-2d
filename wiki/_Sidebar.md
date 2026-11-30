@@ -23,6 +23,7 @@
 - [Lighting and Atmosphere](Lighting-and-Atmosphere)
 - [Sprite Materials](Sprite-Materials)
 - [Post-Processing](Post-Processing)
+- [Climate: Day, Weather and Seasons](Climate-Day-Weather-Seasons)
 - [Animation](Animation)
 - [Collision](Collision)
 - [Physics with Box2D](Physics-Box2D)

@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.reflect.Field;
 import com.badlogic.gdx.utils.reflect.ReflectionException;
 import dev.ember2d.ecs.EntityRef;
@@ -13,13 +14,14 @@ import dev.ember2d.render.MaterialParams;
  * Sets one public component field from data (F-010): a {@link JsonValue} from a prefab file, or a Java value from a
  * Tiled property or code ({@code Integer}, {@code Float}, {@code Boolean}, {@code String}, {@code Color},
  * {@code Vector2}, {@code Rectangle}, {@code float[]}, {@link EntityRef}). Final {@code Color}, {@code Vector2} and
- * {@code Rectangle} fields are set in place. Conversion problems throw {@link IllegalArgumentException} with a short
+ * {@code Rectangle} fields are set in place, and so are final {@code ObjectMap<String, String>} fields (F-039), from a
+ * JSON object of strings. Conversion problems throw {@link IllegalArgumentException} with a short
  * reason; callers add file, object and field.
  */
 final class FieldSetter {
 
     enum Kind { INT, LONG, FLOAT, DOUBLE, BOOLEAN, STRING, ENUM, COLOR, VECTOR2, RECTANGLE, FLOATS, ENTITY_REF,
-        MATERIAL_PARAMS }
+        MATERIAL_PARAMS, STRING_MAP }
 
     final String name;
     final Class<?> type;
@@ -44,12 +46,27 @@ final class FieldSetter {
         if (kind == null) {
             return null;
         }
+        if (kind == Kind.STRING_MAP && (!stringOrUnknown(field.getElementType(0))
+                || !stringOrUnknown(field.getElementType(1)))) {
+            return null;   // only maps of strings to strings
+        }
         boolean mutableValue = kind == Kind.COLOR || kind == Kind.VECTOR2 || kind == Kind.RECTANGLE
-                || kind == Kind.MATERIAL_PARAMS;
+                || kind == Kind.MATERIAL_PARAMS || kind == Kind.STRING_MAP;
+        if (kind == Kind.STRING_MAP && !field.isFinal()) {
+            return null;   // set in place only
+        }
         if (field.isFinal() && !mutableValue) {
             return null;
         }
         return new FieldSetter(field, kind);
+    }
+
+    /**
+     * A map's key or value type is String, or unknown: R8 strips generic signatures in release builds (found in
+     * I-1150), so there the values are checked as they are set instead.
+     */
+    private static boolean stringOrUnknown(Class<?> type) {
+        return type == null || type == String.class;
     }
 
     /** True if data could set a field of this type (used to explain unsupported fields). */
@@ -84,6 +101,8 @@ final class FieldSetter {
             return Kind.ENTITY_REF;
         } else if (t == MaterialParams.class) {
             return Kind.MATERIAL_PARAMS;   // Sprite.params (F-035)
+        } else if (t == ObjectMap.class) {
+            return Kind.STRING_MAP;   // Seasonal.regions (F-039)
         }
         return null;
     }
@@ -128,6 +147,36 @@ final class FieldSetter {
                 write(component, ref);
             }
             case MATERIAL_PARAMS -> materialParams(component, value);
+            case STRING_MAP -> stringMap(component, value);
+        }
+    }
+
+    /** {"winter": "trees/bare", "autumn": "trees/red"} (or another map) into the field's map, replacing its entries. */
+    @SuppressWarnings("unchecked")
+    private void stringMap(Object component, Object value) {
+        ObjectMap<String, String> map = (ObjectMap<String, String>) current(component);
+        if (value instanceof ObjectMap<?, ?> other) {
+            if (other == map) {
+                return;
+            }
+            map.clear();
+            for (ObjectMap.Entry<?, ?> e : other.entries()) {
+                if (!(e.key instanceof String k) || !(e.value instanceof String v)) {
+                    throw mismatch(value, "a map of strings to strings");
+                }
+                map.put(k, v);
+            }
+            return;
+        }
+        if (!(value instanceof JsonValue json) || !json.isObject()) {
+            throw mismatch(value, "an object of strings ({\"winter\": \"trees/bare\"})");
+        }
+        map.clear();
+        for (JsonValue v = json.child; v != null; v = v.next) {
+            if (!v.isString()) {
+                throw new IllegalArgumentException("\"" + v.name + "\" must be a string");
+            }
+            map.put(v.name, v.asString());
         }
     }
 

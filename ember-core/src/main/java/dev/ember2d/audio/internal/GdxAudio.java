@@ -4,6 +4,7 @@ import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.LongArray;
+import com.badlogic.gdx.utils.LongMap;
 import dev.ember2d.assets.Assets;
 import dev.ember2d.audio.Audio;
 import dev.ember2d.audio.AudioCategory;
@@ -40,7 +41,22 @@ public final class GdxAudio implements Audio {
         }
     }
 
+    /** A looping sound (F-039): its instance is -1 while silent because the app is suspended or it failed. */
+    private static final class Loop {
+        final String id;
+        final Sound sound;
+        long instance = -1;
+        float volume;
+
+        Loop(String id, Sound sound) {
+            this.id = id;
+            this.sound = sound;
+        }
+    }
+
     private final Assets assets;
+    private final LongMap<Loop> loops = new LongMap<>();
+    private long nextLoop = 1;
     private final Random random;
     private final float[] volumes = {1f, 1f, 1f};
     private final Map<String, Integer> limits = new HashMap<>();
@@ -126,6 +142,39 @@ public final class GdxAudio implements Audio {
         LongArray list = instances.get(soundId);
         if (list != null) {
             list.clear();
+        }
+    }
+
+    @Override
+    public long loop(String soundId, float volume) {
+        Loop loop = new Loop(soundId, assets.get(soundId, Sound.class));
+        loop.volume = clamp("volume", volume, 0f, 1f);
+        used.put(soundId, loop.sound);
+        if (!suspended) {
+            loop.instance = loop.sound.loop(loop.volume * volumes[0] * volumes[2]);
+        }
+        long handle = nextLoop++;
+        loops.put(handle, loop);
+        return handle;
+    }
+
+    @Override
+    public void setLoopVolume(long handle, float volume) {
+        Loop loop = loops.get(handle);
+        if (loop == null) {
+            return;
+        }
+        loop.volume = clamp("volume", volume, 0f, 1f);
+        if (loop.instance != -1) {
+            loop.sound.setVolume(loop.instance, loop.volume * volumes[0] * volumes[2]);
+        }
+    }
+
+    @Override
+    public void stopLoop(long handle) {
+        Loop loop = loops.remove(handle);
+        if (loop != null && loop.instance != -1) {
+            loop.sound.stop(loop.instance);
         }
     }
 
@@ -226,6 +275,11 @@ public final class GdxAudio implements Audio {
         volumes[category.ordinal()] = clamp(category.name().toLowerCase(Locale.ROOT) + " volume", volume, 0f,
                 1f);
         applyMusicVolume();
+        for (Loop loop : loops.values()) {
+            if (loop.instance != -1) {
+                loop.sound.setVolume(loop.instance, loop.volume * volumes[0] * volumes[2]);
+            }
+        }
     }
 
     @Override
@@ -286,6 +340,11 @@ public final class GdxAudio implements Audio {
         for (Sound sound : used.values()) {
             sound.resume();
         }
+        for (Loop loop : loops.values()) {
+            if (loop.instance == -1) {   // started while suspended
+                loop.instance = loop.sound.loop(loop.volume * volumes[0] * volumes[2]);
+            }
+        }
         if (!pausedByGame) {
             playTracks();
         }
@@ -306,6 +365,12 @@ public final class GdxAudio implements Audio {
             sound.stop();
             instances.remove(assetId);
         }
+        LongMap.Entries<Loop> entries = loops.entries();
+        while (entries.hasNext()) {
+            if (entries.next().value.id.equals(assetId)) {
+                entries.remove();   // the sound is gone: its handles are ignored from now on
+            }
+        }
     }
 
     /** Shutdown: stop everything. */
@@ -315,6 +380,7 @@ public final class GdxAudio implements Audio {
         }
         used.clear();
         instances.clear();
+        loops.clear();
         finishFadeOut();
         if (current != null) {
             current.music.stop();

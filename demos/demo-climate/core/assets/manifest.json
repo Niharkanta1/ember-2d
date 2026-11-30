@@ -1,0 +1,22 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "climate.calendar", "path": "climate/calendar.json", "type": "json", "group": "global"},
+  {"id": "climate.sky", "path": "climate/sky.json", "type": "json", "group": "global"},
+  {"id": "climate.weather", "path": "climate/weather.json", "type": "json", "group": "global"},
+  {"id": "map.meadow", "path": "maps/meadow.tmx", "type": "map", "group": "global"},
+  {"id": "terrain_winter", "path": "maps/terrain_winter.png", "type": "texture", "group": "global"},
+  {"id": "terrain_autumn", "path": "maps/terrain_autumn.png", "type": "texture", "group": "global"},
+  {"id": "tex.tree", "path": "gfx/tree.png", "type": "texture", "group": "global"},
+  {"id": "tex.tree_bare", "path": "gfx/tree_bare.png", "type": "texture", "group": "global"},
+  {"id": "tex.palette_autumn", "path": "gfx/palette-autumn.png", "type": "texture", "group": "global"},
+  {"id": "tex.lantern", "path": "gfx/lantern.png", "type": "texture", "group": "global"},
+  {"id": "tex.grass", "path": "gfx/grass.png", "type": "texture", "group": "global"},
+  {"id": "fx", "path": "gfx/fx.atlas", "type": "atlas", "group": "global"},
+  {"id": "sfx.rain", "path": "sfx/rain.wav", "type": "sound", "group": "global"},
+  {"id": "sfx.wind", "path": "sfx/wind.wav", "type": "sound", "group": "global"},
+  {"id": "sfx.thunder", "path": "sfx/thunder.wav", "type": "sound", "group": "global"},
+  {"id": "tree", "path": "prefabs/tree.json", "type": "prefab", "group": "global"},
+  {"id": "lamp", "path": "prefabs/lamp.json", "type": "prefab", "group": "global"},
+  {"id": "tuft", "path": "prefabs/tuft.json", "type": "prefab", "group": "global"}
+] }

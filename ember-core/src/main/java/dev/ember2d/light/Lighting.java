@@ -524,6 +524,9 @@ public final class Lighting implements Disposable {
         float s = sun.intensity * k;
         flatShader.setUniformf("u_color", sun.color.r * s, sun.color.g * s, sun.color.b * s);
         float e = MathUtils.clamp(sun.elevation, 0f, 1f);
+        flatShader.setUniformf("u_cloud", MathUtils.clamp(sun.cloudShadows, 0f, 1f));   // F-039
+        flatShader.setUniformf("u_cloudScale", Math.max(sun.cloudScale, 0.01f));
+        flatShader.setUniformf("u_cloudOffset", sun.cloudOffsetX, sun.cloudOffsetY);
         flatShader.setUniformf("u_dir", -MathUtils.cosDeg(sun.angle) * (1f - e),
                 -MathUtils.sinDeg(sun.angle) * (1f - e), Math.max(e, 0.001f));
         bindNormals(flatShader);

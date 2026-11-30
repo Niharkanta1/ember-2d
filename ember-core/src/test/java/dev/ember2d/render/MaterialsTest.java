@@ -1,6 +1,7 @@
 package dev.ember2d.render;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.Gdx;
@@ -29,6 +30,7 @@ class MaterialsTest {
     final World world = new World(false);
     GdxRenderer renderer;
     TextureRegion region;
+    SpriteRenderSystem sprites;
 
     @BeforeAll
     static void gdx() {
@@ -46,7 +48,8 @@ class MaterialsTest {
         Gdx.gl = recorder;
         Gdx.gl20 = recorder;
         renderer = kit.renderer(RenderMode.PIXEL_PERFECT);
-        world.addSystem(new SpriteRenderSystem(world, renderer, null, kit.time));
+        sprites = new SpriteRenderSystem(world, renderer, null, kit.time);
+        world.addSystem(sprites);
         Texture t = new Texture(new GLOnlyTextureData(64, 64, 0, GL20.GL_RGBA, GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE));
         region = new TextureRegion(t, 0, 0, 16, 32);
     }
@@ -133,6 +136,28 @@ class MaterialsTest {
         assertThat(Math.abs(sway)).isGreaterThan(0.001f);
         assertThat(v[10] - v[15]).isCloseTo(sway, within(1e-4f));
         assertThat(w[5] - w[0]).as("another phase, another sway").isNotCloseTo(sway, within(1e-3f));
+    }
+
+    @Test
+    void theWindScalesTheSwayAndLeansTheTops() {
+        int e = sprite(1f, MaterialLibrary.WIND);
+        frame();
+        float calm = sway(spriteDraws().get(0));
+        sprites.setWind(2f, 0f);
+        frame();
+        assertThat(sway(spriteDraws().get(0))).isCloseTo(calm * 2f, within(1e-4f));
+        sprites.setWind(1f, 0.5f);
+        frame();
+        // the lean adds strength (0.08) x height (2 units) x lean x 2
+        assertThat(sway(spriteDraws().get(0))).isCloseTo(calm + 0.08f * 2f * 0.5f * 2f, within(1e-4f));
+        assertThat(world.get(e, Sprite.class).materialId).isEqualTo(MaterialLibrary.WIND);
+        assertThatThrownBy(() -> sprites.setWind(-1f, 0f)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> sprites.setWind(1f, 2f)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static float sway(RenderTestKit.Call draw) {
+        float[] v = (float[]) draw.args()[1];
+        return v[5] - v[0];
     }
 
     @Test

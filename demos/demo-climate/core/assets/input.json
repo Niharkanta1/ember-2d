@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "quit": ["ESCAPE", "BACK", "PAD_BACK"],
+        "speed": ["S"],
+        "weather": ["W"],
+        "season": ["E"],
+        "day": ["N"],
+        "indoors": ["I"],
+        "lit": ["L"],
+        "save": ["F5"],
+        "load": ["F9"],
+        "heavy": ["H"]
+      },
+      "axes": {}
+    },
+    "ui": {
+      "actions": {
+        "ui_back": ["ESCAPE", "BACK", "PAD_B"],
+        "ui_confirm": ["ENTER", "SPACE", "PAD_A"]
+      },
+      "axes": {
+        "ui_nav": {"left": ["LEFT", "A", "PAD_LEFT"], "right": ["RIGHT", "D", "PAD_RIGHT"], "up": ["UP", "W", "PAD_UP"], "down": ["DOWN", "S", "PAD_DOWN"]}
+      }
+    }
+  }
+}

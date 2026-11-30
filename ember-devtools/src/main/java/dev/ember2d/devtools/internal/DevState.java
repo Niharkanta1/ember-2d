@@ -31,6 +31,8 @@ public final class DevState {
     final ImBoolean lightingOpen = new ImBoolean(false);
     final ImBoolean lightingDraw = new ImBoolean(false);
     final ImBoolean postOpen = new ImBoolean(false);
+    /** F-039: shown only when the game has a climate. */
+    final ImBoolean climateOpen = new ImBoolean(false);
 
     DevState(EngineContext context, ManualReloadWatcher reloads) {
         this.context = context;

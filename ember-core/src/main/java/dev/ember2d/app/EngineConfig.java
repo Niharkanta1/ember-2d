@@ -144,6 +144,13 @@ public final class EngineConfig {
     public AssetWatcher assetWatcher = null;
 
     /**
+     * Time of day, weather and seasons (F-039): the asset ID prefix of the climate data, for example
+     * {@code "climate"} for the JSON assets {@code climate.calendar} (and later {@code climate.sky},
+     * {@code climate.weather}). {@code null} turns the climate off.
+     */
+    public String climate = null;
+
+    /**
      * Checks every field and throws one exception listing all problems.
      *
      * @throws EngineConfigException if any field is invalid
@@ -205,6 +212,9 @@ public final class EngineConfig {
         }
         if (inputBindings != null && inputBindings.isBlank()) {
             problems.add("inputBindings must be null or an asset ID (was " + quote(inputBindings) + ")");
+        }
+        if (climate != null && climate.isBlank()) {
+            problems.add("climate must be null or an asset ID prefix such as \"climate\" (was " + quote(climate) + ")");
         }
         if (!problems.isEmpty()) {
             throw new EngineConfigException(problems);

@@ -1,6 +1,7 @@
 package dev.ember2d.render.post;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -281,5 +282,52 @@ class PostProcessingTest {
             }
         }
         assertThat(checked).isEqualTo(5);
+    }
+
+    @Test
+    void fogMergesWithTheGradeAndSetsItsUniforms() {
+        PostPipeline pipeline = new PostPipeline(kit.batch, FakeBuffer::new);
+        PostProcessing post = new PostProcessing();
+        Fog fog = post.add(new Fog());
+        ColorGrade grade = post.add(new ColorGrade());
+        assertThat(pipeline.plan(post, PostStage.WORLD)).as("no fog: inactive").containsExactly(List.of(grade));
+        fog.density = 0.5f;
+        assertThat(pipeline.plan(post, PostStage.WORLD)).containsExactly(List.of(fog, grade));
+
+        java.util.Map<String, float[]> set = new java.util.HashMap<>();
+        com.badlogic.gdx.graphics.glutils.ShaderProgram shader = new com.badlogic.gdx.graphics.glutils.ShaderProgram(
+                "void main(){}", "void main(){}") {
+            @Override
+            public void setUniformf(String name, float value) {
+                set.put(name, new float[] {value});
+            }
+
+            @Override
+            public void setUniformf(String name, float a, float b) {
+                set.put(name, new float[] {a, b});
+            }
+
+            @Override
+            public void setUniformf(String name, float a, float b, float c) {
+                set.put(name, new float[] {a, b, c});
+            }
+        };
+        fog.amount = 0.5f;
+        fog.color.set(0.2f, 0.4f, 0.6f, 1f);
+        fog.angle = 90f;
+        fog.height = 0.4f;
+        fog.uniforms(shader, null);
+        assertThat(set.get("u_fog")).containsExactly(0.25f);
+        assertThat(set.get("u_fogColor")).containsExactly(0.2f, 0.4f, 0.6f);
+        assertThat(set.get("u_fogDrift")[0]).isCloseTo(0f, within(1e-6f));
+        assertThat(set.get("u_fogDrift")[1]).isCloseTo(0.02f, within(1e-6f));
+        assertThat(set.get("u_fogHeight")).containsExactly(0.4f);
+        assertThat(set.get("u_fogScale")).containsExactly(3f);
+        assertThat(PostShaders.GRADE).contains("uniform float u_fog;", "u_fogColor", "u_fogDrift", "u_fogHeight");
+
+        PostProcessing fromJson = new PostProcessing();
+        fromJson.addFromJson(new JsonReader().parse("[{\"type\": \"Fog\", \"density\": 0.3, \"height\": 0.5}]"));
+        assertThat(fromJson.find(Fog.class).density).isEqualTo(0.3f);
+        assertThat(fromJson.find(Fog.class).height).isEqualTo(0.5f);
     }
 }

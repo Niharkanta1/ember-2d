@@ -29,7 +29,7 @@ This wiki is the developer handbook. It has four parts:
 ## What is in the box
 | Module | What it gives you |
 | --- | --- |
-| `ember-core` | The engine: app lifecycle, game loop, ECS, events, assets, input, rendering, camera, animation, collision, Tiled maps, prefabs, audio, UI, saves, localisation, particles, materials, 2D lighting and shadows, render passes, debug overlay |
+| `ember-core` | The engine: app lifecycle, game loop, ECS, events, assets, input, rendering, camera, animation, collision, Tiled maps, prefabs, audio, UI, saves, localisation, particles, materials, 2D lighting and shadows, render passes, time of day, weather and seasons, debug overlay |
 | `ember-desktop` | The LWJGL3 desktop launcher helpers, logging, crash logs, Construo packaging |
 | `ember-android` | The Android launcher base class and platform wiring |
 | `ember-devtools` | Hot reload and Dear ImGui dev tools (desktop dev builds only) |
@@ -41,7 +41,7 @@ This wiki is the developer handbook. It has four parts:
 | `kit-bullets` | Thousands of bullets, JSON patterns, grazing, bullet clearing |
 | `kit-novel` | Visual novels on Ink: staging tags, reader features, save anywhere, gallery |
 
-Seven demos show the kits in real games and measure the engine:
+Eight demos show the kits in real games, show features and measure the engine:
 
 | Demo | Kits | What it is |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ Seven demos show the kits in real games and measure the engine:
 | `demos/demo-novel` | novel, common | "Kero and the Lost Cherries": one chapter with two endings |
 | `demos/demo-physics-platformer` | platformer (on Box2D), common | Three lit levels with crates, seesaws, rope bridges, water, breakables, post-processing and materials ([guide](Guide-Physics-Platformer)) |
 | `demos/demo-stress-lab` | bullets (and Box2D) | Seven stress scenes (physics, lit physics, sprites, bullets, particles, all at once, ECS) with a ramp to the 60 fps boundary ([results](Performance-and-Stress-Lab)) |
+| `demos/demo-climate` | — | One meadow under the clock, weather and seasons: day and night, rain, storms, snow, fog, wind, seasonal tiles and trees ([Climate](Climate-Day-Weather-Seasons)) |
 | `demos/demo-gold-in-shadows` | top-down (vision), bullets, common | A port of a finished libGDX game: three levels in a field of view and fog, four creatures, a campaign ([guide](Guide-Gold-in-Shadows)) |
 
 ## Conventions in this wiki

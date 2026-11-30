@@ -1,0 +1,8 @@
+{"version": 1, "minutesPerSecond": 6,
+ "seasons": [{"name": "spring", "days": 7, "sunrise": "06:00", "sunset": "20:00"},
+             {"name": "summer", "days": 7, "sunrise": "05:30", "sunset": "21:00"},
+             {"name": "autumn", "days": 7, "sunrise": "06:30", "sunset": "19:00"},
+             {"name": "winter", "days": 7, "sunrise": "07:30", "sunset": "17:00"}],
+ "weekdays": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+ "start": {"year": 1, "season": "spring", "day": 1, "time": "06:00"},
+ "special": [{"id": "harvest_fair", "season": "autumn", "day": 4, "weather": "clear"}]}

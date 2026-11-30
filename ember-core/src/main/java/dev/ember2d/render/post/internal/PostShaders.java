@@ -84,7 +84,8 @@ public final class PostShaders {
             """;
 
     /**
-     * Chromatic aberration, colour grading (exposure, contrast, saturation, temperature, tint, optional LUT strip
+     * Chromatic aberration, fog (F-039: towards a colour, with drifting value noise and a height falloff), colour
+     * grading (exposure, contrast, saturation, temperature, tint, optional LUT strip
      * of 16 cells of 16x16), vignette and film grain in one pass; neutral uniforms leave the image unchanged.
      */
     public static final String GRADE = HEAD + """
@@ -104,6 +105,21 @@ public final class PostShaders {
             uniform float u_grainSize;
             uniform vec2 u_resolution;
             uniform float u_time;
+            uniform float u_fog;
+            uniform vec3 u_fogColor;
+            uniform float u_fogScale;
+            uniform vec2 u_fogDrift;
+            uniform float u_fogHeight;
+            float hash21(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+            }
+            float noise2(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+                        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+            }
             vec3 lut(vec3 c) {
                 float b = clamp(c.b, 0.0, 1.0) * 15.0;
                 float b0 = floor(b);
@@ -119,6 +135,12 @@ public final class PostShaders {
                 vec2 off = (uv - 0.5) * u_aberration;
                 vec4 base = texture2D(u_texture, uv);
                 vec3 c = vec3(texture2D(u_texture, uv + off).r, base.g, texture2D(u_texture, uv - off).b);
+                if (u_fog > 0.0) {
+                    vec2 p = vec2(uv.x * u_aspect, uv.y) - u_fogDrift * u_time;
+                    float n = 0.65 * noise2(p * u_fogScale) + 0.35 * noise2(p * u_fogScale * 2.3 + 7.1);
+                    float h = u_fogHeight >= 1.0 ? 1.0 : 1.0 - smoothstep(u_fogHeight * 0.5, u_fogHeight, uv.y);
+                    c = mix(c, u_fogColor, clamp(u_fog * h * mix(0.55, 1.0, n), 0.0, 1.0));
+                }
                 c *= u_exposure;
                 c = (c - 0.5) * u_contrast + 0.5;
                 float grey = dot(c, vec3(0.299, 0.587, 0.114));

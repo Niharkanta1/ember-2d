@@ -25,6 +25,14 @@ public final class DirectionalLight {
     public int shadowLayers = 1;
     /** Height of the sun above the surface for normal-mapped lighting (0 = grazing, 1 = straight down). */
     public float elevation = 0.6f;
+    /**
+     * Cloud shadows (F-039): 0 none, 1 the light fully blocked under the thickest clouds. Soft noise patches in world
+     * space, {@link #cloudScale} world units across, moved by {@link #cloudOffsetX} and {@link #cloudOffsetY}.
+     */
+    public float cloudShadows;
+    public float cloudScale = 12f;
+    public float cloudOffsetX;
+    public float cloudOffsetY;
 
     /** Copies every field of {@code other}. */
     public void set(DirectionalLight other) {
@@ -37,5 +45,9 @@ public final class DirectionalLight {
         sourceSpread = other.sourceSpread;
         shadowLayers = other.shadowLayers;
         elevation = other.elevation;
+        cloudShadows = other.cloudShadows;
+        cloudScale = other.cloudScale;
+        cloudOffsetX = other.cloudOffsetX;
+        cloudOffsetY = other.cloudOffsetY;
     }
 }

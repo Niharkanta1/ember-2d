@@ -56,7 +56,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `kit-platformer-box2d` | Bridge | No | The platformer kit moved by Box2D: `Box2dMotor` (F-032, ADR-024). |
 | `kit-topdown` | Genre kit | No | Top-down movement plus `shooter` and `rpg` packages (F-016, F-017). |
 | `kit-novel` | Genre kit | No | Visual novel staging, reader features and saves on top of Ink (F-023). |
-| `demos/demo-*` | Demo | — | `demo-platformer`, `demo-shooter` (with a bullet-hell boss stage), `demo-rpg`, `demo-novel`; each doubles as a project template. |
+| `demos/demo-*` | Demo | — | `demo-platformer`, `demo-shooter` (with a bullet-hell boss stage), `demo-rpg`, `demo-novel`; each doubles as a project template. Feature demos: `demo-gold-in-shadows`, `demo-physics-platformer`, `demo-stress-lab`, `demo-climate` (F-039). |
 
 ## Packages in `ember-core`
 Base package `dev.ember2d` (chosen in I-000). Package names in the documents are written in short form: `ember.core` means `dev.ember2d.core`, and so on.
@@ -83,6 +83,7 @@ Base package `dev.ember2d` (chosen in I-000). Package names in the documents are
 | `ember.particles` | Wrapper over libGDX `ParticleEffect` | F-014 |
 | `ember.i18n` | Localisation: string tables per language, the language setting, localised asset IDs | F-025 |
 | `ember.light` | 2D lighting: lightmap, ambient, point, spot and directional lights, occluders and shadows; built on render passes | F-031 |
+| `ember.climate` | Time of day, weather and seasons: game clock and calendar with its events (I-1100), sky and daylight with `SkyGrade` (I-1110; the lighting bridge `SkyLighting` is in `ember.light`), weather with its forecast (I-1120), precipitation, fog, wind and cloud-shadow bridges (I-1130), seasonal tiles and sprites (I-1140) | F-039 |
 
 ## Dependency rules
 Enforced by ArchUnit tests that run in CI (`ember-core/src/test/.../ArchitectureTest`).
@@ -91,8 +92,8 @@ Enforced by ArchUnit tests that run in CI (`ember-core/src/test/.../Architecture
 2. `ember.event`, `ember.ecs`, `ember.assets`, `ember.input` depend only on `ember.core` (and `ember.event`).
 3. `ember.render`, `ember.camera`, `ember.animation`, `ember.collision`, `ember.audio`, `ember.ui`, `ember.particles`, `ember.debug`, `ember.i18n` (I-440) depend only on packages in rules 1–2 (`ember.render` may use `ember.camera`; `ember.ui` may use `ember.render`; `ember.collision` may use `ember.debug` and `ember.render` for its debug view, I-120; `ember.animation` may use `ember.render` to write `Sprite` frames, I-130; `ember.particles` may use `ember.render` to draw in a render layer, I-510).
 4. `ember.tilemap` may depend on `render` and `collision`. `ember.scene`, `ember.data` and `ember.save` may depend on anything in `ember-core` except `ember.app`.
-4b. `ember.light` (F-031, ADR-023) may depend on rules 1–2 and on `render`, `camera`, `collision`, `tilemap` and `data`; no engine package except `ember.app` depends on it. Approved for F-039 (not yet implemented): `ember.light` may also depend on `ember.climate` (the `SkyLighting` bridge).
-4c. Approved for F-039 (not yet implemented): `ember.climate` may depend on rules 1–2 and on `assets`, `data`, `save`, `render`, `tilemap` and `audio`; no engine package except `ember.app` and `ember.light` depends on it.
+4b. `ember.light` (F-031, ADR-023) may depend on rules 1–2 and on `render`, `camera`, `collision`, `tilemap` and `data`; no engine package except `ember.app` depends on it. Since F-039 (I-1100): `ember.light` may also depend on `ember.climate` (for the `SkyLighting` bridge, I-1110).
+4c. Since F-039 (I-1100): `ember.climate` may depend on rules 1–2 and on `assets`, `data`, `save`, `render`, `tilemap` and `audio`; no engine package except `ember.app` and `ember.light` depends on it.
 4a. `ember.app` is the composition root (ADR-022): it may depend on every package; no other engine package depends on it.
 5. No engine package names a genre concept (`jump`, `weapon`, `quest`, `inventory`, `bullet`…).
 6. **Shared kits** (`kit-common`, `kit-bullets`; approved, not yet created: `kit-ai`, `kit-procgen`) depend only on `ember-core`; `kit-bullets` and `kit-ai` may also use `kit-common` (ADR-025, ADR-026).

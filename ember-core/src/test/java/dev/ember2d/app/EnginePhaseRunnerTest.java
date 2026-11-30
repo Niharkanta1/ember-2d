@@ -125,4 +125,22 @@ class EnginePhaseRunnerTest {
         assertThat(trace).containsExactly("INPUT", "jump", "FIXED", "jump", "FIXED", "UPDATE", "jump", "LATE", "jump",
                 "RENDER", "jump");
     }
+
+    @Test
+    void theClimateRunsAfterTimersAndTweensAndBeforeTheUpdateSystems() {
+        List<String> order = new ArrayList<>();
+        EnginePhaseRunner runner = new EnginePhaseRunner(timers, new Tweens(time), bus, input, () -> { }, () -> { },
+                () -> { }, phase -> {
+                    if (phase == Phase.UPDATE) {
+                        order.add("systems");
+                    }
+                });
+        runner.setBeforeUpdateSystems(() -> order.add("climate"));
+        timers.after(0f, () -> order.add("timer"));
+        GameLoop own = new GameLoop(() -> FRAME, time, runner, 5);
+
+        own.frame();
+
+        assertThat(order).containsExactly("timer", "climate", "systems");
+    }
 }

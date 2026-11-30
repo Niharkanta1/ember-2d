@@ -80,6 +80,7 @@ Open the panels from the **Panels** menu:
 | Events | the last 200 events, filterable |
 | Assets | every asset with **Reload**, the reload history and the last error |
 | Post | post-processing on or off; each effect on or off with its amount and main fields ([Post-Processing](Post-Processing)) |
+| Climate | (games with a climate) the F3 climate line; time-of-day slider, clock speed, real time, next day; season and weather pickers (forced or the forecast); today's and tomorrow's forecast; indoors ([Climate](Climate-Day-Weather-Seasons)) |
 | Lighting | the scene's lighting stats; lighting on or off; ambient colour and intensity; the sun's intensity and angle; light radii and occluder outlines drawn over the game (with F3 on) ([Lighting and Atmosphere](Lighting-and-Atmosphere)) |
 
 While a panel has focus, the game doesn't see that input. `ember-devtools` is refused in release packaging (`verifyReleaseClasspath`) and doesn't exist on Android.

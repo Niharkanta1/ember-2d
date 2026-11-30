@@ -269,7 +269,7 @@ public final class TiledTypes {
             case STRING -> new JsonValue((String) value);
             case ENUM -> new JsonValue(((Enum<?>) value).name());
             case COLOR -> new JsonValue(tiledColor((Color) value));
-            case VECTOR2, RECTANGLE, FLOATS, ENTITY_REF, MATERIAL_PARAMS -> null;
+            case VECTOR2, RECTANGLE, FLOATS, ENTITY_REF, MATERIAL_PARAMS, STRING_MAP -> null;
         };
     }
 

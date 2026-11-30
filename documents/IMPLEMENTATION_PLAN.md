@@ -152,9 +152,16 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 **Approved 2026-11-30 (specs Ready with recorded decisions; ADR-025, ADR-026). Not started: development is deferred
 until the developer starts it.** Order: F-039 first, then F-038 (its schedules need F-039's clock); F-040 is independent
 (wave function collapse, I-1250, after the other generators):
-- **F-039 Time of day, weather and seasons** — I-1100 clock and calendar; I-1110 sky and daylight; I-1120 weather;
-  I-1130 precipitation, lightning, fog, wind; I-1140 seasons; I-1150 extraction of the physics platformer's weather and
-  the RPG demo; I-1160 measurements and docs
+- **F-039 Time of day, weather and seasons** — I-1100 clock and calendar (done 2026-11-30: `ember.climate` with
+  `Climate`, `GameClock`, `Calendar`, the clock events, saves, real-time mode, the F3 line and rule 4c; details in
+  F-039's change notes); I-1110 sky and daylight (done 2026-11-30: `Sky`, `SkyLighting`, `SkyGrade`, indoors); I-1120 weather (done 2026-11-30: `Weather`, `WeatherType`,
+  the forecast, transitions, published values, ambience loops through the new `Audio.loop`); I-1130 effects (done 2026-11-30:
+  `PrecipitationLayer`, lightning flash, thunder and bolt, the `Fog` grading effect, wind on swaying sprites, cloud
+  shadows); I-1140 seasons (done 2026-11-30: `SeasonalTiles`, `Seasonal`, `SeasonalSystem`, map fields in
+  prefabs); I-1150 demo (done 2026-11-30, changed by the developer: a new small demo `demo-climate` instead of the
+  RPG demo and the physics platformer extraction, which are not done; the dev-tools Climate panel); I-1160
+  measurements and docs (done 2026-11-30: the demo's Heavy mode instead of a Stress Lab option, F-039's measured
+  results, guide chapter `06-climate.md` approved 2026-11-30, wiki page Climate-Day-Weather-Seasons)
 - **F-038 AI behaviours** (ADR-025; includes a `Throwable` weapon kind in `kit-topdown`) — I-1000 `kit-ai` core; I-1010 behaviour trees; I-1020 utility AI; I-1030 squads
   and debug view; I-1040 top-down tactics and the Gold in Shadows extraction; I-1050 squad scene; I-1060 schedules;
   I-1070 village scene; I-1080 Stress Lab AI crowd and docs

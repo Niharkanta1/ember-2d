@@ -79,4 +79,14 @@ class EngineConfigTest {
         config.devMode = false;
         assertThatCode(config::validate).as("ignored outside dev builds").doesNotThrowAnyException();
     }
+
+    @Test
+    void climateIsOffOrAPrefix() {
+        EngineConfig config = new EngineConfig();
+        config.climate = "climate";
+        config.validate();
+        config.climate = " ";
+        assertThat(catchThrowableOfType(EngineConfigException.class, config::validate).problems()).containsExactly(
+                "climate must be null or an asset ID prefix such as \"climate\" (was \" \")");
+    }
 }

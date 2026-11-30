@@ -55,6 +55,8 @@ public final class SpriteRenderSystem extends EntitySystem {
     private Material active;
     private boolean activePerSprite;
     private final com.badlogic.gdx.graphics.g2d.Sprite quad = new com.badlogic.gdx.graphics.g2d.Sprite();
+    private float windScale = 1f;
+    private float windLean;
 
     public SpriteRenderSystem(World world, Renderer renderer, Assets assets, Time time) {
         super(Phase.RENDER, world.family(Transform.class, Sprite.class));
@@ -64,6 +66,30 @@ public final class SpriteRenderSystem extends EntitySystem {
         if (assets != null) {
             renderer.materialLibrary().setAssets(assets);
         }
+    }
+
+    /**
+     * The wind on {@code material.wind} sprites (F-039; the climate drives it with {@code climate.attachWind}):
+     * {@code scale} multiplies how far they sway (1 = as set on the sprite), {@code lean} bends their tops
+     * steadily, -1 (left) to 1 (right), times their sway strength.
+     *
+     * @throws IllegalArgumentException for a negative or non-finite scale, or a lean outside -1..1
+     */
+    public void setWind(float scale, float lean) {
+        if (!(scale >= 0f) || Float.isInfinite(scale) || !(lean >= -1f && lean <= 1f)) {
+            throw new IllegalArgumentException("Wind scale must be finite and >= 0, lean -1 to 1 (was " + scale + ", "
+                    + lean + ")");
+        }
+        windScale = scale;
+        windLean = lean;
+    }
+
+    public float windScale() {
+        return windScale;
+    }
+
+    public float windLean() {
+        return windLean;
     }
 
     /** Adds content drawn before the sprites of each layer (no effect if already added). */
@@ -349,7 +375,7 @@ public final class SpriteRenderSystem extends EntitySystem {
         float speed = sprite.params.get("u_speed", m.defaultFloat("u_speed"));
         float phase = sprite.params.get("u_phase", m.defaultFloat("u_phase"));
         float t = (float) time.elapsed();
-        float sway = strength * h * transform.scale.y
+        float sway = strength * h * transform.scale.y * windLean * 2f + strength * windScale * h * transform.scale.y
                 * (MathUtils.sin(t * speed + phase * MathUtils.PI2 + x * 0.35f)
                 + 0.35f * MathUtils.sin(t * speed * 2.3f + phase * 4f));
         float[] v = quad.getVertices();

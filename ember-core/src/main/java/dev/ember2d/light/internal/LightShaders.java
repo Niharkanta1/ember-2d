@@ -143,9 +143,11 @@ public final class LightShaders {
             attribute float a_alpha;
             uniform mat4 u_proj;
             varying vec2 v_screen;
+            varying vec2 v_world;
             void main() {
                 gl_Position = u_proj * vec4(a_position, 0.0, 1.0);
                 v_screen = gl_Position.xy * 0.5 + 0.5;
+                v_world = a_position;
             }
             """;
 
@@ -154,12 +156,31 @@ public final class LightShaders {
             precision mediump float;
             #endif
             varying vec2 v_screen;
+            varying vec2 v_world;
             uniform vec3 u_color;
             uniform vec3 u_dir;
             uniform float u_normals;
             uniform sampler2D u_normalMap;
+            uniform float u_cloud;
+            uniform float u_cloudScale;
+            uniform vec2 u_cloudOffset;
+            float hash21(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+            }
+            float noise2(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+                        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+            }
             void main() {
                 float a = 1.0;
+                if (u_cloud > 0.0) {
+                    vec2 p = (v_world + u_cloudOffset) / u_cloudScale;
+                    float n = 0.65 * noise2(p) + 0.35 * noise2(p * 2.1 + 3.7);
+                    a *= 1.0 - u_cloud * smoothstep(0.45, 0.7, n);
+                }
                 if (u_normals > 0.5) {
                     vec4 nbuf = texture2D(u_normalMap, v_screen);
                     vec2 nxy = nbuf.rg * 2.0 - 1.0;

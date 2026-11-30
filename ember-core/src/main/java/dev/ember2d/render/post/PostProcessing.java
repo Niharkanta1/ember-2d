@@ -100,6 +100,7 @@ public final class PostProcessing {
                 case "Bloom" -> new Bloom();
                 case "ColorGrade" -> new ColorGrade();
                 case "Vignette" -> new Vignette();
+                case "Fog" -> new Fog();
                 case "GodRays" -> new GodRays();
                 case "ChromaticAberration" -> new ChromaticAberration();
                 case "FilmGrain" -> new FilmGrain();

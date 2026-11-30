@@ -6,7 +6,7 @@ import dev.ember2d.core.PublicApi;
 import dev.ember2d.render.post.internal.GradePass;
 
 /**
- * An effect the chain merges into one grading pass with its neighbours (F-034): {@link ColorGrade}, {@link Vignette},
+ * An effect the chain merges into one grading pass with its neighbours (F-034): {@link Fog} (F-039), {@link ColorGrade}, {@link Vignette},
  * {@link ChromaticAberration} and {@link FilmGrain}. Adjacent ones on the same stage cost one full-screen pass
  * together; inside the pass the order is fixed (aberration, grade, vignette, grain).
  */

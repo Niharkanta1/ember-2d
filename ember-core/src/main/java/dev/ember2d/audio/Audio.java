@@ -36,6 +36,22 @@ public interface Audio {
     /** Stops every playing instance of a sound. */
     void stop(String soundId);
 
+    /**
+     * Starts a sound looping until {@link #stopLoop(long)}, for ambience such as rain (F-039). Its volume can change
+     * while it plays; it follows the master and sfx volumes, and pauses while the app is suspended.
+     *
+     * @param volume 0..1, times the master and sfx volumes
+     * @return a handle for {@link #setLoopVolume} and {@link #stopLoop} (never -1, also when the sound is silent)
+     * @throws IllegalArgumentException for an unknown sound ID
+     */
+    long loop(String soundId, float volume);
+
+    /** Changes a loop's volume (0..1); an unknown or stopped handle is ignored. */
+    void setLoopVolume(long handle, float volume);
+
+    /** Stops a loop; an unknown or stopped handle is ignored. */
+    void stopLoop(long handle);
+
     /** At most this many instances of the sound at once; a new one stops the oldest. 0 = no limit. */
     void setLimit(String soundId, int maxInstances);
 

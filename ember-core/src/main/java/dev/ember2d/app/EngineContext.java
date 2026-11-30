@@ -4,6 +4,8 @@ import com.badlogic.gdx.utils.Disposable;
 import dev.ember2d.assets.Assets;
 import dev.ember2d.audio.Audio;
 import dev.ember2d.audio.internal.GdxAudio;
+import dev.ember2d.climate.Climate;
+import dev.ember2d.climate.ClimateSettings;
 import dev.ember2d.save.SaveResult;
 import dev.ember2d.i18n.Strings;
 import dev.ember2d.save.SaveStore;
@@ -67,12 +69,14 @@ public final class EngineContext {
     private final SaveStore saves;
     private final WorldFlags flags;
     private final Strings strings;
+    private final Climate climate;
     private final Map<Class<?>, Object> services;
     private final List<Object> instancesInOrder;
 
     private EngineContext(EngineConfig config, TimeState time, Timers timers, Tweens tweens, DefaultEventBus events,
             DefaultInput input, Assets assets, PrefabLibrary prefabs, Renderer renderer, SceneManager scenes,
-            DebugOverlay debug, Audio audio, SaveStore saves, WorldFlags flags, Strings strings, Map<Class<?>, Object> services) {
+            DebugOverlay debug, Audio audio, SaveStore saves, WorldFlags flags, Strings strings, Climate climate,
+            Map<Class<?>, Object> services) {
         this.config = config;
         this.time = time;
         this.timers = timers;
@@ -88,6 +92,7 @@ public final class EngineContext {
         this.saves = saves;
         this.flags = flags;
         this.strings = strings;
+        this.climate = climate;
         this.services = Collections.unmodifiableMap(new LinkedHashMap<>(services));
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         List<Object> ordered = new ArrayList<>();
@@ -196,6 +201,25 @@ public final class EngineContext {
                     + "Builder.assets(...)");
         }
         return strings;
+    }
+
+    /**
+     * Time of day, weather and seasons (F-039).
+     *
+     * @throws IllegalStateException if {@link EngineConfig#climate} is null (the climate is off) or the context has
+     *     no assets
+     */
+    public Climate climate() {
+        if (climate == null) {
+            throw new IllegalStateException("The climate is off: set EngineConfig.climate to the prefix of its data "
+                    + "(for example \"climate\" for the asset climate.calendar)");
+        }
+        return climate;
+    }
+
+    /** True when the climate is on ({@link EngineConfig#climate} set and assets present). */
+    public boolean hasClimate() {
+        return climate != null;
     }
 
     /** The world flags of this play-through (F-013, I-430); save them into a slot with {@code flags().save(data)}. */
@@ -307,6 +331,9 @@ public final class EngineContext {
             if (config.components != null) {
                 config.components.register(components);
             }
+            if (config.climate != null && !components.contains("Seasonal")) {
+                dev.ember2d.climate.ClimateKit.register(components);   // F-039, unless the game did (keep rules)
+            }
             this.scenes = new SceneManager(time, events, config.devMode);
             this.debug = new DebugOverlay(config.devMode || config.debugOverlayInRelease, config.debugOverlayVisibleAtStart);
         }
@@ -394,6 +421,8 @@ public final class EngineContext {
                             : new FileSaveStore(new MemorySaveFiles(), config.saveSlots, config.saveVersion,
                                     System::currentTimeMillis), flags,
                     assets == null ? null : new Strings(assets, events, config.defaultLanguage, config.devMode),
+                    assets == null || config.climate == null ? null
+                            : new Climate(ClimateSettings.fromPrefix(config.climate), assets, events, time, sound),
                     services);
             scenes.attach(context);
             return context;

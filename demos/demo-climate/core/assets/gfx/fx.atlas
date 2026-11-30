@@ -1,0 +1,15 @@
+fx.png
+size: 64,64
+format: RGBA8888
+filter: Nearest,Nearest
+repeat: none
+drop
+  bounds: 0,0,1,6
+flake
+  bounds: 2,0,3,3
+hail
+  bounds: 6,0,2,2
+splash
+  bounds: 9,0,5,2
+bolt
+  bounds: 0,8,12,48

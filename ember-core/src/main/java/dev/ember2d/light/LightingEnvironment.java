@@ -89,6 +89,7 @@ public final class LightingEnvironment {
         sun.shadowLength = MathUtils.lerp(from.sun.shadowLength, to.sun.shadowLength, t);
         sun.sourceSpread = MathUtils.lerp(from.sun.sourceSpread, to.sun.sourceSpread, t);
         sun.elevation = MathUtils.lerp(from.sun.elevation, to.sun.elevation, t);
+        sun.cloudShadows = MathUtils.lerp(from.sun.cloudShadows, to.sun.cloudShadows, t);
         if (t >= 1f) {
             duration = 0f;
             enabled = to.enabled;

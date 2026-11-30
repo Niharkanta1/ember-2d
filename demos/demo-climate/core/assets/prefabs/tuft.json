@@ -1,0 +1,6 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {"regionId": "tex.grass", "origin": [8, 0], "z": -0.5, "materialId": "material.wind"}
+ }
+}

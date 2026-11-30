@@ -82,6 +82,9 @@ final class Panels {
         if (state.postOpen.get()) {
             post();
         }
+        if (state.climateOpen.get() && state.context.hasClimate()) {
+            climate();
+        }
     }
 
     private void menuBar() {
@@ -97,6 +100,9 @@ final class Panels {
                 ImGui.menuItem("Assets", "", state.assetsOpen);
                 ImGui.menuItem("Lighting", "", state.lightingOpen);
                 ImGui.menuItem("Post", "", state.postOpen);
+                if (state.context.hasClimate()) {
+                    ImGui.menuItem("Climate", "", state.climateOpen);
+                }
                 ImGui.endMenu();
             }
             ImGui.textDisabled("F1 hides the dev tools");
@@ -402,6 +408,73 @@ final class Panels {
             ImGui.text("Fixed tick: " + time.fixedTick());
             ImGui.text("Dropped fixed steps: " + time.droppedFixedSteps());
             ImGui.text(String.format(Locale.ROOT, "Game time: %.2f s", time.elapsed()));
+        }
+        ImGui.end();
+    }
+
+    // ---- Climate (F-039) ----
+
+    private final ImInt weatherChoice = new ImInt();
+    private final ImInt seasonChoice = new ImInt();
+
+    private void climate() {
+        ImGui.setNextWindowPos(620, 30, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(330, 250, ImGuiCond.FirstUseEver);
+        if (ImGui.begin("Climate", state.climateOpen)) {
+            dev.ember2d.climate.Climate climate = state.context.climate();
+            dev.ember2d.climate.GameClock clock = climate.clock();
+            StringBuilder line = new StringBuilder();
+            climate.describe(line);
+            ImGui.textWrapped(line.toString());
+            f1[0] = clock.minuteOfDay() / 60f;
+            if (ImGui.sliderFloat("Time of day", f1, 0f, 23.99f, "%.2f h")) {
+                clock.set(clock.year(), clock.seasonIndex(), clock.day(), Math.min(1439.9f, f1[0] * 60f));
+            }
+            f1[0] = clock.speed();
+            if (ImGui.sliderFloat("Speed (min/s)", f1, 0f, 240f, "%.1f")) {
+                clock.setSpeed(f1[0]);
+            }
+            boolean real = clock.isRealTime();
+            if (ImGui.checkbox("Real time", real)) {
+                clock.setRealTime(!real);
+            }
+            ImGui.sameLine();
+            if (ImGui.button("Next day")) {
+                clock.skipTo(6, 0);
+            }
+            dev.ember2d.climate.Calendar calendar = clock.calendar();
+            String[] seasons = new String[calendar.seasonCount()];
+            for (int i = 0; i < seasons.length; i++) {
+                seasons[i] = calendar.seasonName(i);
+            }
+            seasonChoice.set(clock.seasonIndex());
+            if (ImGui.combo("Season", seasonChoice, seasons)) {
+                clock.set(clock.year(), seasonChoice.get(), 1, clock.minuteOfDay());
+            }
+            if (climate.hasWeather()) {
+                dev.ember2d.climate.Weather weather = climate.weather();
+                java.util.List<String> names = new java.util.ArrayList<>();
+                names.add("(forecast)");
+                for (String n : new String[] {"clear", "cloudy", "rain", "storm", "snow", "fog", "windy"}) {
+                    if (weather.type(n) != null) {
+                        names.add(n);
+                    }
+                }
+                weatherChoice.set(weather.forced() == null ? 0 : Math.max(0, names.indexOf(weather.forced())));
+                if (ImGui.combo("Weather", weatherChoice, names.toArray(new String[0]))) {
+                    if (weatherChoice.get() == 0) {
+                        weather.release();
+                    } else {
+                        weather.force(names.get(weatherChoice.get()), 5f);
+                    }
+                }
+                ImGui.text(String.format(Locale.ROOT, "Today %s, tomorrow %s", weather.forecast(clock.dayIndex()),
+                        weather.forecast(clock.dayIndex() + 1)));
+            }
+            boolean indoors = climate.isIndoors();
+            if (ImGui.checkbox("Indoors", indoors)) {
+                climate.setIndoors(!indoors, 0.3f);
+            }
         }
         ImGui.end();
     }

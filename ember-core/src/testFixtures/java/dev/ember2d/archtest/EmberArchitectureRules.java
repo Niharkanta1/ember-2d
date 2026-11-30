@@ -60,11 +60,14 @@ public final class EmberArchitectureRules {
             "render", "camera", "animation", "collision", "audio", "ui", "particles", "debug", "i18n");
     private static final List<String> TIER_4 = List.of("tilemap");
     private static final List<String> TIER_5 = List.of("scene", "data", "save", "light");
+    /** Time of day, weather and seasons (F-039, rule 4c): only ember.app and ember.light may depend on it. */
+    private static final List<String> TIER_CLIMATE = List.of("climate");
     /** Composition root (ADR-022): may depend on everything; nothing depends on it. */
     private static final List<String> TIER_APP = List.of("app");
 
     /** Every documented engine package in ember-core, in tier order. */
-    public static final List<String> ENGINE_PACKAGES = concat(TIER_1, TIER_2, TIER_3, TIER_4, TIER_5, TIER_APP);
+    public static final List<String> ENGINE_PACKAGES = concat(TIER_1, TIER_2, TIER_3, TIER_4, TIER_5, TIER_CLIMATE,
+            TIER_APP);
 
     private static final Pattern WORD_BOUNDARY =
             Pattern.compile("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[_$]");
@@ -130,7 +133,12 @@ public final class EmberArchitectureRules {
         }
         // Lighting (F-031, ADR-023): draws through render passes, adapts collision and tile geometry, registers its
         // components; nothing in the engine depends on it.
-        allowed.put("light", concat(TIER_1, TIER_2, List.of("render", "camera", "collision", "tilemap", "data")));
+        // F-039 extends rule 4b: the SkyLighting bridge lets lighting read the climate.
+        allowed.put("light", concat(TIER_1, TIER_2,
+                List.of("render", "camera", "collision", "tilemap", "data", "climate")));
+        // Rule 4c (F-039): the climate reads data and saves, draws in layers and post effects, swaps tiles, plays
+        // loops; nothing but ember.app and ember.light depends on it (belowApp does not include it).
+        allowed.put("climate", concat(TIER_1, TIER_2, List.of("data", "save", "render", "tilemap", "audio")));
         allowed.put("app", ENGINE_PACKAGES);
         return allowed;
     }

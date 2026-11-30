@@ -15,7 +15,7 @@ import java.util.Objects;
  *   <li>{@code INPUT}: advance asset loading, start the event frame, apply input events, then systems.</li>
  *   <li>{@code FIXED}: systems, then flush queued events (once per fixed step), with the input's fixed-step
  *       edges active.</li>
- *   <li>{@code UPDATE}: timers, tweens, systems, then flush.</li>
+ *   <li>{@code UPDATE}: timers, tweens, the climate (F-039, when on), systems, then flush.</li>
  *   <li>{@code LATE}: systems, then flush.</li>
  *   <li>{@code RENDER}: begin the world pass, systems, end the world pass (scale to the window). Without a
  *       renderer (headless) only the systems run.</li>
@@ -33,6 +33,7 @@ final class EnginePhaseRunner implements PhaseRunner {
     private final Runnable assetLoading;
     private final Runnable beginRender;
     private final Runnable endRender;
+    private Runnable beforeUpdateSystems = () -> { };
 
     EnginePhaseRunner(Timers timers, Tweens tweens, DefaultEventBus events, DefaultInput input, Runnable assetLoading,
             Runnable beginRender, Runnable endRender, PhaseRunner systems) {
@@ -44,6 +45,11 @@ final class EnginePhaseRunner implements PhaseRunner {
         this.assetLoading = Objects.requireNonNull(assetLoading, "assetLoading");
         this.beginRender = Objects.requireNonNull(beginRender, "beginRender");
         this.endRender = Objects.requireNonNull(endRender, "endRender");
+    }
+
+    /** Engine work after timers and tweens and before the {@code UPDATE} systems (the climate, F-039). */
+    void setBeforeUpdateSystems(Runnable work) {
+        beforeUpdateSystems = Objects.requireNonNull(work, "work");
     }
 
     @Override
@@ -71,6 +77,7 @@ final class EnginePhaseRunner implements PhaseRunner {
             case UPDATE -> {
                 timers.update();
                 tweens.update();
+                beforeUpdateSystems.run();
                 systems.run(phase);
                 events.flush();
             }

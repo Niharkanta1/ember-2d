@@ -14,9 +14,11 @@ import dev.ember2d.assets.internal.AssetManifest;
 import dev.ember2d.assets.internal.GdxAssets;
 import dev.ember2d.audio.internal.GdxAudio;
 import dev.ember2d.camera.CameraRig;
+import dev.ember2d.climate.Climate;
 import dev.ember2d.core.Log;
 import dev.ember2d.core.Phase;
 import dev.ember2d.core.PublicApi;
+import dev.ember2d.core.Time;
 import dev.ember2d.core.internal.GameLoop;
 import dev.ember2d.core.internal.GdxClock;
 import dev.ember2d.debug.DebugOverlay;
@@ -188,6 +190,11 @@ public class EmberGame implements ApplicationListener {
         }
         EnginePhaseRunner phases = new EnginePhaseRunner(context.timers(), context.tweens(), builder.eventBus(), input,
                 this::updateAssets, this::beginRender, this::endRender, context.scenes()::runPhase);
+        if (context.hasClimate()) {
+            Climate climate = context.climate();
+            Time time = context.time();
+            phases.setBeforeUpdateSystems(() -> climate.update(time.delta()));
+        }
         loop = new GameLoop(new GdxClock(), builder.timeState(), phases, config.maxCatchUpSteps);
         if (config.firstScene != null) {
             context.scenes().push(Objects.requireNonNull(config.firstScene.get(), "EngineConfig.firstScene returned null"));
@@ -250,6 +257,12 @@ public class EmberGame implements ApplicationListener {
             debugLine.setLength(0);
             if (lightings.size > 0) {
                 lightings.first().describe(debugLine);   // F-031: the scene's lighting
+            }
+            if (context.hasClimate()) {   // F-039
+                if (debugLine.length() > 0) {
+                    debugLine.append('\n');
+                }
+                context.climate().describe(debugLine);
             }
             if (renderer != null && renderer.postPassesLastFrame() > 0) {   // F-034
                 if (debugLine.length() > 0) {
