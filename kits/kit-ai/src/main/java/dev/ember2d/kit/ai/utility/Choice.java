@@ -20,6 +20,11 @@ public final class Choice {
     float sinceSwitch;
     RandomXS128 random;
     String idleReason;
+    int forced = -1;
+    private final String[] log = new String[LOG_SIZE];
+    private int logCount;
+    /** Decisions kept in the log. */
+    public static final int LOG_SIZE = 16;
 
     public OptionScores scores() {
         return scores;
@@ -28,6 +33,26 @@ public final class Choice {
     /** The running option's name, or null. */
     public String current() {
         return set == null || current < 0 ? null : set.name(current);
+    }
+
+    /** The last decisions, oldest first ("12.30 s: fight -> flee (0.82)"). */
+    public java.util.List<String> log() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        int n = Math.min(logCount, LOG_SIZE);
+        for (int i = logCount - n; i < logCount; i++) {
+            out.add(log[i % LOG_SIZE]);
+        }
+        return out;
+    }
+
+    void record(String line) {
+        log[logCount % LOG_SIZE] = line;
+        logCount++;
+    }
+
+    /** The option forced from the debugger, or null. */
+    public String forced() {
+        return set == null || forced < 0 ? null : set.name(forced);
     }
 
     /** Why no option runs ("no option above 0"), or null. */

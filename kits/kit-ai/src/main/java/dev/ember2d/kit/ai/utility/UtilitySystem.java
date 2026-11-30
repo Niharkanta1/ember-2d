@@ -45,6 +45,30 @@ public final class UtilitySystem extends EntitySystem implements Thinker {
         this.seed = seed;
     }
 
+    /**
+     * Forces an agent's option (debugging), or back to scoring with null; takes effect at the agent's next decision.
+     *
+     * @throws IllegalArgumentException for an option its set does not have
+     */
+    public void force(int agent, String option) {
+        Choice c = world().get(agent, Choice.class);
+        if (c == null || c.set == null) {
+            throw new IllegalArgumentException("Agent " + agent + " has not chosen yet");
+        }
+        if (option == null) {
+            c.forced = -1;
+            return;
+        }
+        for (int i = 0; i < c.set.size(); i++) {
+            if (c.set.name(i).equals(option)) {
+                c.forced = i;
+                c.sinceSwitch = Float.MAX_VALUE;
+                return;
+            }
+        }
+        throw new IllegalArgumentException("No option \"" + option + "\" in " + c.set.id());
+    }
+
     // ---- the think rate --------------------------------------------------------------------------
 
     @Override
@@ -133,6 +157,9 @@ public final class UtilitySystem extends EntitySystem implements Thinker {
                 best = i;
             }
         }
+        if (best < 0 && c.forced >= 0) {
+            best = c.forced;
+        }
         if (best < 0) {
             if (c.current >= 0) {
                 leave(world, agent, c);
@@ -145,6 +172,9 @@ public final class UtilitySystem extends EntitySystem implements Thinker {
         c.idleReason = null;
         if (set.random > 0f) {
             best = pickNear(scores, best, set.random, c.random);
+        }
+        if (c.forced >= 0) {
+            best = c.forced;
         }
         if (c.current >= 0 && best != c.current && c.sinceSwitch < set.minSwitchSeconds && !set.urgent[best]) {
             return;   // committed for a while
@@ -213,6 +243,7 @@ public final class UtilitySystem extends EntitySystem implements Thinker {
     }
 
     private void enter(World world, int agent, Choice c, Behaviour b, int option) {
+        String from = c.current >= 0 ? c.set.name(c.current) : "-";
         if (c.current >= 0) {
             leave(world, agent, c);
         }
@@ -223,6 +254,7 @@ public final class UtilitySystem extends EntitySystem implements Thinker {
             }
             c.heldToken = token;
         }
+        c.record(Math.round(c.clock * 100f) / 100f + " s: " + from + " -> " + c.set.name(option) + " (" + Math.round(c.scores.scores[option] * 100f) / 100f + ")");
         c.current = option;
         c.currentRaw = c.scores.scores[option];
         c.sinceSwitch = 0f;

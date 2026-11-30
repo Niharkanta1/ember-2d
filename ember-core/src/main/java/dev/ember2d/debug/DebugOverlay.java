@@ -53,6 +53,14 @@ public final class DebugOverlay {
     private float passMs;
     /** An optional fifth line from a subsystem (lighting, F-031); empty hides it. */
     private final StringBuilder extra = new StringBuilder();
+    // world labels (F-038): text in one builder, per label x, y, start, end; drawn in screen space with the panel
+    private final StringBuilder labelText = new StringBuilder(256);
+    private final FloatArray labelData = new FloatArray(false, 32);
+    private final Array<Color> labelColors = new Array<>(false, 8);
+    private final Matrix4 lastWorld = new Matrix4();
+    private final com.badlogic.gdx.math.Vector3 project = new com.badlogic.gdx.math.Vector3();
+    private final StringBuilder labelLine = new StringBuilder(64);
+    private final Array<DebugPanel> panels = new Array<>(true, 4, DebugPanel[]::new);
 
     /**
      * @param available whether the overlay can be shown (dev mode, or allowed in release by config)
@@ -110,6 +118,47 @@ public final class DebugOverlay {
     }
 
     /**
+     * Writes a label at a world position for this frame (F-038: agents' options, for example), drawn with the panel's
+     * font at the screen position of that point. Several lines are separated by {@code '\n'}.
+     */
+    public void label(float x, float y, CharSequence text, Color color) {
+        if (!visible || text == null) {
+            return;
+        }
+        int start = labelText.length();
+        labelText.append(text);
+        labelData.add(x);
+        labelData.add(y);
+        labelData.add(start);
+        labelData.add(labelText.length());
+        labelColors.add(color);
+    }
+
+    /** Labels written this frame (tests). */
+    public int labelCount() {
+        return labelColors.size;
+    }
+
+    /**
+     * Adds a dev-tools panel (F-038): {@code ember-devtools} shows each added panel in its Panels menu; games and kits
+     * add theirs without the dev tools depending on them. Remove it when the scene ends.
+     */
+    public void addPanel(DebugPanel panel) {
+        if (!panels.contains(panel, true)) {
+            panels.add(panel);
+        }
+    }
+
+    public void removePanel(DebugPanel panel) {
+        panels.removeValue(panel, true);
+    }
+
+    /** The added panels, in order (dev tools). */
+    public Array<DebugPanel> panels() {
+        return panels;
+    }
+
+    /**
      * Engine hook, once per frame after the frame ran: feeds the metrics. Does nothing while hidden.
      *
      * @param frameSeconds real time since the previous frame
@@ -131,6 +180,9 @@ public final class DebugOverlay {
 
     public void recordFrame(float frameSeconds, long engineNanos, long fixedTick, long droppedTotal, int entityCount,
             int renderCallCount) {
+        labelText.setLength(0);   // labels live for one frame, also when nothing drew them (headless)
+        labelData.clear();
+        labelColors.clear();
         if (!visible) {
             return;
         }
@@ -162,6 +214,7 @@ public final class DebugOverlay {
 
     /** Engine hook: draws this frame's shapes with the world camera, then forgets them. */
     public void renderWorld(DebugCanvas canvas, Matrix4 worldProjection) {
+        lastWorld.set(worldProjection);
         if (!visible || shapeColors.size == 0) {
             shapeData.clear();
             shapeColors.clear();
@@ -203,7 +256,34 @@ public final class DebugOverlay {
         if (extra.length() > 0) {
             canvas.text(extra, PADDING, y - 4 * lineHeight, TEXT);
         }
+        renderLabels(canvas, screenWidth, screenHeight, lineHeight);
         canvas.endText();
+    }
+
+    private void renderLabels(DebugCanvas canvas, int screenWidth, int screenHeight, float lineHeight) {
+        float[] d = labelData.items;
+        for (int i = 0; i < labelColors.size; i++) {
+            int o = i * 4;
+            project.set(d[o], d[o + 1], 0f).prj(lastWorld);
+            float sx = (project.x + 1f) * 0.5f * screenWidth;
+            float sy = (project.y + 1f) * 0.5f * screenHeight;
+            int start = (int) d[o + 2];
+            int end = (int) d[o + 3];
+            float y = sy + lineHeight;
+            int from = start;
+            for (int k = start; k <= end; k++) {
+                if (k == end || labelText.charAt(k) == '\n') {
+                    labelLine.setLength(0);
+                    labelLine.append(labelText, from, k);
+                    canvas.text(labelLine, sx, y, labelColors.get(i));
+                    y -= lineHeight;
+                    from = k + 1;
+                }
+            }
+        }
+        labelText.setLength(0);
+        labelData.clear();
+        labelColors.clear();
     }
 
     /** The panel's text lines (tests and dev tools). */

@@ -1,7 +1,7 @@
 # F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
 
 - Status: In progress (approved by the developer 2026-11-30 with the recommended answers; decisions at the end).
-  I-1000 to I-1020 done 2026-11-30 (change notes at the end)
+  I-1000 to I-1030 done 2026-11-30 (change notes at the end)
 - Phase: 6 (adopted extras)
 - Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
   `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
@@ -439,3 +439,23 @@ final class SweepAction implements Action {
    the agent decides again in the same fixed step. Urgent options are scored every fixed step and preempt when they
    beat the running option's last score without its commitment bonus. Score 0 everywhere idles the agent with its
    tree cleared and `idleReason()` set. The variety pick and everything else are seeded per agent.
+
+## Change notes (I-1030, 2026-11-30)
+1. **Squads (`kit.ai.squad`):** `Squad` (component, `id`), `Squads(world, time)`: a fixed-step system and the
+   utility AI's `TokenGate`; `define(token, maxHolders, cooldownSeconds)` (the cooldown runs from each take; an
+   undefined token has no limit); `take/release/available/holders` by squad; dead holders free their tokens each step.
+   Shared memory: `report`, `threat`, `threatPoint`, `threatAge`, filled by `SquadSense` (after `SightSense`), which
+   writes `squad_threat`, `squad_point` and `squad_age`.
+2. **Engine (`ember.debug`):** `DebugOverlay.label(x, y, text, color)` writes world-anchored text for one frame
+   (drawn with the panel's font at the point's screen position; cleared at the end of each frame), and
+   `addPanel/removePanel/panels` with the new `DebugPanel` and `DebugPanelUi` interfaces: the dev tools list added
+   panels in their Panels menu and draw them with ImGui, so kits provide panels without the dev tools depending on
+   them. Labels use the world camera's projection over the whole window, so in letterboxed pixel-perfect windows they
+   can sit a few pixels off.
+3. **Debug (`kit.ai.debug`):** `AiDebugSystem(world, overlay)` (LATE): per agent the option and best three scores
+   ("take_cover 0.82 / shoot 0.61 / heal 0.12"), the running tree path (`Behaviour.describeRunning`), the sight cone,
+   a last-seen marker and lines to the point slots in `lineSlots` (default `cover_point`). `AiDebugPanel(world,
+   utility)`: agent list, live blackboard, force an option or score again, pause the brain, print the decision log.
+4. **Additions:** `Brain.paused` (thinking and the tree stop), `UtilitySystem.force(agent, option)`,
+   `Choice.log()` (last 16 decisions, "12.3 s: fight -> flee (0.82)") and `Choice.forced()`; `AiKit` also registers
+   `Behaviour` and `Squad`.

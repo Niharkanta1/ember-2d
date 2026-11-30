@@ -141,6 +141,9 @@ public final class ThinkSystem extends EntitySystem {
     /** Advances one agent; returns true if it thought. */
     private boolean step(int agent, float delta) {
         Brain brain = world().get(agent, Brain.class);
+        if (brain.paused) {
+            return false;
+        }
         Blackboard board = world().get(agent, Blackboard.class);
         if (!board.isBound() || board.boundLayout() != library.layout(board.layout)) {
             library.bind(board);

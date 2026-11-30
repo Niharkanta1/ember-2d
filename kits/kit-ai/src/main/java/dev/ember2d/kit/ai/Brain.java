@@ -16,6 +16,8 @@ public final class Brain {
     public String schedule;
     /** Thinks per second of game time. */
     public float thinkHz = 8f;
+    /** Stops thinking and the agent's behaviour tree (debugging: the dev tools' AI panel). */
+    public boolean paused;
 
     // runtime (ThinkSystem)
     boolean started;

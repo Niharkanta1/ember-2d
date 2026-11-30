@@ -85,6 +85,56 @@ final class Panels {
         if (state.climateOpen.get() && state.context.hasClimate()) {
             climate();
         }
+        gamePanels();
+    }
+
+    // ---- panels added by games and kits (F-038) ----
+
+    private final Map<dev.ember2d.debug.DebugPanel, imgui.type.ImBoolean> gameOpen = new java.util.IdentityHashMap<>();
+    private final Map<String, ImInt> listChoices = new HashMap<>();
+    private final dev.ember2d.debug.DebugPanelUi panelUi = new dev.ember2d.debug.DebugPanelUi() {
+        @Override
+        public void text(CharSequence line) {
+            ImGui.textUnformatted(line.toString());
+        }
+
+        @Override
+        public boolean button(String label) {
+            return ImGui.button(label);
+        }
+
+        @Override
+        public void sameLine() {
+            ImGui.sameLine();
+        }
+
+        @Override
+        public boolean checkbox(String label, boolean value) {
+            return ImGui.checkbox(label, value) != value;
+        }
+
+        @Override
+        public int list(String label, String[] items, int selected) {
+            ImInt choice = listChoices.computeIfAbsent(label, k -> new ImInt());
+            choice.set(selected);
+            ImGui.listBox(label, choice, items, Math.min(8, Math.max(1, items.length)));
+            return choice.get();
+        }
+    };
+
+    private void gamePanels() {
+        for (dev.ember2d.debug.DebugPanel panel : state.context.debug().panels()) {
+            imgui.type.ImBoolean open = gameOpen.computeIfAbsent(panel, p -> new imgui.type.ImBoolean(false));
+            if (!open.get()) {
+                continue;
+            }
+            ImGui.setNextWindowPos(640, 300, ImGuiCond.FirstUseEver);
+            ImGui.setNextWindowSize(360, 300, ImGuiCond.FirstUseEver);
+            if (ImGui.begin(panel.title(), open)) {
+                panel.build(panelUi);
+            }
+            ImGui.end();
+        }
     }
 
     private void menuBar() {
@@ -102,6 +152,10 @@ final class Panels {
                 ImGui.menuItem("Post", "", state.postOpen);
                 if (state.context.hasClimate()) {
                     ImGui.menuItem("Climate", "", state.climateOpen);
+                }
+                for (dev.ember2d.debug.DebugPanel panel : state.context.debug().panels()) {
+                    ImGui.menuItem(panel.title(), "",
+                            gameOpen.computeIfAbsent(panel, p -> new imgui.type.ImBoolean(false)));
                 }
                 ImGui.endMenu();
             }

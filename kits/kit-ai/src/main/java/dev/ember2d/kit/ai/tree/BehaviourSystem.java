@@ -53,6 +53,9 @@ public final class BehaviourSystem extends EntitySystem {
     @Override
     protected void process(int agent, float delta) {
         Behaviour b = world().get(agent, Behaviour.class);
+        if (world().has(agent, dev.ember2d.kit.ai.Brain.class) && world().get(agent, dev.ember2d.kit.ai.Brain.class).paused) {
+            return;
+        }
         Blackboard board = world().get(agent, Blackboard.class);
         if (!board.isBound()) {
             layouts.bind(board);

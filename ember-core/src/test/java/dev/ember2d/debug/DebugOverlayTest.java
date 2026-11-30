@@ -174,4 +174,44 @@ class DebugOverlayTest {
         assertThat(canvas.calls.get(5)).startsWith("text 6.0,654.0 entities");
         assertThat(canvas.calls.get(6)).isEqualTo("endText");
     }
+
+    @Test
+    void labelsAreDrawnAtTheScreenPositionOfTheirWorldPointThenForgotten() {
+        DebugOverlay overlay = new DebugOverlay(true, true);
+        overlay.label(5f, 5f, "fight\nshoot 0.80", Color.YELLOW);
+        assertThat(overlay.labelCount()).isEqualTo(1);
+        overlay.renderWorld(canvas, new Matrix4().setToOrtho2D(0f, 0f, 10f, 10f));
+        canvas.calls.clear();
+        overlay.renderPanel(canvas, 200, 100);
+        // the middle of the view is the middle of the window; two lines, one line height apart, above the point
+        assertThat(canvas.calls).contains("text 100.0,70.0 fight", "text 100.0,50.0 shoot 0.80");
+        assertThat(overlay.labelCount()).isZero();
+
+        DebugOverlay hidden = new DebugOverlay(true, false);
+        hidden.label(1f, 1f, "x", Color.WHITE);
+        assertThat(hidden.labelCount()).isZero();
+        overlay.label(1f, 1f, "y", Color.WHITE);
+        overlay.recordFrame(0.016f, 0L, 0L, 0L, 0, 0);
+        assertThat(overlay.labelCount()).as("one frame only, also when nothing drew them").isZero();
+    }
+
+    @Test
+    void panelsAreAddedOnceAndRemoved() {
+        DebugOverlay overlay = new DebugOverlay(true, false);
+        DebugPanel panel = new DebugPanel() {
+            @Override
+            public String title() {
+                return "Test";
+            }
+
+            @Override
+            public void build(DebugPanelUi ui) {
+            }
+        };
+        overlay.addPanel(panel);
+        overlay.addPanel(panel);
+        assertThat(overlay.panels().size).isEqualTo(1);
+        overlay.removePanel(panel);
+        assertThat(overlay.panels().size).isZero();
+    }
 }

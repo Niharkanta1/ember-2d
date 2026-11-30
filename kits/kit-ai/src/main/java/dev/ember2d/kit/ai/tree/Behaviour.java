@@ -46,4 +46,35 @@ public final class Behaviour {
     public BehaviourTree running() {
         return bound;
     }
+
+    /**
+     * Appends the path of running nodes from the root, "sequence > repeat > selector > action shoot", or nothing while
+     * no tree runs. For the debugger; allocation-free.
+     */
+    public void describeRunning(StringBuilder out) {
+        if (bound == null || ints.length == 0) {
+            return;
+        }
+        int node = 0;
+        boolean first = true;
+        while (node >= 0 && ints[bound.runSlot[node]] != 0) {
+            if (!first) {
+                out.append(" > ");
+            }
+            first = false;
+            String name = bound.names[node];
+            out.append(BehaviourTree.kind(bound.type[node]));
+            if (name != null) {
+                out.append(' ').append(name);
+            }
+            int next = -1;
+            for (int child : bound.children[node]) {
+                if (child != node && ints[bound.runSlot[child]] != 0) {
+                    next = child;
+                    break;
+                }
+            }
+            node = next;
+        }
+    }
 }

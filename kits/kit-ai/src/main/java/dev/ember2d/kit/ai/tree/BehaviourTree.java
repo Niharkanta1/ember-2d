@@ -124,6 +124,10 @@ public final class BehaviourTree {
         return type.length;
     }
 
+    static String kind(int type) {
+        return KINDS[type];
+    }
+
     /** A node's kind as written in JSON, with the leaf name ("sequence", "action move_to"). */
     public String describe(int node) {
         return names[node] == null ? KINDS[type[node]] : KINDS[type[node]] + " " + names[node];
