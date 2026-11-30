@@ -1,0 +1,379 @@
+# F-038 — AI behaviours: blackboards, utility AI, behaviour trees, schedules and tactics
+
+- Status: Ready, not started (approved by the developer 2026-11-30 with the recommended answers; decisions at the end; development deferred)
+- Phase: 6 (adopted extras)
+- Module / package: new shared kit `kit-ai` (`dev.ember2d.kit.ai`, packages `core`, `utility`, `tree`, `schedule`,
+  `squad`, `debug`); tactics in `kit-topdown` (`dev.ember2d.kit.topdown.tactics`)
+- Depends on: F-003 (ECS), F-002 (time), F-013 (world flags, saves), F-009 (Tiled objects), F-010 (data, registry),
+  F-014 (debug overlay), F-016 (top-down movement, `ai` steering and paths), F-030 (vision), F-021 (health),
+  **F-039 (game clock, weather and seasons, for schedules)**
+- Tasks: I-1000 to I-1080 (approved, not started; listed at the end)
+- Decision record: ADR-025 (accepted: new shared kit `kit-ai`; own behaviour trees instead of gdx-ai's)
+
+## Goal
+One reusable way to give any character believable behaviour, in any kit and any genre:
+- **Routines** for living worlds: villagers who sleep, work, walk, visit and react to weather, seasons and the player,
+  in the style of farming and life sims.
+- **Tactics** for combat: an enemy that takes cover, shoots, throws grenades, reloads, heals, loots, backs off and
+  flees, choosing by the situation rather than by a fixed script.
+- **The same building blocks** for both, data-driven, hot-reloadable, deterministic, allocation-free per frame,
+  debuggable on screen, and Android-safe.
+
+## Scope
+**Four layers per agent.** Each is usable on its own:
+
+| Layer | What it does | Where |
+|---|---|---|
+| **Senses** | Fill the agent's blackboard: what it sees, hears, feels (damage), and its own state | `kit-ai.core` |
+| **Decide** | Pick a goal: **utility AI** (scored options) or a **schedule** (time-driven routine) | `kit-ai.utility`, `kit-ai.schedule` |
+| **Act** | Carry out the goal as a **behaviour tree** of actions and conditions | `kit-ai.tree` |
+| **Move** | Steering and paths (exists: `kit-topdown` `ai`; platformer movement: `kit-platformer`) | existing kits |
+
+**1. Core (`kit-ai.core`).**
+- `Brain` component: which decision source (utility set or schedule), which tree per goal, think rate.
+- `Blackboard` component: typed slots (float, int, bool, entity, point) declared in data, stored in flat arrays.
+  Read by considerations, conditions and actions; written by senses and actions.
+- `Senses`: a `Sense` interface run before deciding. Built in:
+  - **sight** through a `LineOfSight` interface (default: rays on the collision `TileGrid`; `kit-topdown` can supply
+    its vision field instead), with field of view, range and a memory (last seen position and time);
+  - **hearing** from `Noise` events (position, loudness, kind: gunshot, footstep, explosion, voice);
+  - **damage** (attacker and direction, from `kit-common` damage events);
+  - **self** (health, ammo or any component value, through small `Probe`s).
+- `ThinkSystem`: runs brains at their think rate (default 8 Hz), **staggered** across frames, with a per-frame budget
+  (default 1.5 ms); agents over budget wait for the next frame, and the overlay shows it. Trees tick every fixed step
+  (cheap), deciding happens at the think rate.
+
+**2. Utility AI (`kit-ai.utility`).**
+- An **option set** (JSON) per agent kind: each option has considerations, a weight, a tree to run, a cooldown and an
+  optional "only when" guard.
+- **Considerations** read a blackboard input, normalise it to 0..1 over a range, and map it through a **curve**:
+  linear, quadratic, inverse, logistic, step, or points (piecewise linear).
+- **Score** = weight x product of considerations, with the standard compensation for the number of considerations so
+  options with more factors are not punished.
+- **Stability:** a commitment bonus for the running option (hysteresis), a minimum time before switching, cooldowns.
+- **Variety:** optional weighted random choice among options within a margin of the best (seeded).
+- **Interrupts:** an option can be marked urgent (for example, a grenade landing nearby) and preempt the running one at
+  once, outside the think rate.
+
+**3. Behaviour trees (`kit-ai.tree`).**
+- Composites: sequence, selector, parallel (succeed on one or all), random selector.
+- Decorators: inverter, repeat (n or forever), retry, cooldown, timeout, guard (condition), always succeed.
+- Leaves: **actions** (running, success, failure) and **conditions**, registered by name from Java (a registry like
+  the component registry; no reflection, so release builds need no keep rules).
+- Trees in JSON, hot-reloaded in dev builds; validation lists every problem with file and path.
+- Per-agent node state in flat arrays; a tree definition is shared by all agents using it. Aborting a running branch
+  calls each running node's `abort` (for example, stop the path).
+- **Built-in generic actions:** wait, set blackboard value, play animation clip, emit event, move to (through a `Mover`
+  interface that kits implement: `kit-topdown` steering, platformer walking), face, say (a speech bubble event).
+
+**4. Schedules (`kit-ai.schedule`).**
+- **Routines** per character in JSON: a list of `{at, do, place, tree?, anim?}` entries. A character can have several
+  routines with **conditions** in priority order: festival, weather, season, weekday, world flag, default.
+  Conditions read F-039's clock and weather and the world flags.
+- **Places:** named points or areas from Tiled objects (class `place`, name `shop/counter`), across maps.
+- **Running a routine:** at each entry time the character's goal becomes "go to place, then do activity". The activity
+  is a tree (or the built-in "stand and play animation"). Arrival late is handled: activities can be skipped if the
+  next entry is due.
+- **Interruptions:** a higher-priority goal (talk to the player, react to rain, flee a monster) suspends the routine;
+  it resumes at the right place in the day afterwards.
+- **Off-screen characters:** residents of maps that are not loaded are **simulated abstractly**: their position is
+  computed from the routine and precomputed route times between places (a route table built from the maps' paths, or
+  from straight-line time with a speed). Entering a map spawns its residents where they should be at that minute.
+- **Saved:** routine state per character in the save slot (F-013), versioned.
+
+**5. Squads (`kit-ai.squad`).**
+- Groups of agents sharing a blackboard (known threats, last seen positions).
+- **Tokens** with limits and cooldowns ("attack": 2 at once, "grenade": 1 per 5 s, "flank": 1). An option or action
+  can require a token; without it the option scores 0. This keeps groups fair and readable.
+
+**6. Tactics for top-down games (`kit-topdown.tactics`).**
+- **Cover points:** generated from the `TileGrid` (walkable cells next to a solid cell, with the wall's direction) and
+  placed by hand in Tiled (class `cover`). Low and high cover.
+- **Tactical queries:** score candidate points: hidden from the threat (line of sight), distance to me, distance to
+  threat, not taken by another agent, flank angle, inside a region. Results cached per think.
+- **Actions** for the common combat set, built on existing kit pieces:
+  - take cover (reserve a point, path there, crouch state);
+  - shoot in bursts with **reaction delay and aim error** that shrinks while the target stays visible (fairness);
+  - peek (leave cover, shoot, return);
+  - reload (weapon ammo, F-016);
+  - heal (use an inventory item, restore `kit-common` health);
+  - loot (path to an `ItemPickup`, F-017);
+  - throw (a `Throwable` weapon kind: an arcing projectile with a fuse and an area of damage; decision 3);
+  - back off (keep distance band), flee (path away from threats, prefer exits), search (go to last seen position, look
+    around), patrol (waypoints from Tiled).
+- **Example option set** for the "smart shooter" enemy, shipped as data with the shooter demo.
+
+**7. Debugging (`kit-ai.debug`).**
+- With the F3 overlay on: each agent's current option or routine entry, the top three scores, the running tree path,
+  the cover target, last seen markers and sight cones.
+- Dev tools (F1) panel: pick an agent, watch its blackboard live, force an option, pause its brain.
+- A decision log per agent (ring buffer) printed on demand.
+
+**Extraction (ADR-018):** the Gold in Shadows creatures (`CreatureSystem`, 545 lines) already do sight with line of
+sight, losing the target, alerting neighbours, investigating noise, chasing, keeping distance and strafing, wandering
+and patrolling. These become `kit-ai` senses and `kit-topdown.tactics` actions, and the port's creatures are rebuilt
+on them as data, behaving the same (a replay test before and after).
+
+**Demos (game-driven, ADR-018):**
+- **Village** scene (in `demo-rpg`): 8 villagers over a full day with work, meals, visits, sleep, a rainy-day variant,
+  a weekly market, talking interrupts, and two off-screen maps.
+- **Squad** scene (in `demo-shooter`): 4 tactical enemies in a room with cover against the player.
+- **Stress Lab** (F-037): an "AI crowd" scene measuring thinking agents at 60 fps.
+
+## Non-goals
+- Planning with GOAP or HTN (possible later as another decision source behind the same `Brain`).
+- Learning or neural-network AI.
+- A visual tree editor (trees are JSON with hot reload and the on-screen debugger; a dev-tools viewer may follow).
+- Navigation meshes; movement stays on the kits' tile paths and steering.
+- Crowd simulation beyond steering's avoidance.
+- Dialogue content (Ink exists, F-021); schedules only trigger it.
+
+## User-facing behaviour
+- In the village, at 9:00 the shopkeeper leaves home, walks to the shop and sweeps; it starts raining at 14:00 and the
+  farmer goes inside instead of to the field; on Sunday the market fills the square. Leaving the map at 12:00 and
+  coming back at 15:00, villagers are where their day says they are.
+- In the squad room, when the player fires, enemies scatter to cover; two shoot while the others reposition; one
+  throws a grenade when the player camps behind a crate; a wounded enemy backs off and heals; the last one alive flees
+  to the exit.
+- With F3, each enemy shows "TakeCover 0.82 / Shoot 0.61 / Heal 0.12" and a line to its cover point.
+
+## API sketch
+Public types (`@PublicApi`, approved 2026-11-30; signatures may be refined in the I-task plans), package `dev.ember2d.kit.ai` unless noted.
+
+```java
+// --- core ---------------------------------------------------------------------------------------------
+public final class AiKit {                       // registration, like LightingKit
+    public static void register(ComponentRegistry registry);
+}
+public final class Brain {                       // component
+    public String options;                       // utility option set ID, or null
+    public String schedule;                      // routine ID, or null
+    public float thinkHz = 8f;
+    public String blackboard;                    // blackboard layout ID
+}
+public final class Blackboard {                  // component; slots by key, resolved once to indices
+    public int key(String name);                 // look up once, keep the int
+    public float getFloat(int key);  public void set(int key, float v);
+    public boolean getBool(int key); public void set(int key, boolean v);
+    public int getEntity(int key);   public void setEntity(int key, int entity);
+    public Vector2 getPoint(int key, Vector2 out); public void setPoint(int key, float x, float y);
+}
+public interface Sense { void sense(World world, int agent, Blackboard board, float delta); }
+public interface LineOfSight { boolean clear(float x0, float y0, float x1, float y1); }
+public final class TileLineOfSight implements LineOfSight { public TileLineOfSight(TileGrid grid); }
+public final class Noise { public float x, y, loudness; public String kind; public int source; }   // event
+public final class ThinkSystem extends EntitySystem {
+    public ThinkSystem(World world, AiLibrary library, Time time, EventBus events);
+    public void setBudgetMillis(float ms);
+}
+public final class AiLibrary {                   // loads option sets, trees, routines, layouts from assets
+    public AiLibrary(Assets assets, ActionRegistry actions);
+}
+
+// --- behaviour trees (kit.ai.tree) ------------------------------------------------------------------------
+public enum Status { RUNNING, SUCCESS, FAILURE }
+public interface Action {                        // one instance per tree node, state in the context
+    default void start(AiContext c) {}
+    Status update(AiContext c, float delta);
+    default void abort(AiContext c) {}
+}
+public interface Condition { boolean test(AiContext c); }
+public final class AiContext {                   // what a leaf sees
+    public World world(); public int agent(); public Blackboard board(); public EventBus events();
+    public float param(String name);             // node parameters from JSON, resolved once
+    public int intState(int slot); public void setIntState(int slot, int v);   // per-agent node state
+}
+public final class ActionRegistry {
+    public void action(String name, Supplier<Action> factory);
+    public void condition(String name, Supplier<Condition> factory);
+}
+public interface Mover {                         // kits implement: kit-topdown steering, platformer walking
+    void moveTo(int agent, float x, float y, float speedScale);
+    boolean arrived(int agent);
+    void stop(int agent);
+}
+
+// --- utility (kit.ai.utility) -----------------------------------------------------------------------------
+// data only for games; Java API for tests and custom inputs:
+public interface Input { float read(AiContext c); }   // custom considerations, registered by name
+public final class OptionScores {                    // for the debugger and tests
+    public int count(); public String name(int i); public float score(int i); public String chosen();
+}
+
+// --- schedules (kit.ai.schedule) --------------------------------------------------------------------------
+public final class Residents {                       // service: every scheduled character, loaded or not
+    public void add(String characterId, String routine, String homeMap);
+    public Where where(String characterId, Where out);   // map, x, y, activity right now (computed if off-screen)
+    public void spawnFor(String mapId, World world, PrefabLibrary prefabs);
+}
+public final class Places { public Vector2 find(String placeId, Vector2 out); public String mapOf(String placeId); }
+
+// --- squads (kit.ai.squad) --------------------------------------------------------------------------------
+public final class Squad { public String id; }       // component
+public final class Squads {                          // service
+    public boolean take(String squad, String token, int agent);
+    public void release(String squad, String token, int agent);
+}
+
+// --- tactics (kit-topdown: kit.topdown.tactics) -------------------------------------------------------
+public final class CoverPoints {
+    public CoverPoints(TileGrid grid, TileMap map);     // generated + Tiled "cover" objects
+    public int nearest(TacticalQuery query, Vector2 out);
+}
+public final class TacticalQuery { /* builder: from, threat, maxDistance, hiddenFrom, notTaken, flank */ }
+public final class TopDownActions { public static void register(ActionRegistry r); }   // take_cover, shoot, ...
+```
+
+## Data model
+- **Blackboard layouts** `ai/<id>.board.json`: `{"version":1, "slots": {"health": "float", "threat": "entity", ...}}`.
+- **Option sets** `ai/<id>.options.json`:
+  ```json
+  {"version": 1, "board": "soldier", "commitment": 0.1, "minSwitchSeconds": 0.75,
+   "options": {
+     "take_cover": {"tree": "ai/take_cover", "weight": 1.0,
+                    "considerations": [
+                      {"input": "under_fire",   "range": [0, 1],  "curve": "linear"},
+                      {"input": "cover_distance", "range": [0, 8], "curve": "inverse"},
+                      {"input": "health",       "range": [0, 1],  "curve": {"points": [[0,1],[0.5,0.8],[1,0.4]]}}]},
+     "grenade":    {"tree": "ai/throw", "token": "grenade", "cooldown": 6,
+                    "considerations": [{"input": "threat_in_cover_seconds", "range": [0, 3], "curve": "step", "at": 2},
+                                       {"input": "grenades", "range": [0, 1], "curve": "step", "at": 1},
+                                       {"input": "threat_distance", "range": [4, 10], "curve": "bell"}]}}}
+  ```
+- **Trees** `ai/<id>.tree.json`:
+  ```json
+  {"version": 1, "root": {"sequence": [
+     {"action": "find_cover", "maxDistance": 8},
+     {"action": "move_to", "target": "cover_point"},
+     {"repeat": "forever", "child": {"selector": [
+        {"guard": "suppressed", "child": {"action": "crouch", "seconds": 1.5}},
+        {"sequence": [{"action": "peek"}, {"action": "shoot_burst", "rounds": 3}, {"action": "unpeek"}]}]}}]}}
+  ```
+- **Routines** `ai/<id>.routine.json`:
+  ```json
+  {"version": 1, "character": "robin", "home": "town",
+   "routines": [
+     {"when": {"festival": "spring_market"}, "entries": [ ... ]},
+     {"when": {"weather": ["rain", "storm"]}, "entries": [ ... ]},
+     {"when": {"weekday": "sun"},            "entries": [ ... ]},
+     {"when": "default", "entries": [
+        {"at": "06:00", "do": "sleep", "place": "robin_house/bed"},
+        {"at": "09:00", "do": "work",  "place": "shop/counter", "anim": "sweep"},
+        {"at": "12:30", "do": "eat",   "place": "saloon/table2", "tree": "ai/eat"},
+        {"at": "17:00", "do": "walk",  "place": "town/square", "tree": "ai/wander", "radius": 3},
+        {"at": "22:00", "do": "sleep", "place": "robin_house/bed"}]}]}
+  ```
+- **Tiled objects:** class `place` (name, optional radius), class `cover` (height `low|high`, facing), class
+  `patrol` (polyline).
+- **Saves:** per character: routine ID, entry index, position, map; per agent nothing (brains rebuild from data).
+
+## Dependencies
+- `kit-ai` depends on `ember-core` only, and may use `kit-common` (health and damage inputs), like `kit-bullets`
+  (ADR-025 extends rule 6).
+- `kit-topdown.tactics` depends on `kit-ai` (kit-topdown may depend on shared kits).
+- **No new third-party library.** gdx-ai stays in `kit-topdown` for steering and A* only; its behaviour trees are not
+  used (ADR-025: they create tasks by reflection from class names, which needs keep rules for R8 and allocates on
+  clone; the data format differs from the engine's JSON conventions).
+- F-039 for the clock and weather conditions in routines (schedules only; the rest works without F-039).
+
+## Lifecycle/resource ownership
+- `AiLibrary` loads definitions through the asset manager (asset IDs, groups, hot reload); definitions are immutable
+  and shared.
+- Per-agent state (blackboard arrays, tree node state, utility timers) is owned by the components and freed with the
+  entity; pools reuse arrays for agents of the same layout.
+- `Residents` and `Squads` are scene-independent services registered on the context; residents persist in saves.
+- Hot reload replaces a definition; running agents restart their current tree at the root on the next think.
+
+## Error handling
+- Data validation on load lists every problem with file and JSON path: unknown action or condition names, unknown
+  blackboard keys, bad curves or ranges, unreachable tree nodes, routine times out of order, unknown places.
+- A failing action returns FAILURE; an exception in an action is logged once per node and treated as FAILURE in
+  release builds (dev builds stop with the stack trace).
+- An agent whose path or cover query fails falls back to the next option; an agent with no option above 0 idles and
+  the overlay says why.
+- Off-screen simulation with an unknown route uses straight-line time and logs a warning once.
+
+## Performance considerations
+- No allocation per tick: flat arrays, preresolved keys and parameters, shared definitions, cached query results.
+- Think at 8 Hz staggered; trees tick each fixed step but leaves are cheap; tactical queries are bounded (candidate
+  count limit, results reused within a think).
+- Line of sight is a DDA walk over the tile grid (tens of cells), cached per pair per think.
+- Off-screen residents cost nothing per frame: positions are computed only on map entry or when queried.
+- **Targets** (Stress Lab "AI crowd", release builds): desktop 2,000 thinking agents with trees at 60 fps; API 23
+  emulator or a mid-range phone 200. Village: 30 residents, 10 on screen, under 0.5 ms per frame on the emulator.
+
+## Worked example
+```java
+// set-up (scene enter)
+ActionRegistry actions = new ActionRegistry();
+TopDownActions.register(actions);                       // take_cover, shoot_burst, reload, heal, throw, flee, ...
+actions.action("sweep", SweepAction::new);              // a game's own action
+AiLibrary ai = new AiLibrary(context.assets(), actions);
+world.addSystem(new ThinkSystem(world, ai, context.time(), context.events()));
+
+// an enemy prefab (JSON) gets: Brain {options: "soldier"}, Blackboard {layout: "soldier"}, Squad {id: "room1"}
+// a villager prefab gets:        Brain {schedule: "robin"}, Blackboard {layout: "villager"}
+
+// a custom action
+final class SweepAction implements Action {
+    public Status update(AiContext c, float delta) {
+        c.events().emit(new PlayClip(c.agent(), "sweep"));
+        return Status.RUNNING;                          // until the routine moves on
+    }
+}
+```
+
+## Acceptance criteria
+1. A soldier option set and trees, written only as data on top of the built-in actions, produce: cover when shot at,
+   alternating shooters through tokens, a grenade only on a camping player, reload in cover, heal when hurt and unseen,
+   back off at close range, flee when alone and hurt. Each is shown by a headless scenario test.
+2. Eight villagers follow their routines for a full in-game day in the village scene, with a rain variant, a weekday
+   variant and a festival; leaving and re-entering a map puts residents where the routine says (within 1 tile).
+3. Decisions are deterministic for a seed: the same scenario gives the same choices on desktop and in the tests.
+4. No allocation per tick in `ThinkSystem` and tree ticking after warm-up (test).
+5. Every data error is reported with file and path; hot reload swaps definitions without a restart.
+6. The F3 view shows options and scores, the running tree path, cover targets and last seen markers.
+7. Stress Lab "AI crowd" meets the targets above, or reports the measured boundary and its bottleneck.
+8. Release builds on Android run both demo scenes without R8 keep rules for AI (no reflection).
+9. The Gold in Shadows creatures run on `kit-ai` with the same behaviour: a seeded replay of a level gives the same
+   creature states and positions as before the extraction (within one tile), and `CreatureSystem` shrinks to the
+   game's own rules.
+
+## Tests
+- Unit: curves and scoring (with compensation and commitment), tokens, blackboard layouts, each composite and
+  decorator (including abort), routine selection by conditions, entry timing and resumption, off-screen position
+  interpolation, cover generation and queries, line of sight.
+- Scenario (headless, seeded): the soldier situations of criterion 1; a villager day with interrupts; a map change.
+- Data: every shipped option set, tree and routine loads without errors (like the manifest tests).
+- Allocation: think and tick loops with 200 agents allocate nothing after warm-up.
+- Architecture: `kit-ai` depends only on `ember-core` (and `kit-common`); no genre words in `kit-ai.core`.
+- Manual: demo scenes on desktop and the emulator; Stress Lab measurement.
+
+## Decisions (approved by the developer, 2026-11-30)
+1. **Module:** a new shared kit `kit-ai`, depending on `ember-core` and allowed to use `kit-common` (ADR-025).
+2. **Behaviour trees:** our own small implementation in `kit-ai.tree`; gdx-ai's `btree` is not used (it builds tasks by
+   reflection, against architecture rule 10, and would need R8 keep rules). gdx-ai stays in `kit-topdown` for steering
+   and A* only (ADR-025).
+3. **Grenades:** a `Throwable` weapon kind (arc, fuse, area damage) is added to `kit-topdown` (F-016) as part of
+   I-1050.
+4. **Platformer AI:** the generic layers and a `Mover` for `kit-platformer` only; jump-aware pathfinding for platformer
+   enemies is a later extension, not part of this spec.
+5. **Schedules use F-039's clock and weather;** F-039 is implemented first.
+
+## Risks
+1. Tuning utility AI takes iteration; the on-screen scores and decision log are essential, and the demo option sets
+   are a starting point, not a guarantee of fun.
+2. The Gold in Shadows extraction must keep the port's behaviour (acceptance 9); if a creature rule does not fit the
+   generic actions, it stays in the demo as a game-specific action.
+
+## Tasks (approved; not started)
+- **I-1000** `kit-ai` core: module, `Brain`, `Blackboard`, senses (sight, hearing, damage, self), `ThinkSystem`, `AiLibrary` (ADR-025)
+- **I-1010** Behaviour trees: composites, decorators, registry, JSON, generic actions, `Mover`
+- **I-1020** Utility AI: options, considerations, curves, commitment, cooldowns, interrupts
+- **I-1030** Squads and tokens; the debug view and dev-tools panel
+- **I-1040** `kit-topdown.tactics`: cover points, tactical queries, line of sight, combat actions; the Gold in Shadows
+  creatures extracted onto them (acceptance 9)
+- **I-1050** Squad scene in `demo-shooter`, with the `Throwable` weapon kind in `kit-topdown` (decision 3)
+- **I-1060** Schedules: routines, places, interrupts, off-screen residents, saves (needs F-039 clock)
+- **I-1070** Village scene in `demo-rpg`
+- **I-1080** Stress Lab "AI crowd"; measurements; guide chapter and wiki page

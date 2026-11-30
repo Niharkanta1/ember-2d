@@ -42,6 +42,9 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-035 | Custom sprite materials: wind, dissolve, scroll, water and reflections | 6 | `ember-core` (`ember.render`) | Ready (I-850; ADR-024) |
 | F-036 | Physics platformer demo | demos | `demos/demo-physics-platformer` | Ready (I-860, I-870; ADR-024) |
 | F-037 | Stress Lab: performance scenes (physics, lit physics, sprite swarm, bullet storm, particles, everything, ECS throughput) with ramps to the 60 fps boundary | demos | `demos/demo-stress-lab` | Implemented, awaiting review (I-900 to I-970) |
+| F-038 | AI behaviours: blackboards, senses, utility AI, behaviour trees, schedules and routines, squads, top-down tactics | 6 | new `kit-ai`; `kit-topdown` (`tactics`) | Ready, not started (approved 2026-11-30; I-1000 to I-1080; ADR-025) |
+| F-039 | Time of day, weather and seasons: game clock and calendar, sky and daylight, weather with rain, snow, fog, wind and lightning, seasonal tiles and sprites | 6 | `ember-core` (`ember.climate`), bridge in `ember.light` | Ready, not started (approved 2026-11-30; I-1100 to I-1160) |
+| F-040 | Procedural level generation: caves, BSP, walkers, noise, room stitching, wave function collapse, Wang and bitmask autotiling, placement and playability checks | 6 | new `kit-procgen`; `kit-platformer` (jump reachability) | Ready, not started (approved 2026-11-30; I-1200 to I-1280; ADR-026) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

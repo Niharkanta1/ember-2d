@@ -28,6 +28,8 @@ Full records for new or changed decisions are in `adr/`. Revision 2 changes come
 | D-022 | `ember.app` is the composition root (`EmberGame`, `EngineContext`, `EngineConfig`); `ember.core` depends on no other engine package | Accepted (new) | `adr/ADR-022-APP-COMPOSITION-ROOT.md` |
 | D-023 | 2D lighting as the `ember.light` package with a public render-pass hook; CPU-extruded alpha-mask shadows; no box2dlights | Accepted (new) | `adr/ADR-023-LIGHTING.md` |
 | D-024 | Physics platformers through a `PlatformerMotor` seam in `kit-platformer` and a bridge module `kit-platformer-box2d`; `ember-box2d` gains a body API, joints, buoyancy and breakables | Accepted (new) | `adr/ADR-024-PHYSICS-PLATFORMER.md` |
+| D-025 | AI behaviours in a new shared kit `kit-ai` with our own behaviour trees (no reflection); gdx-ai stays in `kit-topdown` for steering and A* | Accepted (new; not implemented) | `adr/ADR-025-KIT-AI.md` |
+| D-026 | Procedural level generation in a new shared kit `kit-procgen`; Wang sets read with libGDX `XmlReader`; own seeded random generator | Accepted (new; not implemented) | `adr/ADR-026-KIT-PROCGEN.md` |
 
 ## Change policy
 A decision change requires an ADR (`templates/ADR_TEMPLATE.md`) with context, alternatives, consequences, migration impact and approval before implementation.

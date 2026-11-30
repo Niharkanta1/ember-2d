@@ -149,6 +149,19 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 
 - **G-6 Guide chapters** — one chapter per adopted extra in `documents/guide/`; developer review and approval required. Drafts written 2026-11-28 (particles, materials, Box2D, gamepad, project and asset tools); waiting for review
 
+**Approved 2026-11-30 (specs Ready with recorded decisions; ADR-025, ADR-026). Not started: development is deferred
+until the developer starts it.** Order: F-039 first, then F-038 (its schedules need F-039's clock); F-040 is independent
+(wave function collapse, I-1250, after the other generators):
+- **F-039 Time of day, weather and seasons** — I-1100 clock and calendar; I-1110 sky and daylight; I-1120 weather;
+  I-1130 precipitation, lightning, fog, wind; I-1140 seasons; I-1150 extraction of the physics platformer's weather and
+  the RPG demo; I-1160 measurements and docs
+- **F-038 AI behaviours** (ADR-025; includes a `Throwable` weapon kind in `kit-topdown`) — I-1000 `kit-ai` core; I-1010 behaviour trees; I-1020 utility AI; I-1030 squads
+  and debug view; I-1040 top-down tactics and the Gold in Shadows extraction; I-1050 squad scene; I-1060 schedules;
+  I-1070 village scene; I-1080 Stress Lab AI crowd and docs
+- **F-040 Procedural levels** (ADR-026) — I-1200 core and map building; I-1210 shape generators; I-1220 painting;
+  I-1230 rooms; I-1240 placement, checks, jump reachability; I-1250 wave function collapse; I-1260 demos; I-1270 seed
+  sweeps and timings; I-1280 docs
+
 ### Demo: Gold in Shadows (F-029, F-030) — approved 2026-11-28
 The developer's own libGDX game, rebuilt on Ember2D. One task at a time, in this order:
 - **I-600 Project and assets** — done 2026-11-28: `newGame` (blank) as `demo-gold-in-shadows`; the original art with ART-CREDITS; clip sets; generated sounds; `ConvertLevels.java` turns the ASCII levels into Tiled maps with the original auto-tiling; the reachability test
