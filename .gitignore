@@ -3,6 +3,8 @@
 # Gradle
 .gradle/
 build/
+# ...but not Java packages named build (kit-procgen's dev.ember2d.kit.procgen.build)
+!**/src/**/build/
 !gradle/wrapper/gradle-wrapper.jar
 
 # Dev logs written by `gradlew run` (I-008)

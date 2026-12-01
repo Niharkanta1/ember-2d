@@ -49,7 +49,7 @@ subprojects {
 // A module that declares project dependencies but has no entry here fails the check.
 // ----------------------------------------------------------------------------------------------------
 def platformModules = [':ember-core']
-def sharedKits = [':kits:kit-common', ':kits:kit-bullets']
+def sharedKits = [':kits:kit-common', ':kits:kit-bullets', ':kits:kit-ai', ':kits:kit-procgen']
 def allowedModuleDependencies = [
         (':ember-core')             : [],
         (':ember-desktop')          : platformModules,
@@ -58,6 +58,8 @@ def allowedModuleDependencies = [
         (':ember-box2d')            : platformModules,
         (':kits:kit-common')        : platformModules,
         (':kits:kit-bullets')       : platformModules + [':kits:kit-common'],
+        (':kits:kit-ai')            : platformModules + [':kits:kit-common'],   // ADR-025
+        (':kits:kit-procgen')       : platformModules,                          // ADR-026
         (':kits:kit-platformer')    : platformModules + sharedKits,
         (':kits:kit-topdown')       : platformModules + sharedKits,
         (':kits:kit-novel')         : platformModules + sharedKits,
