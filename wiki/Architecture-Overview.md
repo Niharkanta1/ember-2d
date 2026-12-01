@@ -15,6 +15,10 @@ flowchart TD
   D --> KT[kit-topdown]
   D --> KN[kit-novel]
   KT --> KB[kit-bullets]
+  KT --> KA[kit-ai]
+  KA --> KC
+  KP --> KG[kit-procgen]
+  KG --> C
   KP --> KC[kit-common]
   KT --> KC
   KN --> KC
@@ -39,12 +43,14 @@ Arrows point from a module to what it uses.
 | `ember-box2d` | optional | Rigid-body physics through gdx-box2d: `RigidBody`, `Box2dSystem` ([Physics with Box2D](Physics-Box2D)). |
 | `kit-common` | shared kit | Health, hits, triggers, spawners, pools, hit flash, the Ink `DialogueRunner`. |
 | `kit-bullets` | shared kit | The data-oriented bullet world and patterns. |
-| `kit-platformer` | genre kit | Platformer bodies, patrollers, moving platforms. |
-| `kit-topdown` | genre kit | Top-down bodies; the `shooter`, `ai` and `rpg` packages. |
+| `kit-ai` | shared kit | Senses, utility AI, behaviour trees, schedules, squads ([AI Behaviours](AI-Behaviours)). |
+| `kit-procgen` | shared kit | Procedural level pipelines, painting, rooms, checks ([Procedural Levels](Procedural-Levels)). |
+| `kit-platformer` | genre kit | Platformer bodies, patrollers, moving platforms, jump reachability for generated levels. |
+| `kit-topdown` | genre kit | Top-down bodies; the `shooter`, `ai`, `rpg` and `tactics` packages (tactics use `kit-ai`). |
 | `kit-novel` | genre kit | Visual novel director, view, memory and settings. |
 
 **Module rules** (checked by `verifyModuleDependencies` on every build):
-- Shared kits depend only on `ember-core`; `kit-bullets` may also use `kit-common`.
+- Shared kits depend only on `ember-core`; `kit-bullets` and `kit-ai` may also use `kit-common`.
 - Genre kits depend on `ember-core` and the shared kits, never on each other.
 - Nothing in `ember-core` or a kit depends on a launcher, `ember-devtools`, `ember-box2d` or a backend.
 - A game's `core` may use the engine, any kit and the optional modules. Its `desktop` may add `ember-desktop` and `ember-devtools`, and its `android` may add `ember-android`.

@@ -23,7 +23,7 @@
 - [Lighting and Atmosphere](Lighting-and-Atmosphere)
 - [Sprite Materials](Sprite-Materials)
 - [Post-Processing](Post-Processing)
-- [Climate: Day, Weather and Seasons](Climate-Day-Weather-Seasons)
+- [Time, Weather and Seasons](Climate-Day-Weather-Seasons)
 - [AI Behaviours](AI-Behaviours)
 - [Procedural Levels](Procedural-Levels)
 - [Animation](Animation)
@@ -46,6 +46,8 @@
 - [kit-topdown](Kit-Topdown)
 - [kit-bullets](Kit-Bullets)
 - [kit-novel](Kit-Novel)
+- [kit-ai](AI-Behaviours)
+- [kit-procgen](Procedural-Levels)
 
 **Game guides**
 - [Platformer](Guide-Platformer)

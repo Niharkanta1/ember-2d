@@ -10,6 +10,8 @@ All games build the same way ([Building for Desktop](Building-for-Desktop), [Bui
 | kit-platformer | none | |
 | kit-topdown | gdx-ai 1.8.2 (steering and A*) | |
 | kit-novel | (blade-ink through kit-common) | |
+| kit-ai | none | |
+| kit-procgen | none | |
 | ember-box2d (optional module) | gdx-box2d 1.14.2 | add its natives to desktop and Android and the R8 keep rule ([Physics with Box2D](Physics-Box2D)) |
 | gamepads (engine) | gdx-controllers 2.2.4 | nothing to add: `ember-desktop` and `ember-android` bring the backends, and `ember-android` ships the R8 rule |
 
@@ -54,6 +56,8 @@ If you add a library that uses reflection, add its keep rules to your `android/p
 | kit-bullets | `json` bullet types and `pattern.*` files |
 | kit-topdown (rpg) | `json` items, `json` Ink stories, `map`, `prefab`, `clips` |
 | kit-novel | `texture` backgrounds and CGs, `atlas` expressions, `json` cast, `json` stories, `music` |
+| kit-ai | `json` blackboard layouts, option sets, trees and routines; `map` places |
+| kit-procgen | `json` pipelines, room sets and bitmask tables; `map` rooms and tile source maps; `text` TSX files for Wang sets |
 
 All of them pack the same way: desktop serves `core/assets` from the classpath, and Android packs it into the APK or AAB.
 

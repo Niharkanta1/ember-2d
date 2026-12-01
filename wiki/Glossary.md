@@ -52,3 +52,15 @@
 | **Motor** | what moves a platformer body: `CollisionMotor` (kinematic) or `Box2dMotor` (in a Box2D world) |
 | **Post effect** | a screen effect over the lit world image before the UI (`renderer.post()`): bloom, grading, vignette, ... |
 | **Sidecar** | a level's JSON next to its map, with its look (lighting, post effects, weather), in the physics platformer |
+| **Blackboard** | an AI agent's memory: typed slots declared in a layout file, written by senses, read by options and trees ([AI Behaviours](AI-Behaviours)) |
+| **Option (utility AI)** | a goal an agent can pick, scored from considerations; the best option's behaviour tree runs |
+| **Consideration** | one factor of an option's score: an input mapped onto 0..1 through a curve |
+| **Token** | a squad-wide permit an option needs (two attackers at once, one grenade every 6 s) |
+| **Routine** | a villager's day as timed entries at places, chosen by weather, weekday, season or festival |
+| **Pipeline (procgen)** | a JSON list of generation steps run with a seed to make a level ([Procedural Levels](Procedural-Levels)) |
+| **Cell kind** | a procgen grid value such as `floor` or `wall`, declared in the pipeline's `kinds` |
+| **Connector** | a doorway rectangle on a room map's `connectors` layer, with a `side` |
+| **Wang set / bitmask table** | the two ways to auto-tile: Tiled terrain data read from the TSX, or a JSON table of neighbour masks |
+| **Reachability** | the movement rule (`walk`, `jump`) procgen checks and placement use to decide what a player can reach |
+| **Forecast** | the weather per day slot, a pure function of seed, date and season ([Time, Weather and Seasons](Climate-Day-Weather-Seasons)) |
+| **Special day** | a named calendar day (festival) that can fix the weather and change routines |
