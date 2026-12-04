@@ -1,10 +1,10 @@
 # F-020 — Packaging and Release Builds
 
-- Status: Desktop part Ready (expanded and approved in the I-009 plan, 2026-11-25); complete demo and desktop release Ready (I-250, approved 2026-11-27 under the standing approval for Phases 3 to 6; see "Complete demo and desktop release (I-250)"); Android release Ready (I-255, approved 2026-11-27 under the standing approval; see "Android release build (I-255)")
+- Status: Desktop part Ready (expanded and approved in the I-009 plan, 2026-11-25); complete demo and desktop release Ready (I-250, approved 2026-11-27 under the standing approval for Phases 3 to 6; see "Complete demo and desktop release (I-250)"); Android release Ready (I-255, approved 2026-11-27 under the standing approval; see "Android release build (I-255)"); developer launch scripts Ready (I-017, approved 2026-12-04)
 - Phase: 0 (desktop empty window), 1 (Android smoke build), 3 (MVP demo release on desktop and Android)
 - Module / package: `ember-desktop`, `ember-android`, demo build scripts
 - Depends on: F-001, F-022
-- Tasks: I-009, I-015, I-250, I-255
+- Tasks: I-009, I-015, I-017, I-250, I-255
 - Decisions: ADR-015, ADR-019
 
 ## Goal
@@ -49,6 +49,14 @@ Downloadable desktop and Android builds exist from the first phases, so shipping
 ## Android debug build (I-015)
 - `./gradlew :demos:demo-platformer:android:assembleDebug` produces `demos/demo-platformer/android/build/outputs/apk/debug/android-debug.apk` (about 5 MB, three ABIs). It is part of every `./gradlew build`, and CI uploads it as the `platformer-demo-android-debug` artifact on every run.
 - Version name comes from the Gradle version; version code is 1 until the release build (I-255), which also adds signing, R8 and the AAB.
+
+## Developer launch scripts (I-017)
+Three Windows batch files at the repository root run the demos during development:
+- `run-demo-desktop.bat [demo-name]` runs `:demos:<demo-name>:desktop:run`.
+- `run-demo-android-emulator.bat [demo-name]` starts the first configured AVD if no emulator is already connected, waits for boot, builds and installs the debug app, then launches it.
+- `run-demo-android-phone.bat [demo-name]` builds and installs the debug app on the single USB-connected, authorized Android device, then launches it. If multiple USB devices are connected, disconnect the extras.
+
+All three default to `demo-platformer`. Other supported names are `demo-ai`, `demo-climate`, `demo-gold-in-shadows`, `demo-novel`, `demo-physics-platformer`, `demo-procgen`, `demo-rpg`, `demo-shooter` and `demo-stress-lab`. Android scripts find `adb` and (when needed) `emulator` on `PATH` or under `ANDROID_SDK_ROOT`, `ANDROID_HOME` or the default Windows SDK folder. Create an AVD in Android Studio before using the emulator script if none is configured.
 
 ## Complete demo and desktop release (I-250)
 Status: Ready. Approved 2026-11-27 under the developer's standing approval for Phases 3 to 6. The Phase 3 exit gate asks for "a small complete platformer (3+ levels) with main menu, pause, HUD, audio, settings and save, packaged for desktop". This task completes the demo and makes the desktop zip; I-255 does Android.
