@@ -45,7 +45,8 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-038 | AI behaviours: blackboards, senses, utility AI, behaviour trees, schedules and routines, squads, top-down tactics | 6 | new `kit-ai`; `kit-topdown` (`tactics`) | Ready, not started (approved 2026-11-30; I-1000 to I-1080; ADR-025) |
 | F-039 | Time of day, weather and seasons: game clock and calendar, sky and daylight, weather with rain, snow, fog, wind and lightning, seasonal tiles and sprites | 6 | `ember-core` (`ember.climate`), bridge in `ember.light` | Ready, not started (approved 2026-11-30; I-1100 to I-1160) |
 | F-040 | Procedural level generation: caves, BSP, walkers, noise, room stitching, wave function collapse, Wang and bitmask autotiling, placement and playability checks | 6 | new `kit-procgen`; `kit-platformer` (jump reachability) | Ready, not started (approved 2026-11-30; I-1200 to I-1280; ADR-026) |
+| F-041 | Standalone editor workbench foundation; additive to in-game devtools and existing tools | 7 | `tools/editor` | Ready (approved 2026-12-06; ADR-027; S-07, I-1300, I-1310) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 
-File names are kept from revision 1 for continuity: `F-006-PHYSICS.md` now specifies kinematic collision, `F-014-PARTICLES-DEBUG.md` covers the debug overlay and the particle wrapper, and `F-018-EDITOR.md` specifies in-game dev tools instead of a JavaFX editor. Revision 1 versions are in `../old-files/specs/`.
+File names are kept from revision 1 for continuity: `F-006-PHYSICS.md` now specifies kinematic collision, `F-014-PARTICLES-DEBUG.md` covers the debug overlay and the particle wrapper, and `F-018-EDITOR.md` specifies the in-game dev tools, which remain alongside the standalone editor in F-041. Revision 1 versions are in `../old-files/specs/`.

@@ -23,6 +23,7 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 | S-03 | Does blade-ink load an Inky-compiled story and save/restore its state on desktop and Android? | 0.5 day | Start of Phase 5 |
 | S-05 | Lighting (F-031): are CPU-extruded alpha-mask shadows with penumbra fins fast enough at 1080p and 320×180 (32 shadowed lights, 5,000 segments) on desktop and the API 23 emulator, or are GPU polar shadow maps needed? What does a normal-buffer pass cost, and can `SpriteRenderSystem` redraw a layer range with normal regions? | 2 days | Phase 6 — done 2026-11-29: yes, with a per-light scissor (`spikes/S-05-lighting.md`) |
 | S-06 | Physics platformer (F-032, F-034): does a velocity-driven Box2D hero with zero friction, a chamfered bottom and ground snapping match the kinematic motor's feel (jump height, run speed, slopes) without catching on tile seams and crate corners? Is the one-tick contact latency felt? What do 200 bodies plus lighting and a low post-processing chain cost on the API 23 emulator? | 2 days | Phase 6 — done 2026-11-29: yes; emulator costs measured with the demo in I-870 (`spikes/S-06-physics-platformer.md`) |
+| S-07 | Can a standalone libGDX/ImGui editor host manage a repository project and launch a separate desktop game while the game's existing F1 devtools remain fully usable? | 1 day | Phase 7 — host spike done: editor and game ran separately, F1 toggled devtools, both shut down cleanly; project workflows continue in I-1320 |
 
 ## Sequence
 
@@ -110,7 +111,7 @@ Time-boxed throwaway prototypes (`templates/SPIKE_TEMPLATE.md`). Code is deleted
 - **I-520 Shaders and materials** — hit flash, outline, palette swap (F-026)
 - **I-530 Gamepad** (F-005) — done 2026-11-28: `PAD_*` binding names with analog sticks, connect/disconnect events, desktop (jamepad) and Android backends; the platformer is playable with a pad. The rebinding UI followed in I-535
 - **I-535 Rebinding UI** (F-005) — `RebindMenu` "press a key / button" screen, `listenForInput`, axis-direction overrides; platformer Settings → Controls
-- **I-550 Standalone editor decision** (ADR-009 review) — done 2026-11-28: no editor; the jobs it would do are documented in the wiki page Working-Without-an-Editor
+- **I-550 Standalone editor decision** (ADR-009 review) — done 2026-11-28: no editor; the jobs it would do are documented in the wiki page Working-Without-an-Editor. Superseded in part by ADR-027 (2026-12-06): standalone editor approved as additive; in-game devtools remain.
 - **I-560 ember-spine** (ADR-021, F-007; only with a Spine license) — skipped by the developer (2026-11-28)
 - **I-570 iOS decision** (ADR-019 review; spike first if pursued) — skipped by the developer (2026-11-28)
 - **I-580 Project generator** — `./gradlew newGame` creates a game under `demos/` from a blank or demo template (F-027)
@@ -170,6 +171,19 @@ until the developer starts it.** Order: F-039 first, then F-038 (its schedules n
   I-1070 village scene (done 2026-12-01: in `demo-ai` instead of `demo-rpg`, three maps, eight villagers, headless day tests); I-1080 AI crowd and docs (done 2026-12-01: an AI crowd scene in `demo-ai`, measured results, guide chapter `06-ai.md` (draft), wiki page AI-Behaviours)
 - **F-040 Procedural levels** (ADR-026) — I-1200 core and map building (done 2026-12-01: `kit-procgen` with grid, pipelines, seeded random, attempts, map building, TMX text; cooperative jobs instead of threads); I-1210 shape generators (done 2026-12-01: `cave`, `bsp`, `walk`, `noise`, region labelling and joining); I-1220 painting (done 2026-12-01: Wang sets from TSX text assets, bitmask tables, decoration, autotiling hand-made maps; manifest type `text`);
   I-1230 rooms (done 2026-12-01: room maps and sets, graph stitching with corridors, grid stitching with chance cells, linear chains); I-1240 placement, checks, jump reachability (done 2026-12-01: `marks`, `place`, `check`, walk and jump reachability); I-1250 wave function collapse (done 2026-12-01: `WaveCollapse` and the `wfc` step); I-1260 demos (done 2026-12-01: a new feature demo `demo-procgen` with four pipelines, 1,000-seed sweeps, the Level panel); I-1270 seed sweeps and timings (done 2026-12-01: `seedSweep` task, stored checksums, desktop and emulator timings, the same checksums on Android); I-1280 docs (done 2026-12-01: guide chapter `06-procgen.md` (draft), wiki page Procedural-Levels)
+
+### Phase 7 — Standalone editor workbench (ADR-027; active now, additive)
+- **I-1300 Editor decision and foundation spec** — done 2026-12-06: ADR-027, F-041 and architecture/roadmap alignment; in-game devtools retained.
+- **S-07 Standalone host spike** — done: editor and platformer dev game ran in separate windows; F1 showed and hid the in-game devtools; both apps shut down cleanly. Android and desktop release-classpath checks passed.
+- **I-1310 Editor desktop host and shell** — done: standalone host lifecycle, File/View/Help shell, DPI-aware system UI font, and dockable panels that resize with the viewport (F-041).
+- **I-1320 Workspace/project management** — in progress: recent-project persistence, repository validation, demo discovery, `newGame` form and direct Gradle task runner are implemented; Windows users can launch with the root `run-editor.bat`; runtime UI smoke testing remains (F-041).
+- **I-1330 ECS workflow panels** — scene/world entity view, component inspector and read-only system phase/order/family visualization.
+- **I-1340 Scene, prefab and parallax authoring** — scene composition and versioned prefab workflow.
+- **I-1350 Tilemap, autotile and asset pipeline** — Tiled-compatible editing, Wang/bitmask setup, validation and asset references.
+- **I-1360 Animation and visual-effects tools** — clips/state machines, materials/shaders, lighting and particles.
+- **I-1370 UI, input, audio and localisation tools** — authoring panels using existing runtime contracts.
+- **I-1380 Build and release manager** — local desktop/Android validation, packaging, version and artifact history; no publishing without a later approved task.
+- **G-8 Editor guide** — write `documents/guide/08-editor.md` from delivered behavior; developer review required.
 
 ### Demo: Gold in Shadows (F-029, F-030) — approved 2026-11-28
 The developer's own libGDX game, rebuilt on Ember2D. One task at a time, in this order:

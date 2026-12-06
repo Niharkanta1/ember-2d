@@ -1,6 +1,6 @@
-# F-018 — Editor Strategy: In-game Dev Tools
+# F-018 — In-game Developer Tools
 
-- Status: Dev tools (I-160) Ready: expanded and approved 2026-11-26 (see "Dev tools (I-160)"); standalone editor: not planned (ADR-009)
+- Status: In-game dev tools (I-160) Ready: expanded and approved 2026-11-26 (see "Dev tools (I-160)"). The standalone editor is additive and specified separately in F-041 (ADR-027).
 - Phase: 2 (after spike S-01 in Phase 1)
 - Module / package: `ember-devtools` (dev builds only)
 - Depends on: F-003, F-008 (hot reload), F-014 (overlay), F-019; imgui-java; LWJGL3 backend
@@ -8,7 +8,7 @@
 - Decision: ADR-009 (replaces the original JavaFX editor MVP)
 
 ## Goal
-Fast content iteration without a standalone editor: Tiled for levels, plus in-game tools to inspect and tweak the running game.
+Fast live-game inspection and iteration using in-game tools alongside the standalone editor workbench, Tiled and the existing content tools.
 
 ## Scope
 - Dear ImGui via imgui-java rendered on top of the game in dev builds; toggled with a key (default F1). Input goes to ImGui when it wants focus, otherwise to the game.
@@ -18,7 +18,9 @@ Fast content iteration without a standalone editor: Tiled for levels, plus in-ga
 - "Copy as prefab JSON" for a selected entity.
 
 ## Non-goals
-- Standalone editor application, project management, undo/redo, in-editor tilemap painting, play/edit mode switching. Revisit after the demos ship (I-550).
+- Project/workspace management and standalone content-authoring workflows (F-041 and follow-up editor specs).
+- Replacing Tiled or the existing CLI/Gradle authoring tools.
+- Undo/redo in the in-game dev tools, in-editor tilemap painting, or changing the runtime to depend on editor code.
 
 ## Acceptance criteria
 - Release builds and all Android builds contain no `ember-devtools` classes (dependency check in CI).
@@ -135,3 +137,10 @@ package dev.ember2d.assets;  default List<String> ids() { return List.of(); }   
 - **Checks:**
   - Rendering and input sharing were not checked by me: computer use cannot drive the plain `java.exe` window (as in S-01). The log shows ImGui 1.92.7 attaching without errors. The developer checks it on desktop.
   - The release jar was checked to contain no `imgui`, `dev/ember2d/devtools` or `DevLauncher` classes, and the Android release runtime classpath has neither.
+
+## Relationship to the standalone editor (ADR-027, F-041)
+`ember-devtools` remains the in-game live-debugging layer. The standalone editor may launch a
+development build with these tools enabled and may coordinate with them through an explicitly
+designed integration. It must not remove, replace, merge away or make the in-game tools
+dependent on the standalone editor. Existing F-018 behavior and release/Android exclusions
+remain acceptance requirements throughout editor development.

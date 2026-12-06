@@ -1,6 +1,6 @@
 # ADR-009: Tiled and in-game dev tools instead of a JavaFX editor
 
-- Status: Accepted (replaces proposed D-009 "JavaFX editor shell with LibGDX viewport")
+- Status: Superseded in part by ADR-027 (no-JavaFX and runtime/tooling separation remain accepted)
 - Date: 2026-11-25
 - Context: The original Phase 9 editor (project management, asset browser, hierarchy, inspector, scene view, tilemap editor, undo/redo, play mode) is roughly a year of solo work. Embedding an LWJGL3/libGDX viewport in JavaFX is unreliable across platforms, a risk the original D-009 already acknowledged.
 - Decision: Use Tiled as the level and entity-placement editor. Build developer tools inside the running game with Dear ImGui (imgui-java, documented on the libGDX wiki) in the dev-only `ember-devtools` module: entity list, component inspector with live edit, collider and ray view, event log, frame metrics and hot reload status. Revisit a standalone editor only after the demos ship.
@@ -29,3 +29,9 @@
   - hand-written animation state machines, bullet patterns and input bindings;
   - games can only live inside this repository until Ember2D is published as a library.
 - **Revisit** when a real game hits one of these gaps often enough to justify engine or tool work.
+
+## Supersession note (ADR-027, 2026-12-06)
+The developer approved a standalone, desktop-only editor workbench. ADR-009's decision to defer
+the editor is superseded; its rejection of JavaFX and separation of desktop tooling from runtime
+remain in force. The editor is additive: it does not replace `ember-devtools`, Tiled or the
+existing project/asset commands. See [ADR-027](ADR-027-EDITOR-WORKBENCH.md).

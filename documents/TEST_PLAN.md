@@ -112,6 +112,18 @@
 - Dev tools absent from release builds (dependency check).
 - Inspector edits a component field live.
 
+### Standalone editor (F-041)
+- The standalone editor is desktop-only and absent from Android and game release classpaths.
+- Opening an invalid project, corrupt workspace state or missing toolchain reports a specific
+  problem without silently overwriting project/workspace data.
+- Gradle process arguments, output, exit code, cancellation and cleanup are verified.
+- The editor can launch a dev game; the game's existing F1 devtools remain available and their
+  behavior and release exclusions are unchanged.
+- ECS views display actual entities/components and registered system phases/order/families; they
+  do not imply unsupported parent-child or dependency semantics.
+- Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and
+  close the editor cleanly.
+
 ### Kits (F-015, F-016, F-017, F-021, F-023, F-024)
 - Platformer: grounded detection, jump, variable height, buffer, coyote, optional mechanics toggled by flags; animation parameters written to the state machine.
 - Shooter: fire modes, fire rate, reload/ammo, hits through `kit-bullets`; twin-stick touch aiming.

@@ -46,6 +46,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher, window config, Construo packaging config. |
 | `ember-android` | Platform | Android | Android launcher, lifecycle wiring, context-loss handling, safe areas, R8 rules, APK/AAB build (F-022). |
 | `ember-devtools` | Optional, dev | No | Dear ImGui panels via imgui-java, inspector, hot reload driver. Desktop dev builds only. |
+| `tools/editor` | Build-time desktop application | No | Standalone authoring workbench. Orchestrates project/content workflows and launches existing tools; never a game/runtime dependency (ADR-027, F-041). |
 | `ember-box2d` | Optional | No | Rigid-body physics through the libGDX Box2D extension (ADR-005, F-006B). |
 | `ember-spine` | Optional | No | Spine skeletal animation adapter; created only when adopted; requires a Spine license (ADR-021). |
 | `kit-common` | Shared kit | No | Health, damage, hit/hurt boxes, triggers, pools, spawners, Ink `DialogueRunner` (F-021). |
@@ -104,6 +105,8 @@ Enforced by ArchUnit tests that run in CI (`ember-core/src/test/.../Architecture
 10. Reflection is used only in `ember.data` (component registry) and `ember-devtools`.
 11. Packages named `internal` are not public API. Public API types are marked `@PublicApi`.
 12. No circular package or module dependencies.
+13. `tools/editor` is a build-time desktop consumer and may depend on `ember-desktop` and
+    `tools:new-game`; no runtime module, kit or game depends on the editor.
 
 ## Public API and libGDX types (ADR-013)
 libGDX core is the engine's vocabulary. Public APIs may use `com.badlogic.gdx.math.*`, `graphics.g2d.*` (`TextureRegion`, `Batch`, `BitmapFont`), `graphics.Color`, `utils.*` collections, `Viewport` and `Scene2D` types.
@@ -176,9 +179,10 @@ A single `EngineContext` object (`ember.app`, ADR-022) is built at bootstrap and
 - Dev builds (desktop): a file watcher reloads changed maps, JSON, atlases, patterns, state machines and shaders (hot reload).
 
 ## Tooling (ADR-009)
-- Tiled is the level and entity-placement editor. Aseprite (or any tool exporting atlases) for sprites. Inky for dialogue and novel scripts. Text editor for prefabs, patterns and state machines, with hot reload.
+- The standalone desktop workbench (`tools/editor`) is the top-level authoring application (ADR-027). It builds on framework modules and existing tool workflows; it is not a runtime module.
+- Tiled remains a supported level and entity-placement editor. Aseprite (or any tool exporting atlases) remains supported for sprites. Inky remains supported for dialogue and novel scripts. Existing Gradle/CLI tools and external authoring tools remain usable.
 - `ember-devtools` provides in-game ImGui panels on desktop: entity list, component inspector with live edit, animation state view, collider view, bullet stats, event log, frame metrics, hot reload status.
-- A standalone editor is out of scope until the demos ship.
+- The standalone editor complements rather than replaces `ember-devtools`; F-018's live-game inspection and release/Android exclusions remain in force.
 
 ## Genre decoupling rules
 1. The engine never mentions a genre word. Collision exposes contact normals, `oneWay` and grounded-style contact queries; the platformer kit turns them into jumping.

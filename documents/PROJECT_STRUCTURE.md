@@ -29,6 +29,7 @@ ember2d/
 │   ├── demo-rpg/
 │   └── demo-novel/
 ├── tools/
+│   ├── editor/                  # standalone desktop authoring workbench (not a game dependency; ADR-027)
 │   ├── android-api-check/       # build-only Android module: lints shared sources against minSdk (I-016)
 │   ├── new-game/                # project generator: ./gradlew newGame creates demos/<game> (F-027, I-580)
 │   ├── asset-tools/             # ./gradlew assetManifest and makeClips (F-028, I-590)

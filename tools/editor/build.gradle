@@ -1,0 +1,19 @@
+plugins {
+    id 'application'
+}
+
+description = 'Standalone Ember2D editor workbench (desktop only).'
+
+dependencies {
+    implementation project(':ember-desktop')
+    implementation project(':tools:new-game')
+    implementation libs.imgui.binding
+    implementation libs.imgui.lwjgl3
+    runtimeOnly libs.imgui.natives.windows
+    runtimeOnly libs.imgui.natives.linux
+    runtimeOnly libs.imgui.natives.macos
+}
+
+application {
+    mainClass = 'dev.ember2d.editor.EditorMain'
+}

@@ -12,7 +12,7 @@ Full records for new or changed decisions are in `adr/`. Revision 2 changes come
 | D-006 | JSON for prefabs, scene sidecars, patterns, state machines, saves and settings; Tiled maps for levels | Accepted (amended) | `adr/ADR-016-TILED.md` |
 | D-007 | Runtime and tooling remain separate | Accepted | — |
 | D-008 | Desktop and Android release targets; iOS not committed (was: desktop-first MVP) | Accepted (amended) | `adr/ADR-019-ANDROID.md` |
-| D-009 | No JavaFX editor; Tiled + in-game ImGui dev tools; standalone editor revisited after the demos ship | Accepted (replaces proposed D-009) | `adr/ADR-009-TOOLING.md` |
+| D-009 | No JavaFX editor; standalone workbench is additive to Tiled and in-game dev tools | Accepted (amended by D-027) | `adr/ADR-027-EDITOR-WORKBENCH.md` |
 | D-010 | `SpriteBatch` renderer with a `FrameBuffer` pixel-perfect pass | Accepted (amended) | — |
 | D-011 | No scripting/visual scripting in MVP (Ink for dialogue and novels is content, not scripting) | Accepted | — |
 | D-012 | Genre-specific features in optional kits | Accepted | — |
@@ -30,6 +30,7 @@ Full records for new or changed decisions are in `adr/`. Revision 2 changes come
 | D-024 | Physics platformers through a `PlatformerMotor` seam in `kit-platformer` and a bridge module `kit-platformer-box2d`; `ember-box2d` gains a body API, joints, buoyancy and breakables | Accepted (new) | `adr/ADR-024-PHYSICS-PLATFORMER.md` |
 | D-025 | AI behaviours in a new shared kit `kit-ai` with our own behaviour trees (no reflection); gdx-ai stays in `kit-topdown` for steering and A* | Accepted (new; not implemented) | `adr/ADR-025-KIT-AI.md` |
 | D-026 | Procedural level generation in a new shared kit `kit-procgen`; Wang sets read with libGDX `XmlReader`; own seeded random generator | Accepted (new; not implemented) | `adr/ADR-026-KIT-PROCGEN.md` |
+| D-027 | Standalone desktop editor workbench alongside in-game dev tools and existing authoring tools | Accepted | `adr/ADR-027-EDITOR-WORKBENCH.md` |
 
 ## Change policy
 A decision change requires an ADR (`templates/ADR_TEMPLATE.md`) with context, alternatives, consequences, migration impact and approval before implementation.
@@ -42,8 +43,8 @@ Third-party dependencies must be listed here before use. Each sits behind one sm
 | libGDX 1.14.x (core, LWJGL3, Android backend, freetype; headless backend for tests) | all | Platform | — (foundation) |
 | Android Gradle plugin, Android SDK | `ember-android`, demo launchers | Android builds | — (build only) |
 | gdx-box2d (classic v2 extension) | `ember-box2d` | Optional rigid bodies | `ember-box2d` API |
-| imgui-java 1.92.7.1 (binding, lwjgl3 backend, Windows/Linux/macOS natives) | `ember-devtools` | Dev tool panels (desktop dev builds only; never in release or Android builds, I-160) | `ember-devtools` |
-| LWJGL 3.4.1 BOM (version pin) | `ember-desktop`, `ember-devtools` | Every desktop build runs the LWJGL version imgui-java needs, so dev and release match (S-01, I-160) | — (version constraint) |
+| imgui-java 1.92.7.1 (binding, lwjgl3 backend, Windows/Linux/macOS natives) | `ember-devtools`, `tools/editor` | In-game dev panels and standalone desktop editor; never in game release or Android builds | desktop tool adapters |
+| LWJGL 3.4.1 BOM (version pin) | `ember-desktop`, `ember-devtools`, `tools/editor` | Every desktop build runs the LWJGL version imgui-java needs, so dev and release match (S-01, I-160) | — (version constraint) |
 | blade-ink | `kit-common` | Ink runtime for dialogue and novels | `DialogueRunner` |
 | gdx-ai | `kit-topdown` (`shooter`, `rpg`), optional | Pathfinding, steering, behaviour trees | Kit AI package |
 | gdx-controllers | `ember-core` (`input`), Phase 6 | Gamepad | `ember.input` |

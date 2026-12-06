@@ -1,0 +1,79 @@
+package dev.ember2d.editor;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+final class ProjectInspector {
+
+    private static final Pattern DEMO_DIRECTORY = Pattern.compile("demo-[a-z0-9]+(?:-[a-z0-9]+)*");
+
+    Inspection inspect(Path projectRoot) throws IOException {
+        Path root = Objects.requireNonNull(projectRoot, "projectRoot").toAbsolutePath().normalize();
+        List<String> problems = new ArrayList<>();
+        if (!Files.isDirectory(root)) {
+            problems.add("Project root is not a readable directory: " + root);
+            return new Inspection(root, false, problems, List.of());
+        }
+
+        requireFile(root.resolve("settings.gradle"), root.resolve("settings.gradle.kts"), "Gradle settings file",
+                problems);
+        requireFile(root.resolve("build.gradle"), root.resolve("build.gradle.kts"), "Gradle build file", problems);
+        requireFile(root.resolve("gradle/wrapper/gradle-wrapper.jar"), null, "Gradle wrapper jar", problems);
+        requireFile(root.resolve("gradle/wrapper/gradle-wrapper.properties"), null, "Gradle wrapper properties",
+                problems);
+        requireFile(root.resolve("ember-core/build.gradle"), root.resolve("ember-core/build.gradle.kts"),
+                "Ember2D core module", problems);
+        requireFile(root.resolve("tools/new-game/build.gradle"), null, "Ember2D project generator", problems);
+        if (!Files.isDirectory(root.resolve("demos"))) {
+            problems.add("Ember2D demos directory is missing: " + root.resolve("demos"));
+        }
+        if (!problems.isEmpty()) {
+            return new Inspection(root, false, problems, List.of());
+        }
+        return new Inspection(root, true, List.of(), discoverGames(root.resolve("demos")));
+    }
+
+    private void requireFile(Path first, Path alternative, String description, List<String> problems) {
+        if (Files.isRegularFile(first) || alternative != null && Files.isRegularFile(alternative)) {
+            return;
+        }
+        problems.add(description + " is missing: " + first);
+    }
+
+    private List<GameProject> discoverGames(Path demosRoot) throws IOException {
+        List<GameProject> games = new ArrayList<>();
+        try (Stream<Path> entries = Files.list(demosRoot)) {
+            for (Path entry : entries.filter(Files::isDirectory).sorted(Comparator.comparing(Path::toString)).toList()) {
+                if (!DEMO_DIRECTORY.matcher(entry.getFileName().toString()).matches()
+                        || !Files.isRegularFile(entry.resolve("core/build.gradle"))
+                        || !Files.isRegularFile(entry.resolve("desktop/build.gradle"))) {
+                    continue;
+                }
+                games.add(new GameProject(entry.getFileName().toString(), entry));
+            }
+        }
+        return List.copyOf(games);
+    }
+
+    record GameProject(String name, Path root) {
+        GameProject {
+            Objects.requireNonNull(name, "name");
+            root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        }
+    }
+
+    record Inspection(Path root, boolean supported, List<String> problems, List<GameProject> games) {
+        Inspection {
+            root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+            problems = List.copyOf(problems);
+            games = List.copyOf(games);
+        }
+    }
+}

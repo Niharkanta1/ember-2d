@@ -27,6 +27,8 @@ Ember2D's value is **an opinionated integration layer plus genre kits**, not a r
 8. Implement specifications in small, reviewable increments.
 9. No broad refactors without an approved change proposal.
 10. Every engine and kit change must keep the Android build working.
+11. The standalone desktop editor is a first-class authoring workbench built on the framework;
+    existing in-game dev tools and external authoring tools remain supported.
 
 ## Genre profiles (kits)
 - **Platformer** (`kit-platformer`): run, jump, variable jump height, jump buffering, coyote time; optional double jump, dash, wall jump/slide, one-way and moving platforms.
@@ -61,7 +63,6 @@ MVP capabilities:
 - Advanced skeletal animation authoring (Spine is an optional integration only)
 - Full compositing/post-processing suite
 - General-purpose UI design suite
-- A standalone editor application (revisit after the demos ship; ADR-009)
 - A custom tilemap format or tilemap editor (Tiled is the level editor; ADR-016)
 - A visual novel editor or bullet pattern editor (Ink/Inky and JSON with hot reload)
 - Advanced lighting/shadow editor

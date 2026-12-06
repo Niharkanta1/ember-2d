@@ -21,6 +21,7 @@ This package is a living engineering specification, not a code implementation. I
 - `TECHNICAL_DECISIONS.md` — decision summary and dependency register; `adr/` holds the full records
 - `ROADMAP.md` — phases and exit gates
 - `IMPLEMENTATION_PLAN.md` — task sequence, spikes and Definition of Done
+- `IMPLEMENTATION_PLAN_EDITOR.md` — standalone editor plan, existing-tool integration, phased delivery and approval gates
 - `SPEC_DRIVEN_WORKFLOW.md` — rules for implementation agents and developers
 - `CODING_GUIDELINES.md` — Java, Gradle, Android-safety, tests and code quality rules
 - `TEST_PLAN.md` — verification strategy and acceptance gates

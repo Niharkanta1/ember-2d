@@ -6,3 +6,6 @@ All design and engineering documentation lives in [`documents/`](documents/READM
 
 <img src="documents/images/ember.jpg" width="300" alt="Description of image">
 
+On Windows, run the standalone editor from this checkout with [`run-editor.bat`](run-editor.bat).
+On other platforms, run `./gradlew :tools:editor:run` from the repository root.
+

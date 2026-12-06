@@ -33,6 +33,7 @@ Chapters must match the code at the gate; later phases update earlier chapters w
 | 4 | `04-shooter-and-bullet-hell.md` — common kit, top-down movement, weapons, bullet patterns |
 | 5 | `05-rpg-and-visual-novel.md` — interaction, inventory, Ink dialogue, novel staging, world flags, localisation |
 | 6 | One chapter per adopted extra: `06-particles.md`, `06-materials.md`, `06-box2d.md`, `06-gamepad.md`, `06-lighting.md`, `07-physics-platformer.md` (ADR-024; draft 2026-11-29), `06-stress-lab.md` (F-037; draft 2026-11-30), `06-climate.md` (F-039; approved 2026-11-30), `06-ai.md` (F-038; draft 2026-12-01), `06-procgen.md` (F-040; draft 2026-12-01), plus `06-project-and-asset-tools.md` for the generator tools (drafts written 2026-11-28, lighting 2026-11-29; Spine and iOS skipped) |
+| 7 | `08-editor.md` — workspace, scene/ECS tools, content authoring and local releases |
 
 ## Phase 0 — Foundation
 **Goal:** reproducible build, module skeleton and a shippable empty game.
@@ -123,3 +124,20 @@ Pulled in only when a demo or a real game needs them:
 - Decision point: iOS port yes/no (would need its own ADR and spike; ADR-019).
 
 **Exit gate:** each item passes its own spec acceptance and is used by at least one demo. Each adopted extra has its guide chapter approved by the developer.
+
+## Phase 7 — Standalone editor workbench (ADR-027)
+This is the next active development initiative; it does not wait for every Phase 6 optional extra.
+The editor is an additive desktop authoring application, prioritized now and developed in usable
+vertical slices. It does not replace `ember-devtools`, Tiled, or existing CLI/Gradle and art tools.
+
+Initial order:
+- Editor host spike and architecture/spec updates (S-07, F-041).
+- Project/workspace management and task runner.
+- Scene/ECS workflow, prefabs, tilemap/autotile and asset pipeline.
+- Animation, materials/shaders, lighting, particles, UI, input, audio and localisation tools.
+- Local desktop/Android release manager; publication integrations only after separate approval.
+
+**Exit gate:** a developer can create/open a project, author and validate the supported content,
+run it with the in-game dev tools, and produce the supported local release artifacts. Android
+game builds and release packages exclude editor-only dependencies. User guide chapter
+`documents/guide/08-editor.md` is reviewed and approved.
