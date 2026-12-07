@@ -52,6 +52,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-045 | Runtime scene data (`scene` assets, `SceneSpawner`) and editor scene files in game assets | 7 | `ember-core` (`ember.data`), `tools/asset-tools`, `tools/editor` | Implemented (I-1340, 2026-12-07) |
 | F-046 | Scene settings in scene files (map, camera, music), `ember.scene.SceneLoader`, editor Scene Settings | 7 | `ember-core` (`ember.data`, `ember.scene`), `tools/editor` | Implemented (I-1341, 2026-12-07) |
 | F-047 | Play from editor (Play/Stop, live scene reload on save), blank template loads `scene.main` | 7 | `tools/editor`, `ember-core` (`ember.app` hot reload), `tools/new-game` | Implemented (I-1342, 2026-12-07) |
+| F-048 | Editor undo/redo for scene edits (bounded history, merged typing, saved marker), round-trip guarantee | 7 | `tools/editor` | Implemented (I-1343, 2026-12-07) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

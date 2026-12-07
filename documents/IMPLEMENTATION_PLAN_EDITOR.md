@@ -275,6 +275,10 @@ invalid metadata or a failed Gradle task.
   open game, Stop (`Shift+F5`), saving while playing restarts the running scene (dev hot reload);
   the blank template loads `scene.main`. Chosen 2026-12-07 over undo/redo, typed component fields
   and a parallax preview.
+- **I-1343 (done 2026-12-07; F-048):** undo/redo — a bounded 100-step history of scene
+  edits (entities, Inspector, components, Scene Settings), typing merged per field, undo back to the
+  saved state clears "unsaved"; round-trip guarantee (component payloads kept, unknown keys rejected,
+  never dropped) tested. Chosen 2026-12-07 as the next Phase C gate item.
 - **I-1335 (deferred):** define explicit system metadata and add a read-only System Pipeline panel
   for phase/order/family information.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an

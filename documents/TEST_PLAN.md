@@ -153,6 +153,13 @@
   failure reported). Manual: on a generated game, F5 saves and runs; saving while running restarts
   the scene; Shift+F5 and closing the game window stop it; File › Exit while playing leaves no
   process; Play on a built-in demo does not save.
+- I-1343 (F-048): `SceneHistoryTest` (undo/redo with labels and selection, merged typing until the
+  step closes, new edits clear redo, unchanged documents record nothing, 100-step limit, saved
+  marker through undo/redo); `EcsSceneDocumentStoreTest` round trip (every supported key and every
+  component value survives load/save; a file with an unknown key is rejected and left byte-for-byte
+  unchanged). Manual: undo/redo of entity, Name and Position edits; Ctrl+Z inside a text field
+  stays with the field; undo to the saved state shows Saved and exit does not ask; Edit menu
+  disabled on a built-in demo.
 - The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
   requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and

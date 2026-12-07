@@ -91,6 +91,7 @@ public final class EditorApplication implements ApplicationListener {
     private ProjectInspector.GameProject selectedEcsGame;
     private Path activeSceneFile;
     private EcsSceneDocument sceneDocument = EcsSceneDocument.empty();
+    private SceneHistory history = new SceneHistory(sceneDocument, SceneHistory.Selection.NONE);
     private ProjectInspector.GameProject gamePendingDelete;
     private String selectedEntityId;
     private String selectedComponentType;
@@ -194,6 +195,9 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.newFrame();
         refreshProjectAfterTask();
         playFlow.update();
+        if (!ImGui.isAnyItemActive()) {
+            history.closeStep();   // typing into a field is one undo step until it loses focus (F-048)
+        }
         problems = collectProblems();
         handleShortcuts();
         drawMenuBar();
@@ -243,6 +247,15 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
+        if (selectedEcsGame != null && !ImGui.getIO().getWantTextInput()) {
+            if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                undo();
+            }
+            if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                    || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                redo();
+            }
+        }
         if (ImGui.isKeyChordPressed(ImGuiKey.F5)) {
             play();
         }
@@ -275,6 +288,20 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.separator();
             if (ImGui.menuItem("Exit", "Alt+F4", false, true)) {
                 requestApplicationExit();
+            }
+            ImGui.endMenu();
+        }
+        if (ImGui.beginMenu("Edit")) {
+            boolean editable = selectedEcsGame != null && !sceneReadOnly();
+            String undoLabel = history.undoLabel();
+            String redoLabel = history.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false,
+                    editable && history.canUndo())) {
+                undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false,
+                    editable && history.canRedo())) {
+                redo();
             }
             ImGui.endMenu();
         }
@@ -611,7 +638,7 @@ public final class EditorApplication implements ApplicationListener {
 
         String map = manifestCombo("Map", "map", settings.map());
         if (!java.util.Objects.equals(map, settings.map())) {
-            updateSettings(settings.withMap(map));
+            updateSettings(settings.withMap(map), "Set Map", null);
         }
         drawMapInfo(settings.map());
 
@@ -619,24 +646,24 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.text("Camera");
         ImBoolean positionSet = new ImBoolean(settings.cameraPositionSet());
         if (ImGui.checkbox("Start position", positionSet)) {
-            updateSettings(settings.withCameraPosition(positionSet.get(), settings.cameraX(), settings.cameraY()));
+            updateSettings(settings.withCameraPosition(positionSet.get(), settings.cameraX(), settings.cameraY()), "Edit Camera Position", null);
         }
         if (settings.cameraPositionSet()) {
             ImGui.sameLine();
             float[] xy = {settings.cameraX(), settings.cameraY()};
             if (ImGui.inputFloat2("##cameraPosition", xy)) {
-                updateSettings(settings.withCameraPosition(true, xy[0], xy[1]));
+                updateSettings(settings.withCameraPosition(true, xy[0], xy[1]), "Edit Camera Position", "settings:cameraPosition");
             }
         }
         ImBoolean zoomSet = new ImBoolean(settings.zoom() != null);
         if (ImGui.checkbox("Zoom", zoomSet)) {
-            updateSettings(settings.withZoom(zoomSet.get() ? 1f : null));
+            updateSettings(settings.withZoom(zoomSet.get() ? 1f : null), "Edit Camera Zoom", null);
         }
         if (settings.zoom() != null) {
             ImGui.sameLine();
             ImFloat zoom = new ImFloat(settings.zoom());
             if (ImGui.inputFloat("##cameraZoom", zoom, 0.25f, 1f, "%.2f") && zoom.get() > 0f) {
-                updateSettings(settings.withZoom(zoom.get()));
+                updateSettings(settings.withZoom(zoom.get()), "Edit Camera Zoom", "settings:zoom");
             }
         }
         SceneSettingsDocument.BoundsMode mode = settings.bounds();
@@ -646,7 +673,7 @@ public final class EditorApplication implements ApplicationListener {
                     boolean custom = option == SceneSettingsDocument.BoundsMode.CUSTOM;
                     float w = custom && settings.boundsWidth() <= 0f ? 20f : settings.boundsWidth();
                     float h = custom && settings.boundsHeight() <= 0f ? 12f : settings.boundsHeight();
-                    updateSettings(settings.withBounds(option, settings.boundsX(), settings.boundsY(), w, h));
+                    updateSettings(settings.withBounds(option, settings.boundsX(), settings.boundsY(), w, h), "Set Camera Bounds", null);
                 }
             }
             ImGui.endCombo();
@@ -655,7 +682,7 @@ public final class EditorApplication implements ApplicationListener {
             float[] rect = {settings.boundsX(), settings.boundsY(), settings.boundsWidth(), settings.boundsHeight()};
             ImGui.setNextItemWidth(360f);
             if (ImGui.inputFloat4("x, y, width, height", rect)) {
-                updateSettings(settings.withBounds(mode, rect[0], rect[1], rect[2], rect[3]));
+                updateSettings(settings.withBounds(mode, rect[0], rect[1], rect[2], rect[3]), "Edit Camera Bounds", "settings:bounds");
             }
         }
         if (settings.problem() != null) {
@@ -666,16 +693,16 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.text("Music");
         String music = manifestCombo("Track", "music", settings.music());
         if (!java.util.Objects.equals(music, settings.music())) {
-            updateSettings(settings.withMusic(music, settings.musicFade(), settings.musicLoop()));
+            updateSettings(settings.withMusic(music, settings.musicFade(), settings.musicLoop()), "Set Music", null);
         }
         if (settings.music() != null) {
             ImFloat fade = new ImFloat(settings.musicFade());
             if (ImGui.inputFloat("Fade (s)", fade, 0.5f, 1f, "%.2f") && fade.get() >= 0f) {
-                updateSettings(settings.withMusic(settings.music(), fade.get(), settings.musicLoop()));
+                updateSettings(settings.withMusic(settings.music(), fade.get(), settings.musicLoop()), "Edit Music Fade", "settings:fade");
             }
             ImBoolean loop = new ImBoolean(settings.musicLoop());
             if (ImGui.checkbox("Loop", loop)) {
-                updateSettings(settings.withMusic(settings.music(), settings.musicFade(), loop.get()));
+                updateSettings(settings.withMusic(settings.music(), settings.musicFade(), loop.get()), "Edit Music Loop", null);
             }
         }
         ImGui.popItemWidth();
@@ -772,9 +799,9 @@ public final class EditorApplication implements ApplicationListener {
         };
     }
 
-    private void updateSettings(SceneSettingsDocument updated) {
+    private void updateSettings(SceneSettingsDocument updated, String label, String mergeKey) {
         try {
-            setSceneDocument(sceneDocument.withSettings(updated));
+            applyEdit(sceneDocument.withSettings(updated), label, mergeKey);
         } catch (IllegalArgumentException e) {
             sceneProblem = e.getMessage();
         }
@@ -821,17 +848,17 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.beginDisabled(sceneReadOnly());
                 ImGui.text("Entity");
                 if (ImGui.inputText("Name", entityNameInput)) {
-                    updateSelectedEntityMetadata();
+                    updateSelectedEntityMetadata("Edit Name", "name:");
                 }
                 if (ImGui.inputText("Tags (comma-separated)", entityTagsInput)) {
-                    updateSelectedEntityMetadata();
+                    updateSelectedEntityMetadata("Edit Tags", "tags:");
                 }
                 if (ImGui.inputTextWithHint("Prefab", "none (inline entity)", entityPrefabInput)) {
-                    updateSelectedEntityPlacement();
+                    updateSelectedEntityPlacement("Edit Prefab", "prefab:");
                 }
                 ImGui.setItemTooltip("Manifest prefab ID; listed components override the prefab's fields.");
                 if (ImGui.inputFloat2("Position", entityPosition)) {
-                    updateSelectedEntityPlacement();
+                    updateSelectedEntityPlacement("Edit Position", "position:");
                 }
                 ImGui.separator();
                 ImGui.text("Components");
@@ -1242,6 +1269,7 @@ public final class EditorApplication implements ApplicationListener {
             activeSceneFile = sceneFile;
             loadSceneManifest(game);
             sceneDocument = loaded;
+            history = new SceneHistory(loaded, SceneHistory.Selection.NONE);
             sceneFileExists = Files.isRegularFile(sceneFile, LinkOption.NOFOLLOW_LINKS);
             selectedEntityId = null;
             selectedComponentType = null;
@@ -1269,6 +1297,7 @@ public final class EditorApplication implements ApplicationListener {
         boolean created = !sceneFileExists;
         try {
             ecsSceneStore.save(activeSceneFile, sceneDocument);
+            history.markSaved(sceneDocument);
             sceneDirty = false;
             sceneFileExists = true;
             sceneProblem = null;
@@ -1298,8 +1327,8 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void addSceneEntity() {
-        sceneDocument = sceneDocument.addEntity();
-        selectedEntityId = sceneDocument.entities().get(sceneDocument.entities().size() - 1).id();
+        EcsSceneDocument updated = sceneDocument.addEntity();
+        selectedEntityId = updated.entities().get(updated.entities().size() - 1).id();
         selectedComponentType = null;
         entityNameInput.set("Entity");
         entityTagsInput.set("");
@@ -1308,14 +1337,14 @@ public final class EditorApplication implements ApplicationListener {
         entityPosition[1] = 0f;
         componentTypeInput.set("");
         componentJsonInput.set("");
-        sceneDirty = true;
-        sceneProblem = null;
+        applyEdit(updated, "Add Entity", null);
     }
 
     private void clearEcsWorld() {
         selectedEcsGame = null;
         activeSceneFile = null;
         sceneDocument = EcsSceneDocument.empty();
+        history = new SceneHistory(sceneDocument, SceneHistory.Selection.NONE);
         selectedEntityId = null;
         selectedComponentType = null;
         sceneDirty = false;
@@ -1327,11 +1356,10 @@ public final class EditorApplication implements ApplicationListener {
         if (selectedEntityId == null) {
             return;
         }
-        sceneDocument = sceneDocument.removeEntity(selectedEntityId);
+        EcsSceneDocument updated = sceneDocument.removeEntity(selectedEntityId);
         selectedEntityId = null;
         selectedComponentType = null;
-        sceneDirty = true;
-        sceneProblem = null;
+        applyEdit(updated, "Remove Entity", null);
     }
 
     private void selectEntity(String entityId) {
@@ -1347,6 +1375,7 @@ public final class EditorApplication implements ApplicationListener {
                 ? ""
                 : entity.components().get(selectedComponentType));
         sceneProblem = null;
+        history.select(new SceneHistory.Selection(selectedEntityId, selectedComponentType));
     }
 
     private void selectComponent(String componentType) {
@@ -1354,9 +1383,10 @@ public final class EditorApplication implements ApplicationListener {
         EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
         componentJsonInput.set(entity.components().get(componentType));
         sceneProblem = null;
+        history.select(new SceneHistory.Selection(selectedEntityId, selectedComponentType));
     }
 
-    private void updateSelectedEntityMetadata() {
+    private void updateSelectedEntityMetadata(String label, String keyPrefix) {
         if (selectedEntityId == null) {
             return;
         }
@@ -1366,19 +1396,19 @@ public final class EditorApplication implements ApplicationListener {
                 .toList();
         try {
             EcsSceneDocument updated = sceneDocument.updateEntity(selectedEntityId, entityNameInput.get(), tags);
-            setSceneDocument(updated);
+            applyEdit(updated, label, keyPrefix + selectedEntityId);
         } catch (IllegalArgumentException e) {
             sceneProblem = e.getMessage();
         }
     }
 
-    private void updateSelectedEntityPlacement() {
+    private void updateSelectedEntityPlacement(String label, String keyPrefix) {
         if (selectedEntityId == null) {
             return;
         }
         try {
-            setSceneDocument(sceneDocument.updatePlacement(selectedEntityId, entityPrefabInput.get(),
-                    entityPosition[0], entityPosition[1]));
+            applyEdit(sceneDocument.updatePlacement(selectedEntityId, entityPrefabInput.get(),
+                    entityPosition[0], entityPosition[1]), label, keyPrefix + selectedEntityId);
         } catch (IllegalArgumentException e) {
             sceneProblem = e.getMessage();
         }
@@ -1389,12 +1419,11 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         try {
-            sceneDocument = sceneDocument.addComponent(selectedEntityId, componentTypeInput.get());
+            EcsSceneDocument updated = sceneDocument.addComponent(selectedEntityId, componentTypeInput.get());
             selectedComponentType = componentTypeInput.get().trim();
             componentJsonInput.set("{}");
             componentTypeInput.set("");
-            sceneDirty = true;
-            sceneProblem = null;
+            applyEdit(updated, "Add " + selectedComponentType, null);
         } catch (IllegalArgumentException e) {
             sceneProblem = e.getMessage();
         }
@@ -1407,7 +1436,8 @@ public final class EditorApplication implements ApplicationListener {
         try {
             EcsSceneDocument updated = sceneDocument.updateComponent(
                     selectedEntityId, selectedComponentType, componentJsonInput.get());
-            setSceneDocument(updated);
+            applyEdit(updated, "Edit " + selectedComponentType + " JSON",
+                    "component:" + selectedEntityId + ":" + selectedComponentType);
         } catch (IllegalArgumentException e) {
             sceneProblem = e.getMessage();
         }
@@ -1418,25 +1448,57 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         try {
-            sceneDocument = sceneDocument.removeComponent(selectedEntityId, selectedComponentType);
-            EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
+            String removed = selectedComponentType;
+            EcsSceneDocument updated = sceneDocument.removeComponent(selectedEntityId, selectedComponentType);
+            EcsSceneDocument.EntityDocument entity = updated.entity(selectedEntityId);
             selectedComponentType = entity.components().keySet().stream().findFirst().orElse(null);
             componentJsonInput.set(selectedComponentType == null
                     ? ""
                     : entity.components().get(selectedComponentType));
-            sceneDirty = true;
-            sceneProblem = null;
+            applyEdit(updated, "Remove " + removed, null);
         } catch (IllegalArgumentException e) {
             sceneProblem = e.getMessage();
         }
     }
 
-    private void setSceneDocument(EcsSceneDocument updated) {
-        if (!updated.equals(sceneDocument)) {
-            sceneDocument = updated;
-            sceneDirty = true;
-        }
+    /** Every scene edit goes through here (F-048): it becomes an undo step (merged by key while typing). */
+    private void applyEdit(EcsSceneDocument updated, String label, String mergeKey) {
+        history.record(updated, new SceneHistory.Selection(selectedEntityId, selectedComponentType), label, mergeKey);
+        sceneDocument = updated;
+        sceneDirty = history.dirty(sceneDocument);
         sceneProblem = null;
+    }
+
+    private void undo() {
+        if (!sceneReadOnly() && history.canUndo()) {
+            restore(history.undo());
+        }
+    }
+
+    private void redo() {
+        if (!sceneReadOnly() && history.canRedo()) {
+            restore(history.redo());
+        }
+    }
+
+    /** Shows a state from the history: the document, its selection and the Inspector's fields. */
+    private void restore(SceneHistory.Step step) {
+        sceneDocument = step.document();
+        sceneDirty = history.dirty(sceneDocument);
+        sceneProblem = null;
+        SceneHistory.Selection selection = step.selection();
+        if (selection.entityId() != null && sceneDocument.entity(selection.entityId()) != null) {
+            selectEntity(selection.entityId());
+            String component = selection.componentType();
+            if (component != null && sceneDocument.entity(selection.entityId()).components().containsKey(component)) {
+                selectComponent(component);
+            }
+        } else {
+            selectedEntityId = null;
+            selectedComponentType = null;
+            componentJsonInput.set("");
+        }
+        history.select(new SceneHistory.Selection(selectedEntityId, selectedComponentType));
     }
 
     private void runDesktopGame(ProjectInspector.GameProject game) {

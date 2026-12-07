@@ -233,4 +233,69 @@ class EcsSceneDocumentStoreTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Duplicate entity ID");
     }
+
+    // ---- Round-trip guarantee (F-048): nothing the editor reads is dropped; unknown keys are rejected ----
+
+    private static final String FULL_SCENE = """
+            { "version": 1,
+              "settings": { "map": "map.level1",
+                            "camera": { "position": [10, 6.5], "zoom": 2, "bounds": [0, -2, 40, 20] },
+                            "music": { "id": "music.theme", "fade": 1.5, "loop": false } },
+              "entities": [
+                { "id": "a", "name": "Player", "tags": ["player", "hero"], "prefab": "hero", "position": [2, 3.5],
+                  "components": {
+                    "Health": { "max": 5, "regen": 0.25, "alive": true, "label": "HP",
+                                "resist": { "fire": 0.5, "ice": { "base": 1, "bonus": [1, 2, 3] } },
+                                "loot": [ { "id": "coin", "count": 3 }, "gem", false, null ],
+                                "fieldNoGameUses": "kept" },
+                    "Text": { "text": "Hi", "font": "font.pixel", "align": "CENTER" } } },
+                { "id": "b", "name": "Sign", "tags": ["sign"], "position": [6, 1], "components": {} } ] }
+            """;
+
+    @Test
+    void everySupportedKeyAndEveryComponentValueSurvivesLoadAndSave() throws IOException {
+        Path file = tempDirectory.resolve("full.scene.json");
+        Files.writeString(file, FULL_SCENE);
+
+        store.save(file, store.load(file));
+
+        assertSameJson(new JsonReader().parse(Files.readString(file)), new JsonReader().parse(FULL_SCENE), "$");
+    }
+
+    @Test
+    void aFileWithAnUnknownKeyIsRejectedAndLeftUntouched() throws IOException {
+        Path file = tempDirectory.resolve("future.scene.json");
+        Files.writeString(file, "{ \"version\": 1, \"layers\": [\"bg\"], \"entities\": [] }");
+        byte[] before = Files.readAllBytes(file);
+
+        assertThatThrownBy(() -> store.load(file)).isInstanceOf(IOException.class).hasMessageContaining("layers");
+        assertThat(Files.readAllBytes(file)).isEqualTo(before);
+    }
+
+    /** Compares JSON value by value; object key order is ignored, numbers compare as numbers. */
+    private static void assertSameJson(JsonValue actual, JsonValue expected, String path) {
+        assertThat(actual).as(path).isNotNull();
+        if (expected.isObject()) {
+            assertThat(actual.isObject()).as(path + " is an object").isTrue();
+            assertThat(actual.size).as(path + " key count").isEqualTo(expected.size);
+            for (JsonValue child = expected.child; child != null; child = child.next) {
+                assertSameJson(actual.get(child.name), child, path + "." + child.name);
+            }
+        } else if (expected.isArray()) {
+            assertThat(actual.isArray()).as(path + " is an array").isTrue();
+            assertThat(actual.size).as(path + " length").isEqualTo(expected.size);
+            for (int i = 0; i < expected.size; i++) {
+                assertSameJson(actual.get(i), expected.get(i), path + "[" + i + "]");
+            }
+        } else if (expected.isNumber()) {
+            assertThat(actual.isNumber()).as(path + " is a number").isTrue();
+            assertThat(actual.asDouble()).as(path).isEqualTo(expected.asDouble());
+        } else if (expected.isNull()) {
+            assertThat(actual.isNull()).as(path + " is null").isTrue();
+        } else if (expected.isBoolean()) {
+            assertThat(actual.asBoolean()).as(path).isEqualTo(expected.asBoolean());
+        } else {
+            assertThat(actual.asString()).as(path).isEqualTo(expected.asString());
+        }
+    }
 }

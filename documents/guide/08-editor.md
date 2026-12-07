@@ -9,12 +9,13 @@ This chapter covers what the editor does today:
 - a scene's entities and components;
 - the scene file the game loads;
 - scene settings (map, camera, music);
-- playing the game with live reload.
+- playing the game with live reload;
+- undo and redo.
 
 Prefab, tilemap and other content tools and the release manager come in later Phase 7 tasks.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
-> I-1342 (F-042 to F-047).
+> I-1343 (F-042 to F-048).
 
 ## 1. Start the editor
 ```sh
@@ -198,10 +199,39 @@ manifest …* or *Stopped (exit code N)*.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
-## 9. Shortcuts
+## 9. Undo and redo
+Every edit of the open scene can be taken back. This covers adding or removing entities and
+components, every Inspector field and every Scene Settings field.
+
+| Action | Shortcut |
+| --- | --- |
+| Edit › Undo *&lt;what&gt;* | `Ctrl+Z` |
+| Edit › Redo *&lt;what&gt;* | `Ctrl+Y` or `Ctrl+Shift+Z` |
+
+- **Steps match what you did.** Typing "Hello" into Name and clicking elsewhere is one step,
+  *Undo Edit Name*. Each button press, combo choice or checkbox is its own step.
+- **Selection follows.** Undoing reselects the entity and component the edit was about, and the
+  Inspector shows the restored values.
+- **"Unsaved" follows the content.** If you undo back to what you last saved, the status bar shows
+  *Saved* again, and exiting or switching games does not ask.
+- **Inside a text field**, `Ctrl+Z` / `Ctrl+Y` undo your typing in that field, as in any text box.
+  Click outside the field, or use the Edit menu, to undo scene edits.
+- **Limits:**
+  - the editor keeps the last 100 steps;
+  - opening, closing or deleting a scene starts a new history (saving does not);
+  - removing a game and Delete Saved Scene cannot be undone, which is why they ask first;
+  - built-in demos have no history.
+
+**Nothing in the file is lost.** Load and save keep every value of every component, including
+fields no game uses. A scene file with a key the format does not know (for example from a newer
+editor) does not open: Problems shows why, and the file is left untouched.
+
+## 10. Shortcuts
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+S` | Save the scene |
+| `Ctrl+Z` | Undo (outside text fields) |
+| `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |
 | `F5` | Play |
 | `Shift+F5` | Stop |
@@ -210,7 +240,7 @@ manifest …* or *Stopped (exit code N)*.
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.
 
-## 10. Common mistakes
+## 11. Common mistakes
 - **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
   The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
   line shown in Scene Settings into your scene class.
@@ -225,8 +255,10 @@ File › Exit, the window's close button and `Alt+F4`.
   (`desktop:run`), which F5 and Run use. A packaged or release game does not reload.
 - **Edits on a demo do nothing.** Built-in `demo-*` games are read-only by design; create a game to
   experiment.
+- **`Ctrl+Z` only removes a letter.** A text field still has focus, so the shortcut undoes typing in
+  that field. Click an empty spot, or use Edit › Undo.
 
-## 11. When something breaks
+## 12. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
   without a map) and Play failures.
 - **Task Output:** the Gradle output and the running game's log (`[hotreload]`, `[assets]`,
