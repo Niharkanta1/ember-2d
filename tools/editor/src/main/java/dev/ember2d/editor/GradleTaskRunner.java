@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -29,12 +30,21 @@ final class GradleTaskRunner implements AutoCloseable {
 
     synchronized void runDesktop(ProjectInspector.Inspection project, ProjectInspector.GameProject game)
             throws IOException {
+        runDesktop(project, game, Map.of());
+    }
+
+    /**
+     * Runs the game's desktop launcher with extra environment variables, which Gradle passes on to the game process
+     * (F-051: {@code EMBER_EDITOR_LINK}).
+     */
+    synchronized void runDesktop(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            Map<String, String> environment) throws IOException {
         requireSupportedProject(project);
         Objects.requireNonNull(game, "game");
         if (!project.games().contains(game)) {
             throw new IllegalArgumentException("The selected game is not a supported project in this repository.");
         }
-        start(project.root(), List.of(":demos:" + game.name() + ":desktop:run"));
+        start(project.root(), List.of(":demos:" + game.name() + ":desktop:run"), environment);
     }
 
     /** Runs {@code assetManifest -Pgame=<game>} so new asset files (such as a first scene) get manifest entries. */
@@ -92,6 +102,11 @@ final class GradleTaskRunner implements AutoCloseable {
     }
 
     private synchronized void start(Path projectRoot, List<String> taskArguments) throws IOException {
+        start(projectRoot, taskArguments, Map.of());
+    }
+
+    private synchronized void start(Path projectRoot, List<String> taskArguments, Map<String, String> environment)
+            throws IOException {
         if (isRunning()) {
             throw new IllegalStateException("A Gradle task is already running.");
         }
@@ -105,6 +120,7 @@ final class GradleTaskRunner implements AutoCloseable {
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(projectRoot.toFile());
         builder.redirectErrorStream(true);
+        builder.environment().putAll(environment);
         Process started = builder.start();
 
         output.clear();
@@ -167,6 +183,11 @@ final class GradleTaskRunner implements AutoCloseable {
                 append(outputProblem);
             }
         }
+    }
+
+    /** Adds an editor line to Task Output (F-051: link notes). */
+    synchronized void note(String line) {
+        append(line);
     }
 
     private synchronized void append(String line) {

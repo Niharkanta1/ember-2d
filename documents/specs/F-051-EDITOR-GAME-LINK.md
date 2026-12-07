@@ -1,6 +1,6 @@
 # F-051 — Editor–Game Link: Pause, Step, Time Scale and Live Inspection
 
-- Status: Ready (approved 2026-12-07; I-1346)
+- Status: Implemented (approved 2026-12-07; I-1346 done 2026-12-07)
 - Phase: 7
 - Module / package: `ember-devtools` (link server, dev builds only), `tools/editor` (link client)
 - Depends on: ADR-027, F-002 (time), F-003 (ECS), F-018 (dev tools), F-047 (Play from editor)
@@ -201,3 +201,112 @@ and `ember-devtools` is not part of Android builds.
   a reason shown.
 - **Live editing** from the editor is a natural follow-up. It would need a "temporary" marker per
   field and a revert. It is not part of this spec.
+
+## Implementation notes (I-1346)
+- **ember-devtools (`dev.ember2d.devtools.internal`, not public API):**
+  - `LinkProtocol` and `LinkMessage`: one JSON object per line, known types only, lines over 1 MiB
+    (`MAX_LINE` characters) rejected. `readLine` keeps at most `MAX_LINE + 1` characters of an over-long line,
+    so a bad peer cannot fill memory.
+  - `EditorLink`: `startFromEnvironment(DevState)` reads `EMBER_EDITOR_LINK`; without it nothing starts, and a
+    malformed value logs one warning. A daemon thread connects to `127.0.0.1:<port>` (3 s timeout), sends
+    `hello` with the token, protocol 1 and the game folder's name, and queues commands. `applyPending()` runs
+    them on the render thread. A package-private `Target` (world, time, registry) lets tests use a headless
+    world.
+  - `DevToolsApp`: starts the link in `create()`, calls `applyPending()` at the start of `render()` before the
+    game's frame, and disposes it in `dispose()`. It runs whether or not ImGui could attach.
+  - **Answers:**
+    - every answer carries `paused` and `timeScale`;
+    - the first frame after connecting sends that state unasked (`ok`, id 0);
+    - `step` while running and a `timeScale` outside 0–10 answer `error`;
+    - `entities` lists at most 5000 entities, with `truncated`;
+    - components are named by their registry name, else their class's simple name.
+  - **Field values use the scene file's forms:** numbers, booleans, strings, enum names, colours as
+    `"#rrggbbaa"`, `Vector2` as `[x, y]`, `Rectangle` as `{x, y, width, height}` and `float[]` as arrays.
+    Other types are sent as text cut to 200 characters.
+  - **Subscriptions:** one per link (a new one replaces the old), at most 10 Hz, answered at once and then
+    every period. A subscription to an entity that is gone ends with an `error`.
+- **Editor (`tools/editor`):**
+  - `GameLink`: a loopback `ServerSocket` on port 0 with a 128-bit random hex token.
+    - The first line must be a `hello` with that token (compared in constant time) and protocol 1, within 10 s.
+      Otherwise the connection is closed and a note goes to Task Output.
+    - One game per link: after the connection ends the state is `LOST`.
+    - Requests return their id, or 0 when not connected.
+  - `LiveSession`: pause state, time scale, the entity list and the selected entity's component payloads.
+    - Its status text is "Linked · paused" or "Linked · running ×1.0", else "Link not connected" or "Link lost".
+    - It holds the match and Apply rules.
+  - **Apply rules:**
+    - Transform applies its position to the entity's placement, because the scene file stores no other
+      Transform fields.
+    - Other components need the component schema (F-049). Only supported fields whose live value differs from
+      what the scene already gives the entity are written: its payload, else the prefab's value, else the
+      default. Numbers are compared within float precision, colours ignoring case, and `{x, y}` equals `[x, y]`.
+    - A component that came only from the prefab is added to the entity.
+    - Nothing to change gives "the scene already has these values".
+  - `GradleTaskRunner.runDesktop(project, game, environment)` adds variables to the Gradle process, which
+    passes them on to the game; `note(line)` adds editor lines to Task Output.
+  - **`EditorApplication`:**
+    - **Starting the link:** Play opens a `GameLink` before starting the game and passes
+      `EMBER_EDITOR_LINK`. If the listener cannot open, the game still starts and Task Output says why.
+    - **Closing the link:** it closes when Play is no longer playing (Stop, game exit) and on editor exit.
+    - **Controls:** Pause/Resume (`F6`), Step (`F7`, enabled while paused) and a time slider (0.1–4×) beside
+      Play/Stop.
+    - **World panel:** Scene and Live tabs. The Live list refreshes every second while it is shown.
+    - **Live Inspector:** a "LIVE - not saved" banner, the link status, read-only typed fields (F-049 widgets,
+      disabled; JSON text for components the schema does not know) and "Apply to scene" per component.
+      Values refresh at 10 Hz.
+    - **Apply:** off with a reason when there is no single match or the scene is read-only. It records
+      "Apply Live <Type>" with the target entity selected, so `Ctrl+Z` reselects it.
+    - **Status bar:** shows the link status while playing.
+- **Tests:**
+  - ember-devtools: `LinkProtocolTest` (4), `LinkServerTest` (6).
+  - Editor: `LinkProtocolTest` (4, same sample lines), `GameLinkTest` (3), `LiveSessionTest` (5).
+  - Editor, end to end: `GameLinkEndToEndTest` (2) starts `LinkTestGame` (ember-devtools test sources: a
+    headless game wrapped with `DevTools.wrap`, whose Player moves one unit per second in the fixed step) in
+    its own JVM with `EMBER_EDITOR_LINK` set. It checks the hello, the entity list, 10 Hz values, that pause
+    holds the player still, that a step moves it by exactly one fixed step, time scale ×2 and resume, Apply to
+    a scene document, and a lost link when the game process is killed. It also checks that the game runs
+    unlinked without the variable. The game's class path comes from `:ember-devtools:linkTestGameClasspath`
+    as a file, so the editor still has no project dependency on ember-devtools.
+- **Manual run** on a generated game `link-smoke` (afterwards moved to the Recycle Bin and `settings.gradle`
+  restored), with Player and an unnamed entity in the scene:
+  - **Linking:** F5 showed "Linked · running ×1.0". The Live tab listed `0 Entity [Transform]` and
+    `1 Player [Transform]`.
+  - **Controls:**
+    - Pause (button and `F6`) showed "Linked · paused" and Resume.
+    - `F7` stepped the paused game.
+    - Dragging the slider to ×3.9 showed "Linked · running ×3.9", the value the game sent back.
+  - **Live Inspector:** selecting Player showed the banner and read-only Transform fields.
+  - **Apply:**
+    - With equal positions it said "Nothing applied: the scene already has this position."
+    - With the scene's Player moved to x = 5 (unsaved), Apply set it back to 0. The message read "Applied
+      Transform to scene entity Player. Ctrl+Z undoes it; save to keep it."
+    - One `Ctrl+Z` restored 5.
+  - **Closing:**
+    - Closing the game window stopped Play ("Stopped (exit code 0)"). The Live tab showed "The game is not
+      running" and the Inspector returned to the scene.
+    - Exiting the editor while linked ("Discard and Exit") left no game or Gradle process.
+
+### Deviations
+- **Wrong-token test location:** the editor is the listener, so it is the side that checks the token. The
+  wrong-token and wrong-protocol cases are tested in the editor's `GameLinkTest`. The dev tools'
+  `LinkServerTest` checks that the hello carries the token and protocol.
+- **Extra test files:** `GameLinkTest` and `GameLinkEndToEndTest` (with `LinkTestGame`), in addition to the
+  tests the spec lists. The end-to-end test replaces most of the manual checks; only look and feel stays manual.
+- **The hello's `game`** is the game process's working folder name, because `EngineConfig` has no title.
+- **State in every answer:** `paused` and `timeScale` are added to `ok`, `entities` and `components`, plus one
+  unasked state message after connecting. This keeps the status right when the game is paused from its F1
+  tools.
+- **Errors for requests the game cannot act on:** `step` while running and an out-of-range `timeScale`.
+- **Apply for Transform writes the position only.** Apply for other components writes only the values that
+  differ, and needs the component schema.
+- **The banner reads "LIVE - not saved":** the editor font has no em dash.
+- **The link starts for Play (F5) only,** not for the Workspace panel's Run button.
+- **Not run by hand:**
+  - a built-in demo with the link (Apply is then off because the scene is read-only, see
+    `sceneReadOnly()`);
+  - Apply on a non-Transform component (unit tested);
+  - Stop with `Shift+F5` while linked (it uses the same close path as a game exit).
+- **Smoke-test note:** during the run, a Claude desktop overlay window covered the right side of the screen
+  at times and took the clicks meant for the Inspector. Windows' window list confirmed this; it was not an
+  editor fault. The steps above were repeated while it was gone.
+

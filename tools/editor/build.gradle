@@ -21,3 +21,12 @@ application {
 tasks.named('run', JavaExec) {
     workingDir = rootProject.projectDir
 }
+
+// F-051 end-to-end link test: GameLinkEndToEndTest starts the dev tools' LinkTestGame in its own JVM, as Play starts a
+// game. ember-devtools writes the game's class path to a file; the editor has no dependency on that module.
+tasks.named('test', Test) {
+    dependsOn ':ember-devtools:linkTestGameClasspath'
+    def classpathFile = rootProject.file('ember-devtools/build/link-test-game/classpath.txt')
+    inputs.file(classpathFile).withPropertyName('linkTestGameClasspath')
+    systemProperty 'ember.linkTestGameClasspathFile', classpathFile.absolutePath
+}

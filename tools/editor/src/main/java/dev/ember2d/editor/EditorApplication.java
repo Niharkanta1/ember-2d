@@ -20,6 +20,7 @@ import imgui.flag.ImGuiKey;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiTableColumnFlags;
 import imgui.flag.ImGuiTableFlags;
+import imgui.flag.ImGuiTreeNodeFlags;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.gl3.ImGuiImplGl3;
 import imgui.glfw.ImGuiImplGlfw;
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -62,6 +64,9 @@ public final class EditorApplication implements ApplicationListener {
     private static final float OK_R = 0x8F / 255f;
     private static final float OK_G = 0xE0 / 255f;
     private static final float OK_B = 0xAE / 255f;
+    /** F-051: live Inspector refresh rate (the link allows at most 10 Hz) and the Live list refresh period. */
+    private static final int LIVE_SNAPSHOT_HZ = 10;
+    private static final long LIVE_ENTITIES_PERIOD_NANOS = 1_000_000_000L;
 
     private final ImGuiImplGlfw glfw = new ImGuiImplGlfw();
     private final ImGuiImplGl3 gl3 = new ImGuiImplGl3();
@@ -91,6 +96,7 @@ public final class EditorApplication implements ApplicationListener {
     private final SceneViewPanel.Host sceneViewHost = new SceneViewPanel.Host() {
         @Override
         public void select(String entityId) {
+            leaveLive();
             if (entityId == null) {
                 selectedEntityId = null;
                 selectedComponentType = null;
@@ -168,6 +174,16 @@ public final class EditorApplication implements ApplicationListener {
     private long refreshedTaskVersion;
     private long manifestTaskVersion = -1;
     private ProjectInspector.GameProject playGame;
+    // ---- F-051: the link to the game started by Play ----
+    private final LiveSession live = new LiveSession();
+    private final ImString liveFilterInput = new ImString(256);
+    private final float[] liveTimeScale = {1f};
+    private GameLink gameLink;
+    private boolean liveTab;
+    private boolean inspectLive;
+    private boolean timeScaleEditing;
+    private long nextEntitiesRequest;
+    private String liveApplyMessage;
     private final PlayFlow playFlow = new PlayFlow(new PlayFlow.Host() {
         @Override
         public String save() {
@@ -195,7 +211,25 @@ public final class EditorApplication implements ApplicationListener {
 
         @Override
         public void startGame() throws IOException {
-            taskRunner.runDesktop(projectInspection, playGame);
+            closeLink();
+            String linkProblem = null;
+            try {
+                gameLink = GameLink.listen();
+            } catch (IOException | SecurityException e) {
+                linkProblem = "Link not available: " + e.getMessage();
+            }
+            if (gameLink == null) {
+                taskRunner.runDesktop(projectInspection, playGame);
+                taskRunner.note(linkProblem);
+                return;
+            }
+            try {
+                taskRunner.runDesktop(projectInspection, playGame,
+                        Map.of(LinkProtocol.ENVIRONMENT, gameLink.environmentValue()));
+            } catch (IOException | RuntimeException e) {
+                closeLink();
+                throw e;
+            }
         }
 
         @Override
@@ -256,6 +290,7 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.newFrame();
         refreshProjectAfterTask();
         playFlow.update();
+        updateLink();
         if (!ImGui.isAnyItemActive()) {
             history.closeStep();   // typing into a field is one undo step until it loses focus (F-048)
         }
@@ -323,6 +358,12 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Shift | ImGuiKey.F5)) {
             playFlow.stop();
+        }
+        if (linkConnected() && ImGui.isKeyChordPressed(ImGuiKey.F6)) {
+            togglePause();
+        }
+        if (linkConnected() && live.paused() && ImGui.isKeyChordPressed(ImGuiKey.F7)) {
+            gameLink.step();
         }
         if (worldFocused && selectedEntityId != null && !sceneReadOnly() && !ImGui.getIO().getWantTextInput()
                 && ImGui.isKeyPressed(ImGuiKey.Delete, false)) {
@@ -574,6 +615,8 @@ public final class EditorApplication implements ApplicationListener {
             if (selectedEcsGame == null) {
                 ImGui.text("No ECS World open.");
                 ImGui.textDisabled("Choose Open ECS World beside a game in the Workspace panel.");
+            } else if (drawWorldTabs()) {
+                drawLiveEntities();
             } else {
                 ImGui.setNextItemWidth(-1f);
                 ImGui.inputTextWithHint("##entityFilter", "Filter: name, ID or tag:<text>", entityFilterInput);
@@ -605,7 +648,8 @@ public final class EditorApplication implements ApplicationListener {
                         String label = entity.name() + "   [" + componentCount
                                 + (componentCount == 1 ? " component]" : " components]")
                                 + (entity.prefab() == null ? "" : "   prefab " + entity.prefab());
-                        if (ImGui.selectable(label + "##" + entity.id(), selected)) {
+                        if (ImGui.selectable(label + "##" + entity.id(), selected && !inspectLive)) {
+                            leaveLive();
                             selectEntity(entity.id());
                         }
                     }
@@ -700,6 +744,9 @@ public final class EditorApplication implements ApplicationListener {
             }
             ImGui.endDisabled();
         }
+        if (gameLink != null) {
+            drawLinkControls();
+        }
         ImGui.sameLine();
         String status = playFlow.status();
         if (status != null) {
@@ -708,6 +755,242 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.textDisabled("A task is running; Play waits for it to finish.");
         } else {
             ImGui.textDisabled(sceneReadOnly() ? "F5 runs the demo" : "F5 saves and runs the game");
+        }
+    }
+
+    // ---- Editor-game link (F-051) ----
+
+    private boolean linkConnected() {
+        return gameLink != null && gameLink.connected();
+    }
+
+    /** Takes the game's messages and notes, refreshes the Live list, and closes the link when the game ended. */
+    private void updateLink() {
+        if (gameLink == null) {
+            return;
+        }
+        if (playFlow.state() != PlayFlow.State.PLAYING) {
+            closeLink();
+            return;
+        }
+        for (String note : gameLink.drainNotes()) {
+            taskRunner.note(note);
+        }
+        for (LinkMessage message : gameLink.drain()) {
+            if (message.type().equals("hello")) {
+                nextEntitiesRequest = 0L;   // list the entities as soon as the game is linked
+                if (inspectLive && live.selected() != LiveSession.NONE) {
+                    gameLink.subscribe(live.selected(), LIVE_SNAPSHOT_HZ);
+                }
+            }
+            live.handle(message);
+        }
+        if (gameLink.connected() && liveTab && worldOpen.get() && System.nanoTime() - nextEntitiesRequest >= 0L) {
+            gameLink.requestEntities();
+            nextEntitiesRequest = System.nanoTime() + LIVE_ENTITIES_PERIOD_NANOS;
+        }
+    }
+
+    private void closeLink() {
+        if (gameLink != null) {
+            gameLink.close();
+            gameLink = null;
+        }
+        live.reset();
+        inspectLive = false;
+        liveApplyMessage = null;
+    }
+
+    private void togglePause() {
+        if (live.paused()) {
+            gameLink.resume();
+        } else {
+            gameLink.pause();
+        }
+    }
+
+    /** Pause/Resume, Step and Time scale beside Play/Stop; enabled while the game is linked. */
+    private void drawLinkControls() {
+        boolean linked = linkConnected();
+        ImGui.sameLine();
+        ImGui.beginDisabled(!linked);
+        if (ImGui.button(live.paused() ? "Resume" : "Pause")) {
+            togglePause();
+        }
+        ImGui.setItemTooltip("F6");
+        ImGui.sameLine();
+        ImGui.beginDisabled(!live.paused());
+        if (ImGui.button("Step")) {
+            gameLink.step();
+        }
+        ImGui.endDisabled();
+        ImGui.setItemTooltip("F7: one frame while paused");
+        ImGui.sameLine();
+        if (!timeScaleEditing) {
+            liveTimeScale[0] = live.timeScale();
+        }
+        ImGui.setNextItemWidth(130f);
+        if (ImGui.sliderFloat("##timeScale", liveTimeScale, 0.1f, 4f, "time \u00d7%.1f")) {
+            gameLink.timeScale(liveTimeScale[0]);
+        }
+        timeScaleEditing = ImGui.isItemActive();
+        ImGui.setItemTooltip("Time scale of the running game");
+        ImGui.endDisabled();
+    }
+
+    /** The World panel's Scene and Live tabs; true when Live is shown. */
+    private boolean drawWorldTabs() {
+        boolean showLive = liveTab;
+        if (ImGui.beginTabBar("##worldTabs")) {
+            if (ImGui.beginTabItem("Scene")) {
+                showLive = false;
+                ImGui.endTabItem();
+            }
+            if (ImGui.beginTabItem("Live")) {
+                showLive = true;
+                ImGui.endTabItem();
+            }
+            ImGui.endTabBar();
+        }
+        if (showLive && !liveTab) {
+            nextEntitiesRequest = 0L;
+        }
+        liveTab = showLive;
+        return showLive;
+    }
+
+    private void drawLiveEntities() {
+        if (gameLink == null) {
+            ImGui.text("The game is not running.");
+            ImGui.textDisabled("Press F5 to play; its entities show here while it runs.");
+            return;
+        }
+        if (!gameLink.connected()) {
+            ImGui.text(live.status(gameLink.state()));
+            ImGui.textDisabled(gameLink.state() == GameLink.State.WAITING
+                    ? "Waiting for the game's dev tools to connect..."
+                    : "The game closed the link; Stop or Play again.");
+            return;
+        }
+        ImGui.setNextItemWidth(-1f);
+        ImGui.inputTextWithHint("##liveFilter", "Filter: name, tag or component", liveFilterInput);
+        if (ImGui.button("Refresh")) {
+            nextEntitiesRequest = 0L;
+        }
+        ImGui.sameLine();
+        ImGui.textDisabled(live.entities().size() + " running entities"
+                + (live.truncated() ? " (first " + live.entities().size() + " shown)" : ""));
+        ImGui.separator();
+        String filter = liveFilterInput.get().trim().toLowerCase(Locale.ROOT);
+        if (ImGui.beginChild("##liveEntities")) {
+            for (LiveSession.LiveEntity e : live.entities()) {
+                String label = e.label() + "   [" + String.join(", ", e.components()) + "]";
+                if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) {
+                    continue;
+                }
+                if (ImGui.selectable(label + "##live" + e.entity(), inspectLive && e.entity() == live.selected())) {
+                    selectLive(e.entity());
+                }
+            }
+        }
+        ImGui.endChild();
+    }
+
+    private void selectLive(int entity) {
+        live.select(entity);
+        inspectLive = true;
+        liveApplyMessage = null;
+        gameLink.subscribe(entity, LIVE_SNAPSHOT_HZ);
+    }
+
+    /** Back to the scene Inspector: stops the live snapshots. */
+    private void leaveLive() {
+        if (!inspectLive) {
+            return;
+        }
+        inspectLive = false;
+        live.select(LiveSession.NONE);
+        if (linkConnected()) {
+            gameLink.subscribe(LiveSession.NONE, 0);
+        }
+    }
+
+    /** The selected live entity: read-only values with a LIVE banner, and Apply to scene per component. */
+    private void drawLiveInspector() {
+        ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "LIVE - not saved");   // the editor font has no em dash
+        ImGui.sameLine(0f, 16f);
+        ImGui.textDisabled(live.status(gameLink.state()));
+        String name = live.selectedName();
+        ImGui.text("Entity " + (live.selected() & 0xFFFFF) + (name == null ? "" : " \"" + name + "\""));
+        if (live.problem() != null) {
+            ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, live.problem());
+        }
+        LiveSession.Match match = LiveSession.match(sceneDocument, name);
+        String blocked = sceneReadOnly() ? "the scene is read-only" : match.reason();
+        if (blocked != null) {
+            ImGui.textDisabled("Apply to scene is off: " + blocked + ".");
+        }
+        if (liveApplyMessage != null) {
+            ImGui.textWrapped(liveApplyMessage);
+        }
+        ImGui.separator();
+        if (!live.valuesReceived()) {
+            ImGui.textDisabled(gameLink.connected() ? "Waiting for the game's values..." : "No values.");
+            return;
+        }
+        for (Map.Entry<String, String> component : live.values().entrySet()) {
+            String type = component.getKey();
+            ImGui.pushID(type);
+            if (ImGui.collapsingHeader(type, ImGuiTreeNodeFlags.DefaultOpen)) {
+                ImGui.beginDisabled(blocked != null);
+                if (ImGui.smallButton("Apply to scene")) {
+                    applyLive(match.entityId(), type, component.getValue());
+                }
+                ImGui.endDisabled();
+                ImGui.setItemTooltip(LiveSession.TRANSFORM.equals(type)
+                        ? "Copy the live position into the scene entity (one undo step)"
+                        : "Copy the values that differ into the scene entity's component (one undo step)");
+                drawLiveValues(type, component.getValue());
+            }
+            ImGui.popID();
+        }
+    }
+
+    /** Read-only typed fields when the schema knows the component (F-049), else the JSON text. */
+    private void drawLiveValues(String type, String payload) {
+        Optional<ComponentSchemaDocument.ComponentTypeSchema> schema = componentSchema == null
+                ? Optional.empty() : componentSchema.component(type);
+        ImGui.beginDisabled(true);
+        try {
+            if (schema.isPresent()) {
+                TypedFieldsPanel.draw(TypedFieldEditor.rows(schema.get(), payload, null));
+            } else {
+                ImGui.textWrapped(payload);
+            }
+        } catch (IllegalArgumentException e) {
+            ImGui.textWrapped(payload);
+        } finally {
+            ImGui.endDisabled();
+        }
+    }
+
+    private void applyLive(String entityId, String type, String payload) {
+        try {
+            LiveSession.Applied applied = LiveSession.apply(sceneDocument, componentSchema, entityId, type, payload);
+            if (applied.reason() != null) {
+                liveApplyMessage = "Nothing applied: " + applied.reason() + ".";
+                return;
+            }
+            selectEntity(entityId);   // the undo step selects the entity it changed
+            applyEdit(applied.document(), "Apply Live " + type, null);
+            selectEntity(entityId);   // refresh the scene Inspector's fields
+            if (sceneDocument.entity(entityId).components().containsKey(type)) {
+                selectComponent(type);
+            }
+            liveApplyMessage = "Applied " + type + " to scene entity " + sceneDocument.entity(entityId).name()
+                    + ". Ctrl+Z undoes it; save to keep it.";
+        } catch (IllegalArgumentException e) {
+            liveApplyMessage = "Nothing applied: " + e.getMessage();
         }
     }
 
@@ -928,7 +1211,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (ImGui.begin("Inspector", inspectorOpen)) {
             EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
-            if (selectedEcsGame == null) {
+            if (inspectLive && gameLink != null) {
+                drawLiveInspector();
+            } else if (selectedEcsGame == null) {
                 ImGui.text("No ECS World open.");
             } else if (entity == null) {
                 ImGui.text("No entity selected.");
@@ -1233,6 +1518,15 @@ public final class EditorApplication implements ApplicationListener {
             }
             ImGui.sameLine(0f, 24f);
             ImGui.textDisabled("Task: " + taskRunner.status());
+            if (gameLink != null) {
+                ImGui.sameLine(0f, 24f);
+                String linkStatus = live.status(gameLink.state());
+                if (gameLink.connected()) {
+                    ImGui.textColored(OK_R, OK_G, OK_B, 1f, linkStatus);
+                } else {
+                    ImGui.textDisabled(linkStatus);
+                }
+            }
         }
         ImGui.end();
         ImGui.popStyleVar(3);
@@ -1977,6 +2271,7 @@ public final class EditorApplication implements ApplicationListener {
     public void dispose() {
         try {
             sceneView.dispose();
+            closeLink();
             taskRunner.close();
         } finally {
             if (gl3Initialized) {

@@ -11,12 +11,13 @@ This chapter covers what the editor does today:
 - scene settings (map, camera, music);
 - the Scene View: the scene drawn as the game draws it, with click to select and drag to move;
 - playing the game with live reload;
+- pausing, stepping and inspecting the running game, and applying a live value to the scene;
 - undo and redo.
 
 Prefab, tilemap and other content tools and the release manager come in later Phase 7 tasks.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
-> I-1345 (F-042 to F-050).
+> I-1346 (F-042 to F-051).
 
 ## 1. Start the editor
 ```sh
@@ -250,7 +251,61 @@ manifest …* or *Stopped (exit code N)*.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
-## 10. Undo and redo
+## 10. The running game: pause, step and live values
+When Play starts the game, the game's dev tools connect back to the editor. The connection is local
+to your machine and protected by a random token. The status bar then shows **Linked · running ×1.0**.
+Games started any other way (a terminal, the Workspace panel's Run button) are not linked.
+
+| Control | Shortcut | What happens |
+| --- | --- | --- |
+| **Pause** / **Resume** | `F6` | Freezes or continues game time |
+| **Step** | `F7` | Runs one frame while paused |
+| **time ×** slider | | Time scale from 0.1 to 4 (slow motion or fast forward) |
+
+The shortcuts work while the editor window has focus. In the game window, `F1` still opens its own
+dev tools.
+
+**Live entities.** The World panel has two tabs:
+- **Scene** is the scene file, as before.
+- **Live** lists the running game's entities: index, name, tags and components, refreshed every
+  second. The filter matches any of these.
+
+Select a live entity and the Inspector shows **LIVE - not saved**, with the component values the
+game has now, refreshed ten times a second. The values are read-only. To change a value while the
+game runs, use the game's F1 Inspector.
+
+**Apply to scene.** Each live component has an **Apply to scene** button. It copies the live values
+into the scene entity with the same name:
+- **Transform** applies the position.
+- **Other components** write only the fields whose live value differs from what the scene already
+  gives the entity. If the component came only from the entity's prefab, it is added to the entity.
+
+The change is one normal edit (*Undo Apply Live Transform*). The scene becomes *Unsaved*: save to
+keep it, or `Ctrl+Z` to take it back.
+
+**Worked example:**
+1. Press F5 on a game whose scene has an entity named Player. Wait for *Linked*.
+2. Press `F6`, then `F7` a few times. The game moves one frame each time.
+3. In World › Live, select Player. Its Transform shows where it stands.
+4. Click **Apply to scene** on Transform. The Inspector reads *Applied Transform to scene entity
+   Player*; the scene's Player has the live position.
+5. Press `Shift+F5`. The link closes and the Live tab shows *The game is not running*.
+
+**When Apply is off,** the Inspector says why:
+- the live entity has no name;
+- no scene entity has that name, or several do;
+- the scene is read-only (built-in demos);
+- the component schema does not know the component.
+
+If the values already match, Apply says *Nothing applied: the scene already has these values*.
+
+**When the link is not connected,** the game still runs and Stop still works:
+- **Link not connected:** the game has not connected (yet).
+- **Link lost:** the game closed the connection.
+
+Task Output shows why.
+
+## 11. Undo and redo
 Every edit of the open scene can be taken back. This covers adding or removing entities and
 components, every Inspector field and every Scene Settings field.
 
@@ -278,7 +333,7 @@ components, every Inspector field and every Scene Settings field.
 fields no game uses. A scene file with a key the format does not know (for example from a newer
 editor) does not open: Problems shows why, and the file is left untouched.
 
-## 11. Shortcuts
+## 12. Shortcuts
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+S` | Save the scene |
@@ -289,12 +344,14 @@ editor) does not open: Problems shows why, and the file is left untouched.
 | `Ctrl` while dragging | Scene View: snap to the grid |
 | `F5` | Play |
 | `Shift+F5` | Stop |
+| `F6` | Pause or resume the linked game |
+| `F7` | Step one frame (paused) |
 | `F1` (in the game) | In-game dev tools |
 
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.
 
-## 12. Common mistakes
+## 13. Common mistakes
 - **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
   The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
   line shown in Scene Settings into your scene class.
@@ -316,10 +373,15 @@ File › Exit, the window's close button and `Alt+F4`.
   (`desktop:run`), which F5 and Run use. A packaged or release game does not reload.
 - **Edits on a demo do nothing.** Built-in `demo-*` games are read-only by design; create a game to
   experiment.
+- **Pause and Step stay greyed out.** The game is not linked. It was started outside Play, or it
+  has no dev tools (a release build). Task Output shows *Refused a link connection* when the token
+  did not match.
+- **Apply to scene does nothing for an entity spawned by code.** Only entities placed in the scene
+  have a scene entity to apply to; match them by giving them a unique name.
 - **`Ctrl+Z` only removes a letter.** A text field still has focus, so the shortcut undoes typing in
   that field. Click an empty spot, or use Edit › Undo.
 
-## 13. When something breaks
+## 14. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
   without a map), component schema failures, wrong or unknown component fields, Scene View asset
   problems, and Play failures.

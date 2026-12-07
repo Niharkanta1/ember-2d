@@ -13,4 +13,23 @@ dependencies {
     runtimeOnly libs.imgui.natives.windows
     runtimeOnly libs.imgui.natives.linux
     runtimeOnly libs.imgui.natives.macos
+    // LinkTestGame (F-051): a headless game the editor's end-to-end link test runs in its own process.
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }
+
+// F-051: writes LinkTestGame's class path to a file for the editor's end-to-end link test, which starts the game in
+// its own JVM (the editor has no dependency on this module).
+def linkTestGameClasspath = tasks.register('linkTestGameClasspath') {
+    def classpath = sourceSets.test.runtimeClasspath
+    def out = layout.buildDirectory.file('link-test-game/classpath.txt')
+    dependsOn tasks.named('testClasses')
+    inputs.files(classpath).withNormalizer(ClasspathNormalizer)
+    outputs.file(out)
+    doLast {
+        def file = out.get().asFile
+        file.parentFile.mkdirs()
+        file.text = classpath.asPath
+    }
+}
+

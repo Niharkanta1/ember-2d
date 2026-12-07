@@ -42,6 +42,7 @@ public final class DevToolsApp implements ApplicationListener {
     private boolean attached;
     private Screenshots screenshots;
     private boolean visible;
+    private EditorLink link;   // F-051: only when the editor started the game
 
     public DevToolsApp(EmberGame game) {
         this.game = Objects.requireNonNull(game, "game");
@@ -54,6 +55,7 @@ public final class DevToolsApp implements ApplicationListener {
         AssetWatcher watcher = context.config().assetWatcher;
         state = new DevState(context, watcher instanceof ManualReloadWatcher m ? m : null);
         panels = new Panels(state);
+        link = EditorLink.startFromEnvironment(state);
         if (!(Gdx.graphics instanceof Lwjgl3Graphics graphics)) {
             LOG.warn("Dev tools need the LWJGL3 desktop backend; they are off");
             return;
@@ -90,6 +92,9 @@ public final class DevToolsApp implements ApplicationListener {
     @Override
     public void render() {
         long start = System.nanoTime();
+        if (link != null) {
+            link.applyPending();   // the editor's pause, step and queries, before the frame (F-051)
+        }
         game.render();
         if (screenshots == null) {
             screenshots = new Screenshots(System.getProperty("ember.screenshotDir"),
@@ -135,6 +140,10 @@ public final class DevToolsApp implements ApplicationListener {
 
     @Override
     public void dispose() {
+        if (link != null) {
+            link.dispose();
+            link = null;
+        }
         subscriptions.forEach(Subscription::cancel);
         if (attached) {
             gl3.shutdown();

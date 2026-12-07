@@ -17,6 +17,16 @@
 - Demo smoke run passes.
 - No unrelated diffs.
 
+## Automate first; manual checks are the developer's
+- Verify behaviour with code: unit tests, headless integration tests (libGDX headless backend, real sockets,
+  real files), separate-process tests (a test game started in its own JVM, as `GameLinkEndToEndTest` does)
+  and scripted smoke runs or game screenshots (`ember.screenshotDir` / `ember.screenshotAt`).
+- Before writing "Manual:" for a check, turn as much of it as possible into an automated test. Only what needs
+  a human eye stays manual: the look and feel of a window or panel, real touch or gamepad hardware, audio.
+- The AI assistant does not drive the developer's desktop (screenshots, clicks) to run manual checks unless the
+  developer asks for it in that session. It lists the remaining manual checks as a short checklist in the
+  completion report, marked as not run.
+
 ## Acceptance checklist by subsystem
 
 ### Core and time (F-001, F-002)
@@ -176,6 +186,18 @@
   `PreviewResolutionTest` (literal values from sources, defaults, remembered per game). Manual: a map
   demo matches the running game; click selects; drag moves, undoes in one step and the game shows the
   saved position; an atlas region and a missing texture; switching games, resizing the panel.
+- I-1346 (F-051): `LinkProtocolTest` in ember-devtools and in the editor (the same sample lines encode and
+  decode; unknown types, bad ids, non-objects and over-long lines rejected); `LinkServerTest` (headless world:
+  hello with the token, commands wait for the frame, pause/step/time scale reach `Time`, entities and inspect
+  answers, gone entities, 10 Hz subscriptions, malformed lines dropped, a closed editor ends the link);
+  `GameLinkTest` (loopback port and random token, wrong token or protocol refused, requests and
+  messages, a lost game); `LiveSessionTest` (state, list and values from messages, name matching, Apply for
+  Transform and for schema components writes only differing values); `GameLinkEndToEndTest` (the dev
+  tools' headless `LinkTestGame` in its own JVM with `EMBER_EDITOR_LINK` set: hello, entity list, 10 Hz
+  values, pause holds the player still, step moves it by exactly one fixed step, time scale ×2 and resume,
+  Apply to a scene document, a killed game loses the link; without the variable the game runs unlinked).
+  Manual (look and feel only): on a generated game F5 links; the toolbar, Live tab, Inspector banner and
+  status bar read correctly; Apply is one undo step; closing the editor leaves no game process.
 - The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
   requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and
