@@ -1,0 +1,35 @@
+{
+"version": 1,
+"entities": [
+	{
+		"id": "7d0c3a52-6a51-4d8e-9a43-0f4f6c1e2b01",
+		"name": "Player",
+		"tags": [ "player", "hero" ],
+		"prefab": "marker",
+		"position": [ -6, -2.5 ],
+		"components": {
+			"Text": { "text": "Player", "color": "#7FDBFF" },
+			"Bob": { "amplitude": 0.5 }
+		}
+	},
+	{
+		"id": "3f9b1e07-2c44-4b5a-8d1f-6a2e9c7b4d02",
+		"name": "Coin",
+		"tags": [ "pickup" ],
+		"prefab": "marker",
+		"position": [ 0, -2.5 ],
+		"components": {
+			"Text": { "text": "Coin" }
+		}
+	},
+	{
+		"id": "c2a8e6d4-5b13-4f70-9e2c-8d1a7b3f5e03",
+		"name": "Sign",
+		"tags": [ "sign" ],
+		"position": [ 6, -2.5 ],
+		"components": {
+			"Text": { "font": "font.pixel", "text": "Sign", "align": "CENTER" }
+		}
+	}
+]
+}

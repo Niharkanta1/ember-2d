@@ -149,7 +149,11 @@ public final class ManifestTool {
         String id;
         String group = "global";
         Map<String, Object> extra = new LinkedHashMap<>();
-        if (path.startsWith("prefabs/") && ext.equals("json")) {
+        if (path.startsWith("scenes/") && lower.endsWith(".scene.json")) {
+            type = "scene";   // F-045: scene.<path under scenes/ without .scene.json, / -> .>
+            id = "scene." + path.substring("scenes/".length(), path.length() - ".scene.json".length())
+                    .replace('/', '.');
+        } else if (path.startsWith("prefabs/") && ext.equals("json")) {
             type = "prefab";
             id = path.substring("prefabs/".length(), path.length() - ".json".length());
         } else if (lower.endsWith(".clips.json")) {

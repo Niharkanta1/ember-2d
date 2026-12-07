@@ -72,6 +72,8 @@ public final class EditorApplication implements ApplicationListener {
     private final ImString entityNameInput = new ImString(128);
     private final ImString entityTagsInput = new ImString(512);
     private final ImString componentTypeInput = new ImString(128);
+    private final ImString entityPrefabInput = new ImString(256);
+    private final float[] entityPosition = new float[2];
     private final ImString componentJsonInput = new ImString(8192);
     private final ImInt templateIndex = new ImInt();
     private final ImString entityFilterInput = new ImString(256);
@@ -101,6 +103,8 @@ public final class EditorApplication implements ApplicationListener {
     private String projectOpenProblem;
     private List<String> gameCreationProblems = List.of();
     private long refreshedTaskVersion;
+    private long manifestTaskVersion = -1;
+    private String manifestProblem;
     private boolean contextCreated;
     private boolean glfwInitialized;
     private boolean gl3Initialized;
@@ -192,11 +196,11 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (selectedEcsGame != null && sceneDirty) {
+            if (selectedEcsGame != null && sceneDirty && !sceneReadOnly()) {
                 saveEcsWorld();
             }
         }
-        if (worldFocused && selectedEntityId != null && !ImGui.getIO().getWantTextInput()
+        if (worldFocused && selectedEntityId != null && !sceneReadOnly() && !ImGui.getIO().getWantTextInput()
                 && ImGui.isKeyPressed(ImGuiKey.Delete, false)) {
             removeSelectedEntity();
         }
@@ -206,7 +210,7 @@ public final class EditorApplication implements ApplicationListener {
         if (!ImGui.beginMainMenuBar()) {
             return;
         }
-        boolean sceneOpenForEditing = selectedEcsGame != null;
+        boolean sceneOpenForEditing = selectedEcsGame != null && !sceneReadOnly();
         if (ImGui.beginMenu("File")) {
             if (ImGui.menuItem("Open Repository...", "", false, !taskRunner.isRunning())) {
                 workspaceOpen.set(true);
@@ -216,7 +220,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.menuItem("Save Scene", "Ctrl+S", false, sceneOpenForEditing && sceneDirty)) {
                 saveEcsWorld();
             }
-            if (ImGui.menuItem("Close Scene", "", false, sceneOpenForEditing)) {
+            if (ImGui.menuItem("Close Scene", "", false, selectedEcsGame != null)) {
                 requestCloseScene();
             }
             ImGui.separator();
@@ -425,11 +429,13 @@ public final class EditorApplication implements ApplicationListener {
             } else {
                 ImGui.setNextItemWidth(-1f);
                 ImGui.inputTextWithHint("##entityFilter", "Filter: name, ID or tag:<text>", entityFilterInput);
+                ImGui.beginDisabled(sceneReadOnly());
                 if (ImGui.button("Add Entity")) {
                     addSceneEntity();
                 }
+                ImGui.endDisabled();
                 ImGui.sameLine();
-                ImGui.beginDisabled(selectedEntityId == null);
+                ImGui.beginDisabled(selectedEntityId == null || sceneReadOnly());
                 if (ImGui.button("Remove Entity")) {
                     removeSelectedEntity();
                 }
@@ -449,7 +455,8 @@ public final class EditorApplication implements ApplicationListener {
                         boolean selected = entity.id().equals(selectedEntityId);
                         int componentCount = entity.components().size();
                         String label = entity.name() + "   [" + componentCount
-                                + (componentCount == 1 ? " component]" : " components]");
+                                + (componentCount == 1 ? " component]" : " components]")
+                                + (entity.prefab() == null ? "" : "   prefab " + entity.prefab());
                         if (ImGui.selectable(label + "##" + entity.id(), selected)) {
                             selectEntity(entity.id());
                         }
@@ -482,9 +489,16 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.sameLine(0f, 24f);
                 drawSceneState();
                 ImGui.separator();
-                ImGui.textWrapped("The scene preview will appear here in a later task (I-1340). "
-                        + "Edit entities in the World panel and components in the Inspector. "
-                        + "Save, close and delete are in the File and Scene menus.");
+                if (sceneReadOnly()) {
+                    ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Built-in demos are read-only.");
+                    ImGui.textWrapped("Built-in demo-* games are part of the framework and are never changed by the "
+                            + "editor. Create a game in the Workspace panel to author a scene.");
+                } else {
+                    ImGui.textWrapped("Games load this file with new SceneSpawner(context.prefabs(), "
+                            + "context.assets()).spawn(world(), \"scene.main\"). The scene preview will appear here "
+                            + "in a later task. Edit entities in the World panel and components in the Inspector. "
+                            + "Save, close and delete are in the File and Scene menus.");
+                }
             }
         }
         ImGui.end();
@@ -493,6 +507,8 @@ public final class EditorApplication implements ApplicationListener {
     private void drawSceneState() {
         if (selectedEcsGame == null) {
             ImGui.textDisabled("No scene open");
+        } else if (sceneReadOnly()) {
+            ImGui.textDisabled("Read-only (built-in demo)");
         } else if (sceneDirty) {
             ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Unsaved changes (Ctrl+S to save)");
         } else if (sceneFileExists) {
@@ -514,12 +530,20 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.text("No entity selected.");
                 ImGui.textDisabled("Select an entity in the World panel.");
             } else {
+                ImGui.beginDisabled(sceneReadOnly());
                 ImGui.text("Entity");
                 if (ImGui.inputText("Name", entityNameInput)) {
                     updateSelectedEntityMetadata();
                 }
                 if (ImGui.inputText("Tags (comma-separated)", entityTagsInput)) {
                     updateSelectedEntityMetadata();
+                }
+                if (ImGui.inputTextWithHint("Prefab", "none (inline entity)", entityPrefabInput)) {
+                    updateSelectedEntityPlacement();
+                }
+                ImGui.setItemTooltip("Manifest prefab ID; listed components override the prefab's fields.");
+                if (ImGui.inputFloat2("Position", entityPosition)) {
+                    updateSelectedEntityPlacement();
                 }
                 ImGui.separator();
                 ImGui.text("Components");
@@ -544,6 +568,7 @@ public final class EditorApplication implements ApplicationListener {
                         removeSelectedComponent();
                     }
                 }
+                ImGui.endDisabled();
             }
         }
         ImGui.end();
@@ -582,6 +607,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (projectManagementProblem != null) {
             candidates.add("Project management: " + projectManagementProblem);
+        }
+        if (manifestProblem != null) {
+            candidates.add("Asset manifest: " + manifestProblem);
         }
         candidates.addAll(gameCreationProblems);
         if (projectInspection != null && !projectInspection.supported()) {
@@ -936,6 +964,11 @@ public final class EditorApplication implements ApplicationListener {
         if (activeSceneFile == null) {
             return;
         }
+        if (sceneReadOnly()) {
+            sceneProblem = "Built-in demos are read-only; the scene was not saved.";
+            return;
+        }
+        boolean created = !sceneFileExists;
         try {
             ecsSceneStore.save(activeSceneFile, sceneDocument);
             sceneDirty = false;
@@ -943,7 +976,27 @@ public final class EditorApplication implements ApplicationListener {
             sceneProblem = null;
         } catch (IOException e) {
             sceneProblem = "Could not save " + activeSceneFile + ": " + e.getMessage();
+            return;
         }
+        if (created) {
+            updateManifestForScene();
+        }
+    }
+
+    /** A new scene file needs a manifest entry ({@code scene.main}) before the game can load it (F-045). */
+    private void updateManifestForScene() {
+        manifestProblem = null;
+        try {
+            taskRunner.updateManifest(projectInspection, selectedEcsGame);
+            manifestTaskVersion = taskRunner.taskVersion();
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            manifestProblem = "The scene was saved, but the manifest was not updated (" + e.getMessage()
+                    + "). Run: gradlew assetManifest -Pgame=" + selectedEcsGame.name();
+        }
+    }
+
+    private boolean sceneReadOnly() {
+        return selectedEcsGame != null && selectedEcsGame.builtInDemo();
     }
 
     private void addSceneEntity() {
@@ -952,6 +1005,9 @@ public final class EditorApplication implements ApplicationListener {
         selectedComponentType = null;
         entityNameInput.set("Entity");
         entityTagsInput.set("");
+        entityPrefabInput.set("");
+        entityPosition[0] = 0f;
+        entityPosition[1] = 0f;
         componentTypeInput.set("");
         componentJsonInput.set("");
         sceneDirty = true;
@@ -985,6 +1041,9 @@ public final class EditorApplication implements ApplicationListener {
         EcsSceneDocument.EntityDocument entity = sceneDocument.entity(entityId);
         entityNameInput.set(entity.name());
         entityTagsInput.set(String.join(", ", entity.tags()));
+        entityPrefabInput.set(entity.prefab() == null ? "" : entity.prefab());
+        entityPosition[0] = entity.x();
+        entityPosition[1] = entity.y();
         selectedComponentType = entity.components().keySet().stream().findFirst().orElse(null);
         componentJsonInput.set(selectedComponentType == null
                 ? ""
@@ -1010,6 +1069,18 @@ public final class EditorApplication implements ApplicationListener {
         try {
             EcsSceneDocument updated = sceneDocument.updateEntity(selectedEntityId, entityNameInput.get(), tags);
             setSceneDocument(updated);
+        } catch (IllegalArgumentException e) {
+            sceneProblem = e.getMessage();
+        }
+    }
+
+    private void updateSelectedEntityPlacement() {
+        if (selectedEntityId == null) {
+            return;
+        }
+        try {
+            setSceneDocument(sceneDocument.updatePlacement(selectedEntityId, entityPrefabInput.get(),
+                    entityPosition[0], entityPosition[1]));
         } catch (IllegalArgumentException e) {
             sceneProblem = e.getMessage();
         }
@@ -1101,6 +1172,10 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         refreshedTaskVersion = taskVersion;
+        if (taskVersion == manifestTaskVersion && exitCode != 0) {
+            manifestProblem = "assetManifest failed (exit code " + exitCode + "); see Task Output. The scene "
+                    + "file was saved; fix the problem and run: gradlew assetManifest -Pgame=<game>";
+        }
         if (exitCode != 0 || projectInspection == null || !projectInspection.supported()) {
             return;
         }

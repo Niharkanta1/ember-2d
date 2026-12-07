@@ -97,6 +97,8 @@ class AssetToolsTest {
         write("weapons/bow.json", "{}");
         write("i18n/de.json", "{}");
         write("ink/intro.de.ink.json", "{}");
+        write("scenes/main.scene.json", "{}");
+        write("scenes/world/cave.scene.json", "{}");
         write(".hidden/x.png", "x");
 
         ManifestTool.Result result = ManifestTool.update(dir, false);
@@ -104,7 +106,8 @@ class AssetToolsTest {
         assertThat(m.keySet()).containsExactlyInAnyOrder("input.json", "gfx/hero/Idle Strip.png", "bg/forest.png",
                 "sfx/jump.wav", "music/theme.ogg", "maps/level1.tmx", "gfx/ui.atlas", "fx/spark.p", "fonts/Pixel.ttf",
                 "prefabs/enemy/bat.json", "anim/bat.clips.json", "anim/bat.asm.json", "ink/intro.ink.json",
-                "weapons/bow.json", "i18n/de.json", "ink/intro.de.ink.json", "fonts/tiny.fnt");
+                "weapons/bow.json", "i18n/de.json", "ink/intro.de.ink.json", "fonts/tiny.fnt",
+                "scenes/main.scene.json", "scenes/world/cave.scene.json");
         assertEntry(m, "fonts/tiny.fnt", "font.tiny", "font");
         assertEntry(m, "gfx/hero/Idle Strip.png", "tex.hero_idle_strip", "texture");
         assertEntry(m, "bg/forest.png", "bg.forest", "texture");
@@ -123,7 +126,9 @@ class AssetToolsTest {
         assertEntry(m, "weapons/bow.json", "weapon.bow", "json");
         assertEntry(m, "i18n/de.json", "strings.de", "json");
         assertEntry(m, "ink/intro.de.ink.json", "ink.intro.de", "json");
-        assertThat(result.added()).hasSize(16);
+        assertEntry(m, "scenes/main.scene.json", "scene.main", "scene");
+        assertEntry(m, "scenes/world/cave.scene.json", "scene.world.cave", "scene");
+        assertThat(result.added()).hasSize(18);
 
         // Running again changes nothing.
         assertThat(ManifestTool.update(dir, false).written()).isFalse();

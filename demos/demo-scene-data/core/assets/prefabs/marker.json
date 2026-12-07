@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "components": {
+    "Text": { "font": "font.pixel", "text": "?", "align": "CENTER", "color": "#FFD27F" },
+    "Bob": { "amplitude": 0.2, "speed": 2 }
+  }
+}

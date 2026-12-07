@@ -60,6 +60,13 @@ class ProjectInspectorTest {
                 .containsExactly("my-game");
     }
 
+    @Test
+    void builtInDemosAreRecognizedByTheirDemoPrefix() {
+        assertThat(new ProjectInspector.GameProject("demo-platformer", tempDirectory).builtInDemo()).isTrue();
+        assertThat(new ProjectInspector.GameProject("my-game", tempDirectory, true).builtInDemo()).isFalse();
+        assertThat(new ProjectInspector.GameProject("my-demo-game", tempDirectory, true).builtInDemo()).isFalse();
+    }
+
     private void createRepositoryRoot() throws IOException {
         write("settings.gradle");
         write("build.gradle");

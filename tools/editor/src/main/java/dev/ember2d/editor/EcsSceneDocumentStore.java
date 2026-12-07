@@ -19,14 +19,19 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Reads and writes a game's editor scene in the runtime scene format (F-045), which {@code SceneSpawner} loads:
+ * {@code {"version": 1, "entities": [{id, name, tags, prefab, position, components}]}}.
+ */
 final class EcsSceneDocumentStore {
 
-    private static final int SCHEMA_VERSION = 1;
-    private static final Set<String> ROOT_FIELDS = Set.of("schemaVersion", "entities");
-    private static final Set<String> ENTITY_FIELDS = Set.of("id", "name", "tags", "components");
+    private static final int VERSION = 1;
+    private static final Set<String> ROOT_FIELDS = Set.of("version", "entities");
+    private static final Set<String> ENTITY_FIELDS = Set.of("id", "name", "tags", "prefab", "position", "components");
 
+    /** The game's scene file, inside its assets so the manifest can list it as {@code scene.main}. */
     static Path fileFor(ProjectInspector.GameProject game) {
-        return Objects.requireNonNull(game, "game").root().resolve("editor/scenes/main.scene.json");
+        return Objects.requireNonNull(game, "game").root().resolve("core/assets/scenes/main.scene.json");
     }
 
     EcsSceneDocument load(Path file) throws IOException {
@@ -44,14 +49,19 @@ final class EcsSceneDocumentStore {
         } catch (SerializationException e) {
             throw new IOException("Invalid ECS scene JSON in " + normalizedFile, e);
         }
-        if (!root.isObject()) {
+        if (root == null || !root.isObject()) {
             throw new IOException("ECS scene file must contain a JSON object: " + normalizedFile);
+        }
+        if (root.has("schemaVersion")) {
+            throw new IOException("This scene uses the old editor-only format (\"schemaVersion\"), which games "
+                    + "cannot load. Re-create it in the runtime format (\"version\": 1, F-045): " + normalizedFile);
         }
         validateFields(root, ROOT_FIELDS, "scene", normalizedFile);
 
-        JsonValue version = root.get("schemaVersion");
-        if (version == null || !version.isNumber() || version.asDouble() != SCHEMA_VERSION) {
-            throw new IOException("Unsupported ECS scene schema version in " + normalizedFile);
+        JsonValue version = root.get("version");
+        if (version == null || !version.isLong() || version.asLong() != VERSION) {
+            throw new IOException("Unsupported scene version in " + normalizedFile + " (expected \"version\": "
+                    + VERSION + ")");
         }
         JsonValue entitiesValue = root.get("entities");
         if (entitiesValue == null || !entitiesValue.isArray()) {
@@ -116,38 +126,75 @@ final class EcsSceneDocumentStore {
 
         JsonValue id = value.get("id");
         JsonValue name = value.get("name");
-        JsonValue tagsValue = value.get("tags");
-        JsonValue componentsValue = value.get("components");
         if (id == null || !id.isString() || name == null || !name.isString()) {
             throw new IOException("ECS scene entity requires string id and name fields: " + file);
         }
-        if (tagsValue == null || !tagsValue.isArray() || componentsValue == null || !componentsValue.isObject()) {
-            throw new IOException("ECS scene entity requires tags array and components object fields: " + file);
-        }
 
         List<String> tags = new ArrayList<>();
-        for (JsonValue tag : tagsValue) {
-            if (!tag.isString()) {
-                throw new IOException("ECS scene entity tags must be strings: " + file);
+        JsonValue tagsValue = value.get("tags");
+        if (tagsValue != null && !tagsValue.isNull()) {
+            if (!tagsValue.isArray()) {
+                throw new IOException("ECS scene entity tags must be an array of strings: " + file);
             }
-            tags.add(tag.asString());
+            for (JsonValue tag : tagsValue) {
+                if (!tag.isString()) {
+                    throw new IOException("ECS scene entity tags must be strings: " + file);
+                }
+                tags.add(tag.asString());
+            }
+        }
+
+        String prefab = null;
+        JsonValue prefabValue = value.get("prefab");
+        if (prefabValue != null && !prefabValue.isNull()) {
+            if (!prefabValue.isString()) {
+                throw new IOException("ECS scene entity prefab must be a prefab ID string: " + file);
+            }
+            prefab = prefabValue.asString();
+        }
+
+        float[] position = {0f, 0f};
+        JsonValue positionValue = value.get("position");
+        if (positionValue != null && !positionValue.isNull()) {
+            position = readPosition(positionValue);
+            if (position == null) {
+                throw new IOException("ECS scene entity position must be [x, y] or {\"x\": x, \"y\": y}: " + file);
+            }
         }
 
         Map<String, String> components = new LinkedHashMap<>();
-        Iterator<JsonValue> iterator = componentsValue.iterator();
-        while (iterator.hasNext()) {
-            JsonValue component = iterator.next();
-            if (!component.isObject()) {
-                throw new IOException("ECS scene component data must be an object for '" + component.name()
-                        + "' in " + file);
+        JsonValue componentsValue = value.get("components");
+        if (componentsValue != null && !componentsValue.isNull()) {
+            if (!componentsValue.isObject()) {
+                throw new IOException("ECS scene entity components must be an object: " + file);
             }
-            components.put(component.name(), component.prettyPrint(JsonWriter.OutputType.json, 100));
+            Iterator<JsonValue> iterator = componentsValue.iterator();
+            while (iterator.hasNext()) {
+                JsonValue component = iterator.next();
+                if (!component.isObject()) {
+                    throw new IOException("ECS scene component data must be an object for '" + component.name()
+                            + "' in " + file);
+                }
+                components.put(component.name(), component.prettyPrint(JsonWriter.OutputType.json, 100));
+            }
         }
         try {
-            return new EcsSceneDocument.EntityDocument(id.asString(), name.asString(), tags, components);
+            return new EcsSceneDocument.EntityDocument(id.asString(), name.asString(), tags, prefab,
+                    position[0], position[1], components);
         } catch (IllegalArgumentException e) {
             throw new IOException("Invalid ECS scene entity in " + file + ": " + e.getMessage(), e);
         }
+    }
+
+    private static float[] readPosition(JsonValue p) {
+        if (p.isArray() && p.size == 2 && p.child.isNumber() && p.child.next.isNumber()) {
+            return new float[] {p.child.asFloat(), p.child.next.asFloat()};
+        }
+        if (p.isObject() && p.size == 2 && p.has("x") && p.has("y") && p.get("x").isNumber()
+                && p.get("y").isNumber()) {
+            return new float[] {p.getFloat("x"), p.getFloat("y")};
+        }
+        return null;
     }
 
     private void validateFields(JsonValue object, Set<String> allowedFields, String description, Path file)
@@ -161,7 +208,7 @@ final class EcsSceneDocumentStore {
 
     private String encode(EcsSceneDocument document) throws IOException {
         JsonValue root = new JsonValue(JsonValue.ValueType.object);
-        root.addChild("schemaVersion", new JsonValue(SCHEMA_VERSION));
+        root.addChild("version", new JsonValue(VERSION));
         JsonValue entities = new JsonValue(JsonValue.ValueType.array);
         for (EcsSceneDocument.EntityDocument entity : document.entities()) {
             JsonValue entityValue = new JsonValue(JsonValue.ValueType.object);
@@ -172,6 +219,13 @@ final class EcsSceneDocumentStore {
                 tags.addChild(new JsonValue(tag));
             }
             entityValue.addChild("tags", tags);
+            if (entity.prefab() != null) {
+                entityValue.addChild("prefab", new JsonValue(entity.prefab()));
+            }
+            JsonValue position = new JsonValue(JsonValue.ValueType.array);
+            position.addChild(number(entity.x()));
+            position.addChild(number(entity.y()));
+            entityValue.addChild("position", position);
 
             JsonValue components = new JsonValue(JsonValue.ValueType.object);
             for (Map.Entry<String, String> entry : entity.components().entrySet()) {
@@ -192,5 +246,13 @@ final class EcsSceneDocumentStore {
         }
         root.addChild("entities", entities);
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
+    }
+
+    /** Whole numbers are written without a fraction ({@code 2}, not {@code 2.0}). */
+    private static JsonValue number(float value) {
+        if (value == Math.rint(value) && Math.abs(value) < 1e9f) {
+            return new JsonValue((long) value);
+        }
+        return new JsonValue((double) value, Float.toString(value));
     }
 }

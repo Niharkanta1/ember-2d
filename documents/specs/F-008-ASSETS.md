@@ -123,7 +123,7 @@ Status: Ready (expanded for I-150 and approved 2026-11-26; see "Decisions in I-1
 
 | Asset | After reload |
 | --- | --- |
-| `json`, `prefab` | The new `JsonValue` is served by `assets.get`. `PrefabLibrary` drops the cached prefab, so the next spawn uses it. Entities already spawned are not changed. |
+| `json`, `prefab`, `scene` | The new `JsonValue` is served by `assets.get`. `PrefabLibrary` drops the cached prefab, so the next spawn uses it; the next `SceneSpawner.spawn` reads the new scene file (F-045). Entities already spawned are not changed. |
 | `clips`, `asm` | `AnimationLibrary` and `AsmLibrary` rebuild the definition. Animators and state machines switch on their next update. This uses the reload rules already built in I-130 and I-135. |
 | input bindings (the `EngineConfig.inputBindings` entry) | Parsed and applied again. A broken file keeps the old bindings. |
 | `texture`, `atlas` | Regions are looked up again. Sprites that got their region from `regionId` resolve it again on the next frame. A region set by code is the game's responsibility. |

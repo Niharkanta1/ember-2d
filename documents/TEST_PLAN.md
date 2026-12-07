@@ -129,6 +129,14 @@
   `tag:` filtering; `ProblemSummaryTest` covers problem counting. Manual smoke: default layout and
   View › Reset Layout, World filter, `Ctrl+S` and `Delete`, every exit path (File › Exit, window
   close button, `Alt+F4`) with clean and dirty scenes, and Save and Exit with a read-only scene file.
+- I-1340 (F-045): `SceneSpawnerTest` (inline and prefab entities, overrides and added components,
+  position forms, names, tags, file order, `EntitySpawned`, all problems reported together with
+  nothing spawned, asset JSON unmodified); asset-tools rule `scenes/**.scene.json` → `scene`;
+  editor store round-trip in the runtime format, old `schemaVersion` files rejected, read-only
+  `demo-*` games, `assetManifest` arguments; `demo-scene-data`'s `SceneDataSmokeTest` loads the real
+  scene file. Manual: the demo on desktop and the Android emulator (minified release); in the editor,
+  a built-in demo is read-only, and a generated game's first save writes
+  `core/assets/scenes/main.scene.json` and adds `scene.main` to its manifest.
 - The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
   requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and

@@ -30,6 +30,7 @@ Both are generated from the files themselves. The output is the same format the 
 
 | File | Type | ID |
 | --- | --- | --- |
+| `scenes/**.scene.json` | `scene` (F-045) | `scene.<path under scenes/ without .scene.json, / → .>` (`scene.main`) |
 | `prefabs/**.json` | `prefab` | the path under `prefabs/` without `.json` (`enemy/slime`) |
 | `*.clips.json` | `clips` | `anim.<name>` |
 | `*.asm.json` | `asm` | `asm.<name>` |

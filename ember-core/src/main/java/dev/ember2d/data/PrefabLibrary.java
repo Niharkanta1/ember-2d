@@ -31,8 +31,8 @@ import java.util.function.UnaryOperator;
 @PublicApi
 public final class PrefabLibrary {
 
-    /** One component of a parsed prefab: its type and the JSON values to apply. */
-    private record ComponentData(ComponentRegistry.Type type, JsonValue values) {
+    /** One component of a parsed prefab or scene entity: its type and the JSON values to apply. */
+    record ComponentData(ComponentRegistry.Type type, JsonValue values) {
     }
 
     /** A parsed prefab. */
@@ -390,7 +390,27 @@ public final class PrefabLibrary {
         return root;
     }
 
-    private ComponentData component(String file, JsonValue c, List<String> problems) {
+    /**
+     * Validates one component payload (name = component, object of field values) against the registry; problems
+     * start with {@code where}. Returns null when it is invalid. Used by {@link SceneSpawner}.
+     */
+    ComponentData component(String where, JsonValue c, List<String> problems) {
+        return componentData(where, c, problems);
+    }
+
+    /** Creates a component with the payload's values (the payload was validated by {@link #component}). */
+    static Object create(ComponentData data) {
+        Object component = data.type().create();
+        apply(data, component);
+        return component;
+    }
+
+    /** Sets the payload's values on an existing component of the same type. */
+    static void applyTo(ComponentData data, Object component) {
+        apply(data, component);
+    }
+
+    private ComponentData componentData(String file, JsonValue c, List<String> problems) {
         ComponentRegistry.Type type = registry.find(c.name);
         if (type == null) {
             problems.add(file + ": unknown component \"" + c.name + "\" (registered: " + registry.names() + ")");

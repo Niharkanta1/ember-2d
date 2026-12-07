@@ -82,6 +82,11 @@ final class ProjectInspector {
             Objects.requireNonNull(name, "name");
             root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
         }
+
+        /** Built-in {@code demo-*} games are shown read-only in the editor (F-045 / demo policy). */
+        boolean builtInDemo() {
+            return name.startsWith("demo-");
+        }
     }
 
     record Inspection(Path root, boolean supported, List<String> problems, List<GameProject> games) {

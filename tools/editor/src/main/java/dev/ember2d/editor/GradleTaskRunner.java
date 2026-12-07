@@ -37,6 +37,25 @@ final class GradleTaskRunner implements AutoCloseable {
         start(project.root(), List.of(":demos:" + game.name() + ":desktop:run"));
     }
 
+    /** Runs {@code assetManifest -Pgame=<game>} so new asset files (such as a first scene) get manifest entries. */
+    synchronized void updateManifest(ProjectInspector.Inspection project, ProjectInspector.GameProject game)
+            throws IOException {
+        List<String> arguments = manifestArguments(project, game);
+        start(project.root(), arguments);
+    }
+
+    static List<String> manifestArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game) {
+        Objects.requireNonNull(project, "project");
+        if (!project.supported()) {
+            throw new IllegalArgumentException("Open a supported Ember2D repository before running Gradle tasks.");
+        }
+        Objects.requireNonNull(game, "game");
+        if (!project.games().contains(game)) {
+            throw new IllegalArgumentException("The selected game is not a supported project in this repository.");
+        }
+        return List.of(":tools:asset-tools:assetManifest", "-Pgame=" + game.name());
+    }
+
     synchronized void createGame(ProjectInspector.Inspection project, NewGame.Options options) throws IOException {
         requireSupportedProject(project);
         Objects.requireNonNull(options, "options");

@@ -49,4 +49,22 @@ class GradleTaskRunnerTest {
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Gradle wrapper jar is missing");
     }
+
+    @Test
+    void manifestUpdateRunsAssetManifestForTheSelectedGame() {
+        ProjectInspector.GameProject game = new ProjectInspector.GameProject(
+                "my-game", tempDirectory.resolve("demos/my-game"), true);
+        ProjectInspector.GameProject other = new ProjectInspector.GameProject(
+                "other-game", tempDirectory.resolve("demos/other-game"), true);
+        ProjectInspector.Inspection project = new ProjectInspector.Inspection(
+                tempDirectory, true, List.of(), List.of(game));
+
+        assertThat(GradleTaskRunner.manifestArguments(project, game))
+                .containsExactly(":tools:asset-tools:assetManifest", "-Pgame=my-game");
+        assertThatThrownBy(() -> GradleTaskRunner.manifestArguments(project, other))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new GradleTaskRunner().updateManifest(project, game))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Gradle wrapper jar is missing");
+    }
 }

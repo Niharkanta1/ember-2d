@@ -3,6 +3,8 @@ package dev.ember2d.editor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,7 +22,7 @@ class EcsSceneDocumentStoreTest {
 
     @Test
     void missingSceneLoadsEmptyWithoutCreatingFile() throws IOException {
-        Path file = tempDirectory.resolve("editor/scenes/main.scene.json");
+        Path file = tempDirectory.resolve("core/assets/scenes/main.scene.json");
 
         EcsSceneDocument document = store.load(file);
 
@@ -33,9 +35,11 @@ class EcsSceneDocumentStoreTest {
         EcsSceneDocument document = EcsSceneDocument.empty().addEntity();
         String entityId = document.entities().get(0).id();
         document = document.updateEntity(entityId, "Player", List.of("player", "controllable"))
-                .addComponent(entityId, "Transform")
-                .updateComponent(entityId, "Transform", "{\"position\":{\"x\":2,\"y\":3},\"custom\":true}");
-        Path file = tempDirectory.resolve("editor/scenes/main.scene.json");
+                .updatePlacement(entityId, "hero", 2f, 3.5f)
+                .addComponent(entityId, "Health")
+                .updateComponent(entityId, "Health", "{\"max\":5,\"nested\":{\"x\":2,\"y\":3},\"custom\":true}")
+                .addEntity();
+        Path file = tempDirectory.resolve("core/assets/scenes/main.scene.json");
 
         store.save(file, document);
         EcsSceneDocument loaded = store.load(file);
@@ -51,7 +55,7 @@ class EcsSceneDocumentStoreTest {
         EcsSceneDocument original = EcsSceneDocument.empty().addEntity();
         EcsSceneDocument replacement = original.addEntity();
 
-        assertThat(file).isEqualTo(game.root().resolve("editor/scenes/main.scene.json"));
+        assertThat(file).isEqualTo(game.root().resolve("core/assets/scenes/main.scene.json"));
         store.save(file, original);
         store.save(file, replacement);
 
@@ -59,23 +63,87 @@ class EcsSceneDocumentStoreTest {
     }
 
     @Test
-    void rejectsUnsupportedVersionsAndUnknownFields() throws IOException {
+    void writesTheRuntimeSceneFormat() throws IOException {
+        EcsSceneDocument.EntityDocument player = new EcsSceneDocument.EntityDocument("p1", "Player",
+                List.of("player"), "hero", 2f, 3f, Map.of("Health", "{\"max\":5}"));
+        EcsSceneDocument.EntityDocument sign = new EcsSceneDocument.EntityDocument("s1", "Sign",
+                List.of(), null, 6.5f, 1f, Map.of());
+        Path file = tempDirectory.resolve("main.scene.json");
+
+        store.save(file, new EcsSceneDocument(List.of(player, sign)));
+        JsonValue root = new JsonReader().parse(Files.readString(file));
+
+        assertThat(root.getInt("version")).isEqualTo(1);
+        assertThat(root.has("schemaVersion")).isFalse();
+        JsonValue first = root.get("entities").get(0);
+        assertThat(first.getString("id")).isEqualTo("p1");
+        assertThat(first.getString("prefab")).isEqualTo("hero");
+        assertThat(first.get("position").asFloatArray()).containsExactly(2f, 3f);
+        assertThat(first.get("position").get(0).isLong()).isTrue();
+        assertThat(first.get("components").get("Health").getInt("max")).isEqualTo(5);
+        JsonValue second = root.get("entities").get(1);
+        assertThat(second.has("prefab")).isFalse();
+        assertThat(second.get("position").asFloatArray()).containsExactly(6.5f, 1f);
+    }
+
+    @Test
+    void readsOptionalRuntimeFieldsAndBothPositionForms() throws IOException {
         Path file = tempDirectory.resolve("scene.json");
-        Files.writeString(file, "{\"schemaVersion\":2,\"entities\":[]}");
+        Files.writeString(file, """
+                { "version": 1, "entities": [
+                  { "id": "a", "name": "A", "position": { "x": 4, "y": -1.5 } },
+                  { "id": "b", "name": "B", "prefab": "hero", "position": [1, 2], "tags": ["t"],
+                    "components": { "Health": { "max": 2 } } } ] }
+                """);
 
+        EcsSceneDocument document = store.load(file);
+
+        EcsSceneDocument.EntityDocument a = document.entity("a");
+        assertThat(a.tags()).isEmpty();
+        assertThat(a.prefab()).isNull();
+        assertThat(a.x()).isEqualTo(4f);
+        assertThat(a.y()).isEqualTo(-1.5f);
+        assertThat(a.components()).isEmpty();
+        EcsSceneDocument.EntityDocument b = document.entity("b");
+        assertThat(b.prefab()).isEqualTo("hero");
+        assertThat(b.x()).isEqualTo(1f);
+        assertThat(b.tags()).containsExactly("t");
+        assertThat(b.components()).containsKey("Health");
+    }
+
+    @Test
+    void rejectsOldEditorFormatUnsupportedVersionsAndUnknownFields() throws IOException {
+        Path file = tempDirectory.resolve("scene.json");
+        Files.writeString(file, "{\"schemaVersion\":1,\"entities\":[]}");
         assertThatThrownBy(() -> store.load(file))
                 .isInstanceOf(IOException.class)
-                .hasMessageContaining("Unsupported ECS scene schema version");
+                .hasMessageContaining("old editor-only format");
 
-        Files.writeString(file, "{\"schemaVersion\":1.5,\"entities\":[]}");
+        Files.writeString(file, "{\"version\":2,\"entities\":[]}");
         assertThatThrownBy(() -> store.load(file))
                 .isInstanceOf(IOException.class)
-                .hasMessageContaining("Unsupported ECS scene schema version");
+                .hasMessageContaining("Unsupported scene version");
 
-        Files.writeString(file, "{\"schemaVersion\":1,\"entities\":[],\"futureField\":true}");
+        Files.writeString(file, "{\"version\":1.5,\"entities\":[]}");
+        assertThatThrownBy(() -> store.load(file))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Unsupported scene version");
+
+        Files.writeString(file, "{\"version\":1,\"entities\":[],\"futureField\":true}");
         assertThatThrownBy(() -> store.load(file))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Unsupported scene field 'futureField'");
+
+        Files.writeString(file, "{\"version\":1,\"entities\":[{\"id\":\"a\",\"name\":\"A\",\"position\":[1]}]}");
+        assertThatThrownBy(() -> store.load(file))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("position must be");
+
+        Files.writeString(file, "{\"version\":1,\"entities\":[{\"id\":\"a\",\"name\":\"A\","
+                + "\"components\":{\"Transform\":{}}}]}");
+        assertThatThrownBy(() -> store.load(file))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Transform is set with position");
     }
 
     @Test
@@ -83,12 +151,12 @@ class EcsSceneDocumentStoreTest {
         Path file = tempDirectory.resolve("scene.json");
         Files.writeString(file, """
                 {
-                  "schemaVersion": 1,
+                  "version": 1,
                   "entities": [{
                     "id": "entity-1",
                     "name": "Entity",
                     "tags": [],
-                    "components": {"Transform": []}
+                    "components": {"Health": []}
                   }]
                 }
                 """);
@@ -100,7 +168,7 @@ class EcsSceneDocumentStoreTest {
 
     @Test
     void deletesOnlyAnExistingRegularSceneFile() throws IOException {
-        Path file = tempDirectory.resolve("editor/scenes/main.scene.json");
+        Path file = tempDirectory.resolve("core/assets/scenes/main.scene.json");
         store.save(file, EcsSceneDocument.empty());
 
         store.delete(file);
@@ -116,12 +184,12 @@ class EcsSceneDocumentStoreTest {
     void rejectsInvalidComponentEditsWithoutChangingTheDocument() {
         EcsSceneDocument document = EcsSceneDocument.empty().addEntity();
         String entityId = document.entities().get(0).id();
-        EcsSceneDocument withComponent = document.addComponent(entityId, "Transform");
+        EcsSceneDocument withComponent = document.addComponent(entityId, "Health");
 
-        assertThatThrownBy(() -> withComponent.updateComponent(entityId, "Transform", "[]"))
+        assertThatThrownBy(() -> withComponent.updateComponent(entityId, "Health", "[]"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("must be a JSON object");
-        assertThat(withComponent.entity(entityId).components()).containsEntry("Transform", "{}");
+        assertThat(withComponent.entity(entityId).components()).containsEntry("Health", "{}");
     }
 
     @Test
@@ -129,21 +197,37 @@ class EcsSceneDocumentStoreTest {
         EcsSceneDocument document = EcsSceneDocument.empty().addEntity();
         String entityId = document.entities().get(0).id();
         EcsSceneDocument updated = document.updateEntity(entityId, "Player", List.of("player"))
-                .addComponent(entityId, "Transform");
+                .addComponent(entityId, "Health");
 
         assertThat(updated.entity(entityId).name()).isEqualTo("Player");
         assertThat(updated.entity(entityId).tags()).containsExactly("player");
-        assertThat(updated.entity(entityId).components()).containsKey("Transform");
+        assertThat(updated.entity(entityId).components()).containsKey("Health");
 
-        EcsSceneDocument withoutComponent = updated.removeComponent(entityId, "Transform");
+        EcsSceneDocument withoutComponent = updated.removeComponent(entityId, "Health");
         assertThat(withoutComponent.entity(entityId).components()).isEmpty();
         assertThat(withoutComponent.removeEntity(entityId).entities()).isEmpty();
     }
 
     @Test
+    void placementSetsPrefabAndPositionAndTransformIsNotAComponent() {
+        EcsSceneDocument document = EcsSceneDocument.empty().addEntity();
+        String entityId = document.entities().get(0).id();
+
+        EcsSceneDocument placed = document.updatePlacement(entityId, "  hero ", 2f, 3f);
+        assertThat(placed.entity(entityId).prefab()).isEqualTo("hero");
+        assertThat(placed.entity(entityId).x()).isEqualTo(2f);
+        assertThat(placed.updatePlacement(entityId, " ", 0f, 0f).entity(entityId).prefab()).isNull();
+        assertThatThrownBy(() -> document.updatePlacement(entityId, null, Float.NaN, 0f))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> document.addComponent(entityId, "Transform"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Position");
+    }
+
+    @Test
     void rejectsDuplicateEntityIds() {
         EcsSceneDocument.EntityDocument entity =
-                new EcsSceneDocument.EntityDocument("stable-id", "Entity", List.of(), Map.of());
+                new EcsSceneDocument.EntityDocument("stable-id", "Entity", List.of(), null, 0f, 0f, Map.of());
 
         assertThatThrownBy(() -> new EcsSceneDocument(List.of(entity, entity)))
                 .isInstanceOf(IllegalArgumentException.class)

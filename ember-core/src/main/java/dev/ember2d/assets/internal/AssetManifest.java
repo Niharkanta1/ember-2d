@@ -39,6 +39,8 @@ public final class AssetManifest {
         MAP("map", TiledMap.class),
         /** A prefab JSON file; its ID is the prefab ID (F-010). */
         PREFAB("prefab", JsonValue.class),
+        /** A scene data file: entities with names, tags, prefabs and component values (F-045). */
+        SCENE("scene", JsonValue.class),
         /** An animation clip set JSON file (F-007). */
         CLIPS("clips", JsonValue.class),
         /** An animation state machine definition (F-007). */

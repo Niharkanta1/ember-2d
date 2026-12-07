@@ -263,6 +263,10 @@ invalid metadata or a failed Gradle task.
 - **I-1332 (code and automated checks complete; manual desktop smoke pending):** reorganize the shell to the approved workbench
   layout (World panel, File/Scene menus and shortcuts, tabbed Task Output/Problems, games table,
   status bar) and guard every exit path against discarding unsaved scene edits (F-044).
+- **I-1340 (implemented 2026-12-07; F-045):** first Phase C slice — the runtime loads the scene the
+  editor saves (`scene` manifest type, `ember.data.SceneSpawner`); scene files live in the game's
+  assets; built-in demos are read-only in the editor (F-045). Decided 2026-12-07: runtime loading
+  first; scene files in game assets for generated games only.
 - **I-1335 (deferred):** define explicit system metadata and add a read-only System Pipeline panel
   for phase/order/family information.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an

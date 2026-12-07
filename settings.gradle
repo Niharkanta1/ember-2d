@@ -85,3 +85,9 @@ include 'demos:demo-ai:android'
 include 'demos:demo-procgen:core'
 include 'demos:demo-procgen:desktop'
 include 'demos:demo-procgen:android'
+
+// demo-scene-data (created by newGame, F-027)
+include 'demos:demo-scene-data:core'
+include 'demos:demo-scene-data:desktop'
+include 'demos:demo-scene-data:android'
+

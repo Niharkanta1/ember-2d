@@ -45,6 +45,6 @@ class EntityFilterTest {
     }
 
     private static EcsSceneDocument.EntityDocument entity(String id, String name, String... tags) {
-        return new EcsSceneDocument.EntityDocument(id, name, List.of(tags), Map.of());
+        return new EcsSceneDocument.EntityDocument(id, name, List.of(tags), null, 0f, 0f, Map.of());
     }
 }
