@@ -11,7 +11,7 @@ import java.util.Set;
 
 /**
  * The editor link's wire format (F-051): one JSON object per line, UTF-8, with a {@code type} and, for requests and
- * their answers, an {@code id}. This class is written twice, here and in the editor ({@code dev.ember2d.editor}), so
+ * their answers, an {@code id}. This class is written twice, here and in the editor ({@code dev.ember2d.editor.play}), so
  * neither module depends on the other; both copies are tested against the same sample lines.
  */
 final class LinkProtocol {

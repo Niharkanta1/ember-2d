@@ -297,6 +297,10 @@ invalid metadata or a failed Gradle task.
   commands at the start of each frame. Pause/Resume (`F6`), Step (`F7`), time scale (0.1–4×); World ›
   Live entities; a read-only live Inspector refreshed at 10 Hz; "Apply to scene" matched by name,
   writing only changed values as one undo step.
+- **Package layout (developer request, 2026-12-07; no behaviour change):** `tools/editor` moved from one
+  flat package to feature packages under `dev.ember2d.editor` — `app`, `project`, `scene`, `sceneview`,
+  `play` — with one-way dependencies (`app` → features → `project`); tests mirror them. Done before
+  I-1354, whose classes go in `dev.ember2d.editor.map`.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an
   explicit apply action for the relevant field.
 - Keep custom game behavior in registered components/systems and existing code; do not serialize

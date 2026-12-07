@@ -1,0 +1,9 @@
+/**
+ * The standalone Ember2D editor (ADR-027, F-041): {@link dev.ember2d.editor.EditorMain} starts it. Feature packages:
+ * {@code app} (the window, menus and panels), {@code project} (workspace, game projects, Gradle tasks),
+ * {@code scene} (scene documents, history and typed fields), {@code sceneview} (the Scene View) and {@code play}
+ * (play from editor and the editor-game link). Dependencies point one way: {@code app} uses every feature package;
+ * {@code sceneview} uses {@code scene} and {@code project}; {@code play} uses {@code scene}; {@code scene} uses
+ * {@code project}; {@code project} uses none of them.
+ */
+package dev.ember2d.editor;

@@ -46,7 +46,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher, window config, Construo packaging config. |
 | `ember-android` | Platform | Android | Android launcher, lifecycle wiring, context-loss handling, safe areas, R8 rules, APK/AAB build (F-022). |
 | `ember-devtools` | Optional, dev | No | Dear ImGui panels via imgui-java, inspector, hot reload driver. Desktop dev builds only. |
-| `tools/editor` | Build-time desktop application | No | Standalone authoring workbench. Orchestrates project/content workflows and launches existing tools; never a game/runtime dependency (ADR-027, F-041). |
+| `tools/editor` | Build-time desktop application | No | Standalone authoring workbench. Orchestrates project/content workflows and launches existing tools; never a game/runtime dependency (ADR-027, F-041). Packages by feature under `dev.ember2d.editor`: `app`, `project`, `scene`, `sceneview`, `play`; dependencies point one way (`app` → features → `project`), see the root `package-info.java`. |
 | `ember-box2d` | Optional | No | Rigid-body physics through the libGDX Box2D extension (ADR-005, F-006B). |
 | `ember-spine` | Optional | No | Spine skeletal animation adapter; created only when adopted; requires a Spine license (ADR-021). |
 | `kit-common` | Shared kit | No | Health, damage, hit/hurt boxes, triggers, pools, spawners, Ink `DialogueRunner` (F-021). |

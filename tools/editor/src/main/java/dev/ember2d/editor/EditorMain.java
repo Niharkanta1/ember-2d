@@ -4,6 +4,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import dev.ember2d.desktop.StartupHelper;
+import dev.ember2d.editor.app.EditorApplication;
 
 public final class EditorMain {
 
