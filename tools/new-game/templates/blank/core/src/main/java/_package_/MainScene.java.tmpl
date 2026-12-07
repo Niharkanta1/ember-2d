@@ -14,14 +14,31 @@ import dev.ember2d.render.SpriteRenderSystem;
 import dev.ember2d.render.Text;
 import dev.ember2d.render.TextAlign;
 import dev.ember2d.render.TextRenderer;
+import dev.ember2d.scene.SceneLoader;
 import dev.ember2d.ui.Ui;
 import dev.ember2d.ui.UiSkins;
 
-/** The first scene: the title in the world, gently bobbing, and a hint. Escape (Back on Android) quits. */
+/**
+ * The first scene. When the game has a scene file ({@code scenes/main.scene.json}, saved by the editor) it is loaded
+ * with {@link SceneLoader}: its map, camera, music and entities; otherwise the title bobs in the world. Escape (Back
+ * on Android) quits. In a dev run ({@code gradlew run} or the editor's Play) saving the scene file restarts this scene.
+ */
 final class MainScene extends Scene {
+
+    /** Manifest ID of the scene file the editor saves. */
+    static final String SCENE = "scene.main";
 
     private Input input;
     private Text title;
+
+    /**
+     * Asset group loaded before {@link #enter}. If the scene file names a map, return the map's group here (the
+     * editor's Scene Settings shows it, for example {@code "level1"}).
+     */
+    @Override
+    protected String assetGroup() {
+        return null;
+    }
 
     @Override
     protected void enter(EngineContext context) {
@@ -31,14 +48,19 @@ final class MainScene extends Scene {
         world.addSystem(sprites);
         new TextRenderer(world, context.renderer(), context.assets(), context.time()).attachTo(sprites);
 
-        int entity = world.create();
-        Transform transform = world.add(entity, new Transform());
-        transform.teleport(context.renderer().camera().position.x, context.renderer().camera().position.y);
-        title = world.add(entity, new Text());
-        title.font = "font.pixel";
-        title.text = "@TITLE@";
-        title.align = TextAlign.CENTER;
-        bob(true);
+        if (context.assets().contains(SCENE)) {
+            new SceneLoader(context.assets(), context.prefabs(), context.renderer(), context.audio(), context.time())
+                    .load(world, SCENE, sprites);
+        } else {
+            int entity = world.create();
+            Transform transform = world.add(entity, new Transform());
+            transform.teleport(context.renderer().camera().position.x, context.renderer().camera().position.y);
+            title = world.add(entity, new Text());
+            title.font = "font.pixel";
+            title.text = "@TITLE@";
+            title.align = TextAlign.CENTER;
+            bob(true);
+        }
 
         Ui ui = ui();
         ui.setSkin(UiSkins.pixel(context.assets().get("font.pixel", BitmapFont.class)), true);   // before any widget

@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * Hot reload driver (dev builds, F-008, I-150): once per frame, on the render thread, takes the changed files from the
  * {@link AssetWatcher}, reloads the affected assets, publishes {@link AssetReloaded}, applies changed input bindings
- * and restarts the current scene after a map change that the scene did not handle.
+ * and restarts the current scene after a map or scene-file change that the scene did not handle (F-047).
  */
 final class HotReload {
 
@@ -63,7 +63,7 @@ final class HotReload {
             return false;
         }
         List<AssetReloaded> reloaded = assets.reload(entries, events::queue);
-        boolean restart = false;
+        String restartFor = null;
         for (AssetReloaded event : reloaded) {
             events.queue(event);
             if (event.id().equals(inputBindings)) {
@@ -71,16 +71,24 @@ final class HotReload {
             }
             Scene scene = scenes.current();
             boolean handled = scene != null && scene.onAssetReloaded(event);
-            restart |= !handled && event.type().equals(AssetManifest.Type.MAP.manifestName());
+            if (!handled && restartFor == null && restartsScene(event.type())) {
+                restartFor = event.type();
+            }
         }
-        if (!reloaded.isEmpty() && scenes.isBroken()) {
-            restart = true;   // a scene whose restart failed tries again after any fix
+        if (restartFor == null && !reloaded.isEmpty() && scenes.isBroken()) {
+            restartFor = "fix";   // a scene whose restart failed tries again after any fix
         }
-        if (restart && scenes.canRestart()) {
-            LOG.info("Restarting the current scene for the changed map");
+        if (restartFor != null && scenes.canRestart()) {
+            LOG.info("Restarting the current scene for the changed " + restartFor);
             scenes.restart();
         }
         return !reloaded.isEmpty();
+    }
+
+    /** Maps and scene files (F-047) are applied by building the scene again. */
+    private static boolean restartsScene(String type) {
+        return type.equals(AssetManifest.Type.MAP.manifestName())
+                || type.equals(AssetManifest.Type.SCENE.manifestName());
     }
 
     private void applyBindings(AssetReloaded event) {

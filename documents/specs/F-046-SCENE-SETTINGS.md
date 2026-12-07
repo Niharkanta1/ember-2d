@@ -236,7 +236,7 @@ reader lists `(name, kind, parallaxX, parallaxY, offsetX, offsetY)` from TMX (XM
   `ART-CREDITS.txt`; no third-party assets.
 - **New demo vs extending `demo-scene-data`:** the demo policy says new features get their own demo,
   so this adds `demo-scene-settings`.
-- **Guide:** the scene-settings workflow goes into the G-8 editor guide chapter with F-045.
+- **Guide:** the scene-settings workflow goes into the G-8 editor guide chapter with F-045 (drafted 2026-12-07 in `guide/08-editor.md`).
 
 ## Implementation notes (I-1341)
 - `ember-core`: `SceneSettings` (`@PublicApi`, immutable, copies on read) and

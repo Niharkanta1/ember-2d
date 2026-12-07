@@ -271,6 +271,10 @@ invalid metadata or a failed Gradle task.
   bounds and music in the scene file, applied by `ember.scene.SceneLoader`; editor Scene Settings
   with manifest-driven combos and a read-only map-layer/parallax view (parallax stays in Tiled).
   Chosen 2026-12-07 over undo/redo, play-from-editor and typed component fields.
+- **I-1342 (done 2026-12-07; F-047):** play from editor — Play (`F5`) saves and runs the
+  open game, Stop (`Shift+F5`), saving while playing restarts the running scene (dev hot reload);
+  the blank template loads `scene.main`. Chosen 2026-12-07 over undo/redo, typed component fields
+  and a parallax preview.
 - **I-1335 (deferred):** define explicit system metadata and add a read-only System Pipeline panel
   for phase/order/family information.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an

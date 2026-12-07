@@ -170,6 +170,7 @@ class NewGameTest {
                 .doesNotContainPattern("(?m)^\\s*api project\\(':kits").contains("api project(':ember-core')");
         assertThat(Files.readString(src.resolve("MainScene.java"), StandardCharsets.UTF_8))
                 .contains("package com.example.mygame;").contains("\"My Game\"")
+                .contains("SceneLoader").contains("\"scene.main\"")   // loads the editor's scene file (F-047)
                 .doesNotContain("@GAME@").doesNotContain("@TITLE@");
         for (Path file : textFiles(game)) {
             assertThat(Files.readString(file, StandardCharsets.UTF_8)).as(file.toString())

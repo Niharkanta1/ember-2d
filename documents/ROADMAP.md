@@ -33,7 +33,7 @@ Chapters must match the code at the gate; later phases update earlier chapters w
 | 4 | `04-shooter-and-bullet-hell.md` — common kit, top-down movement, weapons, bullet patterns |
 | 5 | `05-rpg-and-visual-novel.md` — interaction, inventory, Ink dialogue, novel staging, world flags, localisation |
 | 6 | One chapter per adopted extra: `06-particles.md`, `06-materials.md`, `06-box2d.md`, `06-gamepad.md`, `06-lighting.md`, `07-physics-platformer.md` (ADR-024; draft 2026-11-29), `06-stress-lab.md` (F-037; draft 2026-11-30), `06-climate.md` (F-039; approved 2026-11-30), `06-ai.md` (F-038; draft 2026-12-01), `06-procgen.md` (F-040; draft 2026-12-01), plus `06-project-and-asset-tools.md` for the generator tools (drafts written 2026-11-28, lighting 2026-11-29; Spine and iOS skipped) |
-| 7 | `08-editor.md` — workspace, scene/ECS tools, content authoring and local releases |
+| 7 | `08-editor.md` — workspace, scene/ECS tools, content authoring and local releases (draft 2026-12-07 covers the workspace, scene entities, scene file, scene settings and Play; later Phase 7 tasks extend it) |
 
 ## Phase 0 — Foundation
 **Goal:** reproducible build, module skeleton and a shippable empty game.

@@ -29,7 +29,7 @@ The main class names come from the name: `forest-run` → `ForestRunGame` (the c
 - For `rpg` and `novel`: the Ink sources in `demos/<gameName>/core/ink/`. The `compileInk` task reads them from there.
 
 **Templates:**
-- `blank` (new): a minimal game.
+- `blank` (new): a minimal game. Its `MainScene` loads the editor's scene file `scene.main` with `SceneLoader` when the manifest has one, and otherwise shows its title (F-047, I-1342).
   - `core` depends on `ember-core` only.
   - Classes: the config, an empty component setup, and one `MainScene` that shows the title as world text (gently bobbing, a tween), a hint label in the UI, and quits on Escape (desktop) or Back (Android).
   - Assets: the Press Start 2P font with its licence, `manifest.json`, `input.json` and `ART-CREDITS.txt`.

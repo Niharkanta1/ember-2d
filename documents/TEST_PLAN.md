@@ -146,6 +146,13 @@
   parallax); `demo-scene-settings`'s `SceneSettingsSmokeTest`. Manual: the demo on desktop (camera
   follows and stops at the map edge, parallax, music, Esc) and the Android emulator (minified
   release, joystick, Back); the editor shows the demo's Scene Settings read-only.
+- I-1342 (F-047): `HotReloadTest` (a changed scene file restarts a scene that does not handle it);
+  `NewGameTest` (the blank `MainScene` loads `scene.main` with `SceneLoader`); `PlayFlowTest` (save
+  before play only when dirty and writable, wait for the first-save manifest task, failed save or
+  manifest task does not start the game, Stop ends only the play task, exit code shown, start
+  failure reported). Manual: on a generated game, F5 saves and runs; saving while running restarts
+  the scene; Shift+F5 and closing the game window stop it; File › Exit while playing leaves no
+  process; Play on a built-in demo does not save.
 - The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
   requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and

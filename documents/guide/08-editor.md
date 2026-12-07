@@ -1,0 +1,236 @@
+# 08 — The editor
+
+The Ember2D editor (`tools/editor`, ADR-027) is a desktop workbench beside your games. It works on
+your source files and runs your games through Gradle. It does not replace Tiled, the in-game dev
+tools (F1) or the Gradle commands in chapter 06, and none of its code ships in a game.
+
+This chapter covers what the editor does today:
+- the workspace and games;
+- a scene's entities and components;
+- the scene file the game loads;
+- scene settings (map, camera, music);
+- playing the game with live reload.
+
+Prefab, tilemap and other content tools and the release manager come in later Phase 7 tasks.
+
+> Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
+> I-1342 (F-042 to F-047).
+
+## 1. Start the editor
+```sh
+./gradlew :tools:editor:run
+```
+The editor remembers the repositories you opened in `~/.ember2d/editor/workspace.json`. Removing a
+repository from Recent Projects only edits that file.
+
+## 2. The layout
+| Place | Panel | What it is for |
+| --- | --- | --- |
+| Left | **Workspace** / **World** tabs | Repositories and games; the open scene's entities |
+| Centre | **Scene** | The open scene: file, state, Play/Stop, Scene Settings |
+| Right | **Inspector** | The selected entity: name, tags, prefab, position, components |
+| Bottom | **Task Output** / **Problems** tabs | Gradle output (and the running game's log); everything that needs fixing |
+| Bottom edge | Status bar | Saved/unsaved, problem count, task status |
+
+View › Reset Layout puts every panel back.
+
+## 3. Workspace: repositories and games
+1. **Open a repository.** Type its path in the Workspace panel and press **Open Repository**, or
+   click it under Recent Projects. Every game under `demos/` is listed:
+   - `built-in demo` for `demo-*` games;
+   - `generated` for games made with `newGame`.
+2. **Run a game.** **Run** starts `:demos:<game>:desktop:run`, the dev launcher with hot reload
+   and the F1 dev tools. Task Output shows its log, and **Cancel Task** stops it.
+3. **Create a game.** Fill in name, package and title, pick a template and press **Create Game**.
+   This runs `newGame` (chapter 06 §1). Problems lists every invalid input together, and nothing is
+   written.
+4. **Remove a generated game.** Use the **…** button beside the game, then **Move to Recycle
+   Bin…**:
+   - The confirmation shows the exact `demos/<game>` folder.
+   - The editor removes the game's lines from `settings.gradle` and moves the folder to the
+     Recycle Bin.
+   - It never deletes permanently. If the Recycle Bin is not available, it reports an error.
+   - Built-in demos have no such action.
+
+## 4. A scene's entities
+Press **Open ECS World** beside a game. The World tab lists the entities of the game's scene file,
+`core/assets/scenes/main.scene.json`. If there is no file yet, the list is empty and nothing is
+written until you save.
+
+- **World panel:**
+  - **Add Entity** adds an entity, and **Remove Entity** or `Delete` removes the selected one.
+  - The filter box matches name or ID; `tag:<text>` matches tags.
+  - Entities are a flat list: the editor shows no parent/child relationships or system order.
+- **Inspector**, for the selected entity:
+  - **Name** and **Tags** (comma-separated).
+  - **Prefab**: the manifest ID of a prefab, or none for an inline entity.
+  - **Position**.
+  - **Components**: type a component name (`Text`, `Sprite`, your own `Health`…), press **Add
+    Component** and edit its fields as JSON:
+    ```json
+    {"text": "Hi from the editor", "font": "font.pixel", "align": "CENTER"}
+    ```
+    Use the names your game registers in its `…Components` class. The game checks them when it
+    loads the file (§6); the editor does not.
+- **Save** with `Ctrl+S` or File › Save Scene. The status bar says *Unsaved changes* until you do.
+  - The first save creates the file and runs `assetManifest` for the game, which adds `scene.main`
+    to its manifest.
+  - If that task fails, Problems says so and gives the command to run by hand.
+- **Close and delete:**
+  - **File › Close Scene** asks before discarding unsaved changes.
+  - **Scene › Delete Saved Scene…** shows the exact file and deletes only it.
+- **Built-in demos are read-only.** Their scenes open for viewing; adding, removing, editing and
+  saving are disabled. Create a game to author a scene.
+
+## 5. The scene file
+The editor writes the same format the runtime reads (F-045 and F-046). Here is
+`demo-scene-settings`' scene, annotated:
+```json
+{
+"version": 1,                                   // required, always 1
+"settings": {                                   // optional; omitted when nothing is set
+	"map": "map.level1",                        // a Tiled map's manifest ID
+	"camera": { "position": [ 10, 7 ],          // camera start (optional)
+	            "bounds": "map" },              // "map", or [x, y, width, height]; "zoom": n > 0 also allowed
+	"music": { "id": "music.theme", "fade": 1.5 }   // "loop" defaults to true, "fade" to 0
+},
+"entities": [
+	{
+		"id": "5a1f0c2e-7b3d-4e8a-9c61-2d4b8f0e1a01",   // unique; for tools and error messages
+		"name": "Player",
+		"tags": [ "player" ],
+		"prefab": "player",                       // spawned like PrefabLibrary.spawn
+		"position": [ 6, 2.6 ]                     // [x, y] or {"x":…, "y":…}; default (0, 0)
+	},
+	{
+		"id": "9e3b7d14-0c5a-4f2e-8b97-6a1c3d5e7f02",
+		"name": "Sign",                           // no prefab: an inline entity with a Transform
+		"position": [ 10, 7.5 ],
+		"components": {
+			"Text": { "font": "font.pixel", "text": "Walk right: parallax", "align": "CENTER" }
+		}
+	}
+]
+}
+```
+(The real file has no comments; JSON comments are shown here only to explain.)
+
+- **Components on a prefab entity** override only the fields you give. A component the prefab
+  lacks is added.
+- **`Transform` is not allowed in `components`**: use `position`.
+- **Unknown keys are errors**, at every level.
+
+## 6. Loading the scene in your game
+There are two ways, depending on whether the file has `settings`:
+
+```java
+// Entities only (demo-scene-data):
+IntArray spawned = new SceneSpawner(context.prefabs(), context.assets()).spawn(world, "scene.main");
+
+// Everything, including map, camera and music (demo-scene-settings, and new games from the blank template):
+LoadedScene level = new SceneLoader(context.assets(), context.prefabs(), context.renderer(), context.audio(),
+        context.time()).load(world, "scene.main", sprites);
+```
+`SceneLoader` does the following in order:
+1. checks the whole file;
+2. loads the map and spawns the map's Tiled objects;
+3. spawns the scene's entities;
+4. attaches the map renderer to your `SpriteRenderSystem`;
+5. sets the camera position and zoom;
+6. gives the bounds to every `CameraFollow` that has none yet;
+7. starts the music.
+
+`LoadedScene` returns the map, the map's entities, the scene's entities and the camera bounds.
+
+**Errors are reported together.** An invalid file throws one `SceneDataException` listing every
+problem, with file, entity and field, and nothing is spawned.
+
+**New games load the scene by themselves.** A game created with the blank template (§3) calls
+`SceneLoader` in its `MainScene` when the manifest contains `scene.main`. Until then it shows its
+title.
+
+## 7. Scene Settings: map, camera, music
+Scene Settings is a section of the Scene panel. Its fields:
+- **Map**: the game's `map` IDs from its manifest. With a map selected you also see:
+  - its **asset group**, with the exact line to put in your scene:
+    ```java
+    @Override
+    protected String assetGroup() {
+        return "level1";   // asset tools put each map in a group named after it
+    }
+    ```
+  - a read-only table of the map's layers: name, kind (tiles, image, objects, group), effective
+    parallax and offset. Parallax is edited in Tiled (layer properties › Parallax Factor); the table
+    lets you check it without opening Tiled.
+- **Camera**: start position and zoom (each with its own checkbox), and **Bounds**: none, `map` or
+  custom `x, y, width, height`.
+- **Music**: the game's `music` IDs, with fade-in seconds and loop.
+
+`demo-scene-settings` shows the result: a 64-tile map with a sky at parallax 0.15 and hills at 0.5,
+a camera that follows the player and stops at the map's edges, and music. Run it with
+`./gradlew :demos:demo-scene-settings:desktop:run`.
+
+## 8. Play from the editor
+| Action | Shortcut | What happens |
+| --- | --- | --- |
+| Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
+| Scene › Stop, or **Stop** | `Shift+F5` | Ends the game |
+| Save while playing | `Ctrl+S` | The running game reloads the file and restarts its current scene |
+
+The line beside Play shows *Playing … – saving reloads the scene*, *Saved; updating the asset
+manifest …* or *Stopped (exit code N)*.
+
+**Live reload in a session:**
+1. Press F5. The game window opens with your scene.
+2. Move an entity in the Inspector and press `Ctrl+S`. The game shows it in its new place.
+
+   Task Output logs:
+   ```text
+   [assets] Reloaded scene.main (scenes/main.scene.json) in 0 ms
+   [hotreload] Restarting the current scene for the changed scene
+   ```
+
+**Rules:**
+- The restart happens in dev runs only. A scene that overrides `onAssetReloaded` and returns true
+  for the scene file handles it itself.
+- If a save or the manifest update fails, the game does not start, and Problems says why.
+- Built-in demos play without saving.
+- Closing the game window or exiting the editor also ends the game.
+- The game runs in its own window; a preview inside the editor comes later.
+
+## 9. Shortcuts
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+S` | Save the scene |
+| `Delete` | Remove the selected entity (World panel focused) |
+| `F5` | Play |
+| `Shift+F5` | Stop |
+| `F1` (in the game) | In-game dev tools |
+
+Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
+File › Exit, the window's close button and `Alt+F4`.
+
+## 10. Common mistakes
+- **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
+  The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
+  line shown in Scene Settings into your scene class.
+- **The game shows its title, not your scene.** This happens in two cases:
+  - The manifest has no `scene.main`. Save once more, or run
+    `./gradlew assetManifest -Pgame=<game>`.
+  - The game was created before I-1342. Older games, and the demos, load their scenes in their own
+    code. Add the `SceneLoader` call from §6.
+- **`SceneDataException: … unknown component "Helth"`.** The component name in the Inspector does
+  not match a registered component. Check the spelling and the game's `…Components` class.
+- **Saving has no effect on a game started from a terminal.** Live reload needs the dev launcher
+  (`desktop:run`), which F5 and Run use. A packaged or release game does not reload.
+- **Edits on a demo do nothing.** Built-in `demo-*` games are read-only by design; create a game to
+  experiment.
+
+## 11. When something breaks
+- **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
+  without a map) and Play failures.
+- **Task Output:** the Gradle output and the running game's log (`[hotreload]`, `[assets]`,
+  `[scene]` lines and exceptions).
+- **In the game:** F1 opens the dev tools (entity inspector, logs), as in chapter 02.
+- **The scene file itself:** it is plain JSON in `core/assets/scenes/main.scene.json`. If the editor
+  cannot open it, it shows the error and does not overwrite the file.

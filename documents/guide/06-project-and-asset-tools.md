@@ -1,6 +1,6 @@
 # 06 — Project and asset tools
 
-Ember2D has no standalone editor (ADR-009, confirmed in I-550). This chapter shows the generator commands that replace an editor's tedious parts:
+This chapter shows the generator commands that take over the tedious parts of making a game. They need no editor. Since Phase 7 the editor (ADR-027, chapter 08) runs `newGame` and `assetManifest` for you, but the commands still work on their own:
 - `newGame` (F-027, I-580): a new project;
 - `assetManifest` and `makeClips` (F-028, I-590): the manifest and animation clips;
 - `tiledTypes` (F-009): prefab placement in Tiled.

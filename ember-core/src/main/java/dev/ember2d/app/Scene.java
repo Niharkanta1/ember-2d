@@ -46,8 +46,8 @@ public abstract class Scene {
 
     /**
      * Hot reload (dev builds, F-008): an asset changed while this scene runs. Return true when the scene applied the
-     * change itself. For a {@code map} that no scene handles the engine restarts the current scene; other assets are
-     * picked up by the engine's caches anyway.
+     * change itself. For a {@code map} or {@code scene} file that no scene handles the engine restarts the current
+     * scene (F-047); other assets are picked up by the engine's caches anyway.
      */
     protected boolean onAssetReloaded(AssetReloaded event) {
         return false;

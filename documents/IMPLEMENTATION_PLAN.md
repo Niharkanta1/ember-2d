@@ -183,11 +183,12 @@ until the developer starts it.** Order: F-039 first, then F-038 (its schedules n
 - **I-1335 System Pipeline metadata** — deferred: define the explicit system metadata contract and show read-only phase/order/family data.
 - **I-1340 Runtime scene data** — implemented 2026-12-07 (F-045; first slice): editor scene files become versioned `scene` assets in the game, spawned by `SceneSpawner` through the component registry and prefab library; built-in demos open read-only; new `demo-scene-data` feature demo. Prefab editing, the scene sidecar and parallax move to later I-134x tasks.
 - **I-1341 Scene settings** — done 2026-12-07 (F-046): optional `settings` (map, camera start/zoom/bounds, music) in the scene file, applied by `ember.scene.SceneLoader`; editor Scene Settings with manifest map/music combos and a read-only map-layer/parallax view; new `demo-scene-settings` feature demo.
+- **I-1342 Play from editor** — done 2026-12-07 (F-047): Scene › Play (`F5`) saves and runs the open game's dev launcher, Stop (`Shift+F5`); hot reload restarts the current scene when its scene file changes; the blank template loads `scene.main`.
 - **I-1350 Tilemap, autotile and asset pipeline** — Tiled-compatible editing, Wang/bitmask setup, validation and asset references.
 - **I-1360 Animation and visual-effects tools** — clips/state machines, materials/shaders, lighting and particles.
 - **I-1370 UI, input, audio and localisation tools** — authoring panels using existing runtime contracts.
 - **I-1380 Build and release manager** — local desktop/Android validation, packaging, version and artifact history; no publishing without a later approved task.
-- **G-8 Editor guide** — write `documents/guide/08-editor.md` from delivered behavior; developer review required.
+- **G-8 Editor guide** — draft written 2026-12-07 (`documents/guide/08-editor.md`: workspace, scene entities, scene file, scene settings, Play; F-042 to F-047); extend with each later Phase 7 task; developer review required.
 
 ### Demo: Gold in Shadows (F-029, F-030) — approved 2026-11-28
 The developer's own libGDX game, rebuilt on Ember2D. One task at a time, in this order:

@@ -215,7 +215,7 @@ void GradleTaskRunner.updateManifest(Inspection project, GameProject game);
   mostly shows an empty world until a demo adopts scene data (not planned; demos stay unchanged).
 - **`assetManifest` side effects:** it appends any other new asset files it finds in the game, which
   is its documented behaviour (F-028); the editor reports its output.
-- **Guide:** the editor/scene-data workflow goes into the G-8 editor guide chapter.
+- **Guide:** the editor/scene-data workflow goes into the G-8 editor guide chapter (drafted 2026-12-07 in `guide/08-editor.md`).
 
 ## Implementation notes (I-1340)
 - `ember-core`: `SceneSpawner` and `SceneDataException` in `ember.data`; manifest type `scene`

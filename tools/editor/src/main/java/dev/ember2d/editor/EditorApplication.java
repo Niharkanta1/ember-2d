@@ -105,6 +105,42 @@ public final class EditorApplication implements ApplicationListener {
     private List<String> gameCreationProblems = List.of();
     private long refreshedTaskVersion;
     private long manifestTaskVersion = -1;
+    private ProjectInspector.GameProject playGame;
+    private final PlayFlow playFlow = new PlayFlow(new PlayFlow.Host() {
+        @Override
+        public String save() {
+            saveEcsWorld();
+            if (sceneDirty) {
+                return sceneProblem == null ? "the scene was not saved" : sceneProblem;
+            }
+            return manifestProblem == null ? null : "the asset manifest was not updated: " + manifestProblem;
+        }
+
+        @Override
+        public boolean taskRunning() {
+            return taskRunner.isRunning();
+        }
+
+        @Override
+        public long taskVersion() {
+            return taskRunner.taskVersion();
+        }
+
+        @Override
+        public Integer exitCode() {
+            return taskRunner.exitCode();
+        }
+
+        @Override
+        public void startGame() throws IOException {
+            taskRunner.runDesktop(projectInspection, playGame);
+        }
+
+        @Override
+        public void cancelTask() {
+            taskRunner.cancel();
+        }
+    });
     private GameManifest sceneManifest;
     private String sceneManifestProblem;
     private String mapLayersFor;
@@ -157,6 +193,7 @@ public final class EditorApplication implements ApplicationListener {
         glfw.newFrame();
         ImGui.newFrame();
         refreshProjectAfterTask();
+        playFlow.update();
         problems = collectProblems();
         handleShortcuts();
         drawMenuBar();
@@ -206,6 +243,12 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
+        if (ImGui.isKeyChordPressed(ImGuiKey.F5)) {
+            play();
+        }
+        if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Shift | ImGuiKey.F5)) {
+            playFlow.stop();
+        }
         if (worldFocused && selectedEntityId != null && !sceneReadOnly() && !ImGui.getIO().getWantTextInput()
                 && ImGui.isKeyPressed(ImGuiKey.Delete, false)) {
             removeSelectedEntity();
@@ -242,6 +285,13 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.menuItem("Remove Selected Entity", "Delete", false,
                     sceneOpenForEditing && selectedEntityId != null)) {
                 removeSelectedEntity();
+            }
+            ImGui.separator();
+            if (ImGui.menuItem("Play", "F5", false, selectedEcsGame != null && playFlow.canPlay())) {
+                play();
+            }
+            if (ImGui.menuItem("Stop", "Shift+F5", false, playFlow.isPlaying())) {
+                playFlow.stop();
             }
             ImGui.separator();
             if (ImGui.menuItem("Delete Saved Scene...", "", false, sceneOpenForEditing && sceneFileExists)) {
@@ -494,21 +544,55 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.text(sceneDocument.entities().size() + " entities");
                 ImGui.sameLine(0f, 24f);
                 drawSceneState();
+                drawPlayControls();
                 ImGui.separator();
                 if (sceneReadOnly()) {
                     ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Built-in demos are read-only.");
                     ImGui.textWrapped("Built-in demo-* games are part of the framework and are never changed by the "
                             + "editor. Create a game in the Workspace panel to author a scene.");
                 } else {
-                    ImGui.textWrapped("Games load this file with new SceneSpawner(context.prefabs(), "
-                            + "context.assets()).spawn(world(), \"scene.main\"). The scene preview will appear here "
-                            + "in a later task. Edit entities in the World panel and components in the Inspector. "
-                            + "Save, close and delete are in the File and Scene menus.");
+                    ImGui.textWrapped("Games load this file with new SceneLoader(...).load(world(), \"scene.main\", "
+                            + "sprites); games created by the editor do so in MainScene. Play (F5) saves and runs the "
+                            + "game; saving while it runs reloads the scene. Edit entities in the World panel and "
+                            + "components in the Inspector. Save, close and delete are in the File and Scene menus.");
                 }
                 drawSceneSettings();
             }
         }
         ImGui.end();
+    }
+
+    // ---- Play from editor (F-047) ----
+
+    private void play() {
+        if (selectedEcsGame == null || !playFlow.canPlay() || pendingConfirmation != ConfirmationAction.NONE) {
+            return;
+        }
+        playGame = selectedEcsGame;
+        playFlow.play(selectedEcsGame.name(), sceneDirty, sceneReadOnly());
+    }
+
+    private void drawPlayControls() {
+        if (playFlow.isPlaying()) {
+            if (ImGui.button("Stop")) {
+                playFlow.stop();
+            }
+        } else {
+            ImGui.beginDisabled(!playFlow.canPlay());
+            if (ImGui.button("Play")) {
+                play();
+            }
+            ImGui.endDisabled();
+        }
+        ImGui.sameLine();
+        String status = playFlow.status();
+        if (status != null) {
+            ImGui.textDisabled(status);
+        } else if (!playFlow.canPlay()) {
+            ImGui.textDisabled("A task is running; Play waits for it to finish.");
+        } else {
+            ImGui.textDisabled(sceneReadOnly() ? "F5 runs the demo" : "F5 saves and runs the game");
+        }
     }
 
     // ---- Scene Settings (F-046) ----
@@ -814,6 +898,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (manifestProblem != null) {
             candidates.add("Asset manifest: " + manifestProblem);
+        }
+        if (playFlow.problem() != null) {
+            candidates.add("Play: " + playFlow.problem());
         }
         if (selectedEcsGame != null && sceneManifestProblem != null) {
             candidates.add("Scene Settings: " + sceneManifestProblem);

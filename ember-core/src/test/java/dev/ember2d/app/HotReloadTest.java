@@ -29,7 +29,8 @@ class HotReloadTest {
             { "version": 1, "assets": [
               { "id": "map", "path": "maps/test-map.tmx", "type": "map", "group": "global" },
               { "id": "data", "path": "data.json", "type": "json", "group": "global" },
-              { "id": "input", "path": "input.json", "type": "json", "group": "global" } ] }
+              { "id": "input", "path": "input.json", "type": "json", "group": "global" },
+              { "id": "scene.main", "path": "scenes/main.scene.json", "type": "scene", "group": "global" } ] }
             """;
     private static final String BINDINGS = """
             { "version": 1, "contexts": { "gameplay": { "actions": { "jump": ["SPACE"] } } } }
@@ -98,6 +99,7 @@ class HotReloadTest {
             Gdx.files.classpath("assets-test/" + f).copyTo(file(f));
         }
         file("input.json").writeString(BINDINGS, false, "UTF-8");
+        file("scenes/main.scene.json").writeString("{ \"version\": 1, \"entities\": [] }", false, "UTF-8");
         file("manifest.json").writeString(MANIFEST, false, "UTF-8");
         assets = GdxAssets.load("manifest.json", dir.toString());
         assets.loadGroup("global").finish();
@@ -139,6 +141,25 @@ class HotReloadTest {
         assertThat(scene.log).containsExactly("enter", "hook map", "enter", "event map");
         assertThat(scene.worldSeen).isNotSameAs(before);
         assertThat(context.scenes().current()).isSameAs(scene);
+    }
+
+    @Test
+    void aChangedSceneFileRestartsTheSceneUnlessItHandlesIt() {
+        World before = scene.worldSeen;
+        watcher.change("scenes/main.scene.json");
+
+        loop.frame();
+        loop.frame();
+
+        assertThat(scene.log).containsExactly("enter", "hook scene.main", "enter", "event scene.main");
+        assertThat(scene.worldSeen).isNotSameAs(before);
+
+        scene.log.clear();
+        scene.handle = true;
+        watcher.change("scenes/main.scene.json");
+        loop.frame();
+        loop.frame();
+        assertThat(scene.log).containsExactly("hook scene.main", "event scene.main");
     }
 
     @Test
