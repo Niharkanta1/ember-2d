@@ -1,0 +1,27 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Tile Shapes: game code shared by the desktop and Android launchers.'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    api project(':ember-core')
+    api project(':ember-box2d')             // crates and per-tile collision shapes (F-033, F-067)
+    api project(':kits:kit-topdown')         // PathPlanner on the nav grid (F-038, F-067)
+    // RoomTest loads the map and steps Box2D headless.
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+    testRuntimeOnly variantOf(libs.gdx.box2d.platform) { classifier('natives-desktop') }
+}
+
+// Tiled custom types (F-009): writes every registered component and prefab into a Tiled project, so maps can place
+// prefabs as object classes and override their fields per object. Run it after adding a component or prefab, then
+// open assets/maps/demo-tile-shapes.tiled-project in Tiled: ./gradlew :demos:demo-tile-shapes:core:tiledTypes
+tasks.register('tiledTypes', JavaExec) {
+    description = 'Writes prefab and component types into assets/maps/demo-tile-shapes.tiled-project (F-009).'
+    group = 'ember2d'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember2d.data.TiledTypes'
+    args 'dev.ember2d.demo.tileshapes.DemoTileShapesComponents', file('assets').path, file('assets/maps/demo-tile-shapes.tiled-project').path
+}

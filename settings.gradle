@@ -96,3 +96,8 @@ include 'demos:demo-scene-data:android'
 include 'demos:demo-scene-settings:core'
 include 'demos:demo-scene-settings:desktop'
 include 'demos:demo-scene-settings:android'
+
+// demo-tile-shapes (created by newGame, F-027)
+include 'demos:demo-tile-shapes:core'
+include 'demos:demo-tile-shapes:desktop'
+include 'demos:demo-tile-shapes:android'
