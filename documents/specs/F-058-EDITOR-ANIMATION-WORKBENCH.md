@@ -4,8 +4,10 @@
 - Phase: 7 (editor Phase F)
 - Module / package: `tools/editor`
 - Depends on: ADR-027, F-007 (clips, `.clips.json`, `.asm.json`, `AnimationLibrary`, `AsmLibrary`),
-  F-041 (`makeClips` task), F-050 (preview rendering), F-054 (asset browser)
-- Tasks: I-1361 (first Phase F slice)
+  F-041 (`makeClips` task), F-050 (preview rendering). F-054 (asset browser) is not needed
+  (amended 2026-12-07): clip and state machine files open from `File › Open Animation` (the game's
+  `*.clips.json` and `*.asm.json`); the asset browser adds another way in when it lands.
+- Tasks: I-1361 (first Phase F slice; moved ahead of F-053 to F-055 on 2026-12-07)
 
 ## Change request
 - **Motivation:** The Phase F plan asks to "preview clips and frame timing; edit
@@ -29,7 +31,7 @@
      Their errors, with file and transition index (F-007), show beside the field.
   5. **Make Clips** stays the importer. The workbench offers it from its toolbar and reloads after
      it runs.
-- **Affected specifications:** F-007 (no format change), F-054 (open in workbench).
+- **Affected specifications:** F-007 (no format change), F-054 (open in workbench, once it exists).
 - **Impacted data and APIs:** writes `.clips.json` and `.asm.json` in the existing formats. A
   runtime class may need a small public entry point to be driven without a `World`; any such
   change is listed for approval first.

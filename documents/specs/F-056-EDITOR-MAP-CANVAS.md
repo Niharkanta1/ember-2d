@@ -1,11 +1,13 @@
-# F-056 — Editor Map Canvas (TMX/TMJ Tile Editing with a Round-trip Gate)
+# F-056 — Editor Map Canvas (New Maps and Tilesets, Layer Order and Parallax, TMX/TMJ Tile Editing)
 
-- Status: Draft (awaiting approval; I-1354)
+- Status: Ready (approved 2026-12-07, as amended the same day: new maps, new tilesets, layer order and
+  parallax; I-1354)
 - Phase: 7 (editor Phase E)
 - Module / package: `tools/editor`
 - Depends on: ADR-027, F-009 (Tiled maps, `TileMap`, `TileMapRenderer`), F-050 (preview renderer),
-  F-048 (history pattern), F-054 (asset browser)
-- Tasks: I-1354 (first Phase E slice)
+  F-048 (history pattern). F-054 (asset browser) is not needed: maps open from a Maps list and from
+  Scene Settings; the asset browser adds another way in when it lands.
+- Tasks: I-1354 (first Phase E slice; moved ahead of F-053 to F-055 on 2026-12-07)
 
 ## Change request
 - **Motivation:** The Phase E plan asks for "a map canvas for selecting tilesets, painting/erasing,
@@ -13,15 +15,45 @@
   the source of truth. And: "If direct Tiled-compatible writing cannot preserve the supported
   format safely, keep Tiled as the editor of record".
 - **Requirement change:**
-  1. **Map editor document:** opening a map from Assets or Scene Settings opens it in a Map
-     Editor document beside the scene.
+  1. **Map editor document:** opening a map from the Maps list (`File › Open Map`, the game's
+     `maps/` folder) or from Scene Settings ("Edit map") opens it in a Map Editor document beside
+     the scene.
   2. **Painting tools** on tile layers: brush (one tile or a stamp of tiles), eraser, rectangle
      fill, bucket fill, picker, and rectangle select with copy, cut, paste and delete.
   3. **Tileset palette:** shows the map's tilesets and their tiles, including animated tiles. It
-     shows each tile's properties read-only, plus `collision` / `oneWay` as editable checkboxes;
-     these are the tile properties F-009 reads.
-  4. **Layers panel:** visibility (editor only), lock (editor only), add/remove/rename/reorder
-     tile layers, and opacity, offset and parallax fields.
+     shows each tile's properties read-only, plus `solid` / `oneWay` as editable checkboxes;
+     these are the tile properties F-009 reads (`TileMap.SOLID`, `TileMap.ONE_WAY`).
+  4. **Layers panel: order, render layer and parallax** (amended 2026-12-07):
+     - visibility and lock (editor only, not saved);
+     - add, remove, rename, duplicate tile layers; add and rename group layers;
+     - **draw order:** move a layer up or down, drag it to a new place, into or out of a group;
+       object and image layers can be moved too (they are kept, not edited);
+     - **render layer:** a combo for the `renderLayer` property of a tile, image or group layer
+       (F-009: the layer is drawn before the sprites of that render layer). It lists the names
+       already used in the map and the game's scenes, plus free text. "Inherited from group"
+       is shown when a group sets it;
+     - **parallax:** X and Y factors, with presets (1 = moves with the camera, 0.5, 0.25, 0 =
+       fixed); offset X/Y; opacity; tint;
+     - a **Draw Order** view: the order the game will draw in, as render layer → its map layers
+       (Tiled order) → that render layer's sprites, with each layer's parallax. See Risks for the
+       sort mode of each render layer.
+  8. **New Map** (amended 2026-12-07): `File › New Map…` asks for a name, width and height in
+     tiles, tile width and height, and a starting tileset (one of the game's tilesets, or "New
+     Tileset from Image…"). It offers a layer preset:
+     - *Empty*: one tile layer `ground` (render layer `world`);
+     - *Side view*: `sky` (image or tile layer, parallax 0.25, render layer `background`),
+       `far` (parallax 0.5, `background`), `ground` (`world`), `front` (`foreground`) and a
+       `collision` layer (never drawn, F-009);
+     - *Top down*: `floor` (`floor`), `walls` (`world`), `above` (`foreground`), `collision`.
+     It writes an orthogonal, finite TMX (CSV encoding, external TSX) under the game's
+     `assets/maps/`, that Tiled 1.10–1.11 opens without changes. Saving runs the `assetManifest`
+     task (as for new scenes, F-047) so the map gets its `map.<name>` id, and the map opens in a
+     Map tab. It passes the round-trip gate by construction (tested).
+  9. **New Tileset from Image** (amended 2026-12-07): pick a PNG in the game's assets (or copy
+     one in), set tile width and height, margin and spacing; the editor shows the grid over the
+     image, the tile count, and warns when the image size does not divide evenly. It writes an
+     external TSX beside the image (`<tileset>` with `<image>`, columns and tile count; no Wang
+     sets, no per-tile images). Collision flags and animations are then set in the palette.
   5. **Map properties:** size (resize with an anchor), tile size shown read-only, and custom
      properties as a key/value table.
   6. **Round-trip gate:** a map opens for editing only if the editor can write it back unchanged.
@@ -62,6 +94,26 @@ the editor, while Tiled can always open and keep editing the same files.
   - object, image and group layers are shown and kept, but not edited.
 - **Read-only, with a reason shown:** infinite maps (chunks), isometric, staggered and hexagonal
   maps, zstd compression, and unknown elements in a layer's `<data>`.
+- **New maps and tilesets** (`NewMap`, `NewTileset`): pure writers producing TMX and TSX text from
+  small records. Fixed attribute order and Tiled's own element order; `version="1.10"`,
+  `tiledversion` left out. A new map is checked by loading it through the runtime `TileMap`
+  loader (headless) and through `MapDocument.check()` in tests.
+- **Layer order, render layer and parallax** (`LayerOps`):
+  - Moves are DOM moves of the layer element (TMX) or array moves (TMJ), including into and out
+    of `<group>`. Layer ids are kept; `nextlayerid` is updated when a layer is added.
+  - `renderLayer` is a string property on the layer element; setting it to the inherited value
+    removes it. `parallaxx` / `parallaxy` / `offsetx` / `offsety` / `opacity` / `tintcolor` are
+    written as Tiled attributes, and removed when they equal Tiled's default (1, 0, 1, none), as
+    Tiled does.
+  - **Draw Order view** (`DrawOrder.of(map, renderLayerNames)`): a pure function that lists, per
+    render layer in the given order, the map layers F-009 draws on it (resolving group
+    inheritance, skipping the `collision` layer and hidden layers), so the view and the runtime
+    cannot disagree. The render layer order is the one F-050 uses: the map's own names in Tiled
+    order, then `world`, then names only sprites use (see Risks).
+  - The canvas shows parallax exactly as the Scene View does (F-050 `ParallaxMatch`): panning
+    the map moves `far` at half speed. A "Parallax off" toggle draws every layer at factor 1 for
+    painting; painting always hits the cell under the cursor in the layer's own (parallax)
+    space.
 - **Canvas:**
   - Rendering reuses the F-050 renderer with the real `TileMapRenderer`, so parallax, opacity,
     offsets and tile animation match the game.
@@ -82,8 +134,10 @@ the editor, while Tiled can always open and keep editing the same files.
 ## Non-goals
 - No object editing (placing, moving or editing Tiled objects). Scene entities (F-045) and Tiled
   stay the tools for that. See open questions.
-- No new tilesets from images (use Tiled). No Wang set editing (F-057 covers rule setup). No
-  infinite-map support.
+- No Wang set editing (F-057 covers rule setup). No infinite-map support. Tilesets are single
+  images on a grid; image-collection tilesets are kept but not created.
+- No change to the runtime: render layers and their sort modes (none, z, y-sort) stay set by the
+  game's code (`renderer.setLayers`); see Risks for a data option.
 - No new map format.
 
 ## User-facing behaviour
@@ -92,8 +146,15 @@ the editor, while Tiled can always open and keep editing the same files.
   shows the same row, and Tiled reports no changes beyond it.
 - **A map with an infinite layer:** "Read-only: infinite maps are not supported by the editor.
   Open in Tiled". The view still renders and pans.
-- **Collision:** ticking `collision` on a tile in the palette updates the TSX. The canvas tints
+- **Collision:** ticking `solid` on a tile in the palette updates the TSX. The canvas tints
   those tiles, and the game treats them as solid after reload.
+- **New side-view map:** `File › New Map…`, 60×20 tiles of 16×16, tileset `tiles.tsx`, preset
+  *Side view*. A Map tab opens with sky, far, ground, front and collision. Painting hills on
+  `far` and panning shows them moving at half speed; the Draw Order view lists
+  `background: sky, far` → `world: ground, (sprites)` → `foreground: front`.
+- **Moving a layer:** dragging `front` above `ground` but keeping render layer `world` draws it
+  before the world's sprites, so the player walks in front of it; setting its render layer to
+  `foreground` puts it back in front of the player. The Draw Order view updates at once.
 
 ## API sketch
 ```java
@@ -109,6 +170,25 @@ final class MapDocument {
 }
 record RoundTrip(boolean safe, List<String> reasons) { }
 record TileLayerRef(String path, int width, int height) { }        // e.g. "ground" or "bg/far"
+// amended 2026-12-07
+record NewMapSpec(String name, int width, int height, int tileWidth, int tileHeight,
+                  Path tileset, LayerPreset preset) { }
+enum LayerPreset { EMPTY, SIDE_VIEW, TOP_DOWN }
+final class NewMap { static String tmx(NewMapSpec spec, String tilesetSource, int firstGid); }
+record NewTilesetSpec(String name, Path image, int imageWidth, int imageHeight,
+                      int tileWidth, int tileHeight, int margin, int spacing) { }
+final class NewTileset { static String tsx(NewTilesetSpec spec); static List<String> problems(NewTilesetSpec spec); }
+final class LayerOps {                                               // on MapDocument, undoable
+    Change move(String layerPath, String newParentPath, int index);
+    Change setRenderLayer(String layerPath, String renderLayer);     // null = inherit / default
+    Change setParallax(String layerPath, float x, float y);
+    Change setOffset(String layerPath, float x, float y);
+    Change setOpacity(String layerPath, float opacity);
+    Change add(String parentPath, int index, String name, LayerKind kind);
+    Change remove(String layerPath); Change rename(String layerPath, String name);
+}
+record DrawOrderEntry(String renderLayer, List<String> mapLayers, boolean sprites) { }
+final class DrawOrder { static List<DrawOrderEntry> of(MapDocument map, List<String> renderLayers); }
 final class TilePaint {                                              // pure, tested
     static int[] rectangle(int x0, int y0, int x1, int y1, int width);
     static int[] bucket(int[] gids, int width, int height, int x, int y);
@@ -150,10 +230,14 @@ Android rules on `java.xml` do not apply to it. `java.util.zip` handles zlib and
 ## Worked example
 1. Open a generated game and its map. The gate passes.
 2. Paint, fill a rectangle and bucket-fill a gap, then undo and redo.
-3. Tick `collision` on the wall tile. Save.
+3. Tick `solid` on the wall tile. Save.
 4. Open the map in Tiled: the edits are there, nothing else changed, and Tiled saves without
    complaint.
 5. Press F5: walls block the player.
+6. `File › New Tileset from Image…` on a 128×64 PNG with 16×16 tiles (32 tiles), then
+   `File › New Map…` with the *Side view* preset. Paint `far`, `ground` and `front`, move `front`
+   into `world` and back to `foreground`, set `far` to parallax 0.5. Save, open in Tiled (no
+   changes reported), press F5: the game draws the same order and parallax as the canvas.
 
 ## Acceptance criteria
 - Every map in the repository's demos and fixtures either passes the gate (written unchanged) or
@@ -161,6 +245,11 @@ Android rules on `java.xml` do not apply to it. `java.util.zip` handles zlib and
 - Painting tools, layer operations, properties and undo work as listed. Saved maps open in Tiled
   and load in the runtime with the same tiles, layers, animation and collision.
 - No supported map loses data in a round trip.
+- A new map and a new tileset open in Tiled 1.10–1.11 unchanged, load through `TileMap` in the
+  runtime, and pass the gate.
+- Layer moves, render layer and parallax edits are written as Tiled writes them, undo in one step
+  each, and the Draw Order view matches the runtime's drawing order (`DrawOrderTest` against a
+  recording batch, as F-009's render tests do).
 - The editor tests, `verifyModuleDependencies` and `:ember-android:assembleRelease` pass.
 
 ## Tests
@@ -169,8 +258,17 @@ Android rules on `java.xml` do not apply to it. `java.util.zip` handles zlib and
 - `TilePaintTest`: rectangle, bucket (4-way, stops at other gids), stamp clipping, flip and rotate
   bits.
 - `MapHistoryTest`: stroke merging, the limit, the saved marker.
-- `TilesetPropertiesTest`: collision flags written to an external TSX; other tile properties kept.
-- Manual: the worked example with Tiled installed.
+- `TilesetPropertiesTest`: `solid` / `oneWay` flags written to an external TSX; other tile properties kept.
+- `NewMapTest`: each preset writes TMX that the runtime loads headless (`TileMap`), with the
+  expected layers, render layers, parallax and collision layer; it passes `MapDocument.check()`.
+- `NewTilesetTest`: columns and tile count from image size, margin and spacing; uneven sizes
+  reported; the TSX loads in the runtime.
+- `LayerOpsTest`: moves within and across groups, defaults removed, `renderLayer` inheritance,
+  undo of each change.
+- `DrawOrderTest`: for maps with groups, hidden layers and a `collision` layer, the view's order
+  equals the order a recording batch sees from `TileMapRenderer` + `SpriteRenderSystem`.
+- Manual (developer, look and feel only): the worked example with Tiled installed; the canvas
+  and parallax look right while panning.
 
 ## Risks/open questions
 - **Go/no-go:** if the round-trip test shows that common maps cannot pass the gate, this task stops
@@ -180,3 +278,11 @@ Android rules on `java.xml` do not apply to it. `java.util.zip` handles zlib and
   left out to keep the first slice safe. Add later?
 - **Tiled versions:** files from Tiled older than 1.10, or newer than 1.11, may contain attributes
   the gate has not seen. They then open read-only.
+- **Render layer order and sort modes live in code.** A game's real render layers, their order
+  and their sort mode (`NONE`, `Z`, `Y_SORT`) are set by `renderer.setLayers(...)` in the scene's
+  code, which the editor does not run. The Draw Order view therefore uses F-050's rule and labels
+  it "assumed order". **Option (needs your decision, not in this task):** a small runtime change,
+  a `renderLayers` list (name + sort mode) in the scene file applied by `SceneLoader` when the
+  game does not call `setLayers`, edited in Scene Settings. The editor would then show the exact
+  order and sort mode. It is a separate spec (F-046 amendment), because it changes the runtime.
+- **Parallax in pixel-perfect mode** shimmer (F-009 risk) is the same in the canvas as in the game.

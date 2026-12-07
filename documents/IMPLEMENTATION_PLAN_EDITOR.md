@@ -292,9 +292,11 @@ invalid metadata or a failed Gradle task.
   pan/zoom, frame/bounds/grid/marker overlays, click to select, drag to move (one undo step, `Ctrl`
   snaps); assets through the new public `FolderAssets`; resolution from the game's sources, editable
   and remembered per game.
-- **I-1346 (spec F-051 Ready, approved 2026-12-07):** editor–game link — loopback socket with a token,
-  started by `DevTools.wrap` from `EMBER_EDITOR_LINK`; pause/resume/step/time scale; read-only Live
-  entities; explicit "Apply to scene" as an undoable edit.
+- **I-1346 (done 2026-12-07; F-051):** editor–game link — Play opens a loopback listener with a
+  random token and passes `EMBER_EDITOR_LINK`; the dev tools connect back and run the editor's
+  commands at the start of each frame. Pause/Resume (`F6`), Step (`F7`), time scale (0.1–4×); World ›
+  Live entities; a read-only live Inspector refreshed at 10 Hz; "Apply to scene" matched by name,
+  writing only changed values as one undo step.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an
   explicit apply action for the relevant field.
 - Keep custom game behavior in registered components/systems and existing code; do not serialize
@@ -304,6 +306,13 @@ invalid metadata or a failed Gradle task.
 
 **Gate:** edit a scene and parallax settings, save/reopen without data loss, run the preview, and
 verify that the game runtime loads the same scene definition.
+
+**Delivery order (developer decision, 2026-12-07):** maps, autotile and animation come first,
+because they decide whether the editor is worth using for making games:
+1. I-1354 (F-056, amended: New Map, New Tileset from Image, layer order, render layer and
+   parallax), 2. I-1355 (F-057), 3. I-1361 (F-058). Then I-1335 (F-052), I-1351 to I-1353
+(F-053 to F-055), and the rest of Phase F onwards in their listed order. F-056 and F-058 no longer
+need the asset browser (F-054).
 
 ### Phase D — Prefabs and asset pipeline
 
@@ -343,10 +352,12 @@ show no lost fields; invalid component values identify the file and field.
   and rule completeness before save/export.
 - If direct Tiled-compatible writing cannot preserve the supported format safely, keep Tiled as
   the editor of record and provide a guided integration instead of a lossy partial writer.
-- **I-1354 (spec F-056 Draft, awaiting approval):** map canvas — lossless TMX/TMJ document, a
+- **I-1354 (spec F-056 Ready, amended and approved 2026-12-07; first in the delivery order):**
+  New Map with layer presets, New Tileset from Image, layer order / render layer / parallax with a
+  Draw Order view, and the map canvas — lossless TMX/TMJ document, a
   round-trip gate (maps that cannot be written back unchanged open read-only with "Open in Tiled"),
   tile tools, layers, collision tile properties, undo; go/no-go reported after the gate.
-- **I-1355 (spec F-057 Draft, awaiting approval):** autotile rule editor for F-040
+- **I-1355 (spec F-057 Draft, awaiting approval; second in the delivery order):** autotile rule editor for F-040
   `*.autotile.json` (validated by `TerrainPainter`), test pad, terrain brush with the runtime
   painter.
 
@@ -372,7 +383,7 @@ through Ember2D and verify tile positions, layers, animation and collision.
   scale.
 - Keep each tool scoped to the current runtime API; do not promise editing a feature whose
   serialization/runtime contract is not approved.
-- **I-1361 (spec F-058 Draft, awaiting approval):** clip and ASM editors with preview and a
+- **I-1361 (spec F-058 Draft, amended 2026-12-07, awaiting approval; third in the delivery order):** clip and ASM editors with preview and a
   simulator driven by the runtime state machine.
 - **I-1362 (spec F-059 Draft, awaiting approval):** material editor, runtime-renderer preview,
   external shader editing with compile diagnostics, templates.
