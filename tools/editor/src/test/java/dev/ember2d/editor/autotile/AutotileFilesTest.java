@@ -65,9 +65,10 @@ class AutotileFilesTest {
         panel.dispose();
 
         AutotilePanel demo = AutotilePanel.open(AutotileTableDocumentTest.demoTable(),
-                "Built-in demo tables are read-only");
-        assertThat(demo.readOnly()).isTrue();
-        assertThat(demo.save()).isNotNull();
+                "Built-in demo: changes are never saved.");
+        assertThat(demo.readOnly()).as("demo tables can be edited").isFalse();
+        assertThat(demo.dirty()).isFalse();
+        assertThat(demo.save()).as("but never saved").contains("never saved");
         assertThat(demo.problems()).isEmpty();
         demo.dispose();
 

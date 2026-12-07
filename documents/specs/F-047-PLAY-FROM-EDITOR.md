@@ -1,6 +1,9 @@
 # F-047 — Play from Editor: Play/Stop and Live Scene Reload
 
 - Status: Implemented (approved 2026-12-07; I-1342 done 2026-12-07)
+- Amended 2026-12-08 (developer request): built-in `demo-*` games are **editable but never saved**. Every edit,
+  undo and preview works; Save, Ctrl+S and actions that create files are off, and demo edits never prompt on
+  close or exit. See the F-045 amendment. Notes below that say "read-only" for demos record the earlier rule.
 - Phase: 7
 - Module / package: `tools/editor`; `ember-core` / `ember.app` (hot reload, dev builds only);
   `tools/new-game` (blank template)

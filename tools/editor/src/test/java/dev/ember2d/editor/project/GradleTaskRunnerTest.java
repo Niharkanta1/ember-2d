@@ -69,6 +69,22 @@ class GradleTaskRunnerTest {
     }
 
     @Test
+    void makeClipsPassesOnlyTheOptionsGiven() {
+        ProjectInspector.GameProject game = new ProjectInspector.GameProject(
+                "my-game", tempDirectory.resolve("demos/my-game"), true);
+        ProjectInspector.Inspection project = new ProjectInspector.Inspection(
+                tempDirectory, true, List.of(), List.of(game));
+
+        assertThat(GradleTaskRunner.makeClipsArguments(project, game, " gfx/hero ", "", null, " "))
+                .containsExactly(":tools:asset-tools:makeClips", "-Pgame=my-game", "-Pfrom=gfx/hero");
+        assertThat(GradleTaskRunner.makeClipsArguments(project, game, "gfx/hero", "hero2", "32x32", "0.08"))
+                .containsExactly(":tools:asset-tools:makeClips", "-Pgame=my-game", "-Pfrom=gfx/hero",
+                        "-Pname=hero2", "-Pframe=32x32", "-Pduration=0.08");
+        assertThatThrownBy(() -> GradleTaskRunner.makeClipsArguments(project, game, " ", null, null, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("from");
+    }
+
+    @Test
     void componentSchemaRunsTheGamesSchemaTask() {
         ProjectInspector.GameProject game = new ProjectInspector.GameProject(
                 "my-game", tempDirectory.resolve("demos/my-game"), true);

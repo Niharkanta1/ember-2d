@@ -1,6 +1,9 @@
 # F-046 — Scene Settings: Map, Camera and Music in Scene Files
 
 - Status: Implemented (approved 2026-12-07; I-1341 done 2026-12-07)
+- Amended 2026-12-08 (developer request): built-in `demo-*` games are **editable but never saved**. Every edit,
+  undo and preview works; Save, Ctrl+S and actions that create files are off, and demo edits never prompt on
+  close or exit. See the F-045 amendment. Notes below that say "read-only" for demos record the earlier rule.
 - Phase: 7
 - Module / package: `ember-core` / `ember.data` and new `ember.scene`; `tools/editor`
 - Depends on: ADR-027, F-008, F-009, F-010, F-011 (audio), F-045

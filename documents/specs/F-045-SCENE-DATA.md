@@ -1,6 +1,6 @@
 # F-045 — Runtime Scene Data and Editor Scene Files
 
-- Status: Implemented (I-1340, 2026-12-07)
+- Status: Implemented (I-1340, 2026-12-07); amended 2026-12-08 (demos editable, never saved)
 - Phase: 7
 - Module / package: `ember-core` / `ember.data` and `ember.assets`; `tools/asset-tools`; `tools/editor`
 - Depends on: ADR-027, F-008, F-010, F-028, F-041, F-042, F-044
@@ -49,6 +49,7 @@ placement already uses.
    - Inspector gains **Prefab** (manifest prefab ID) and **Position** (x, y) for the selected entity.
    - Built-in `demo-*` games open **read-only**: entities and components are visible, every editing
      action and Save are disabled, and the Scene panel says why. Generated games are editable.
+     **Amended 2026-12-08:** see "Amendment: demos are editable, never saved" below.
    - After a save that creates the scene file, the editor runs `assetManifest -Pgame=<game>` through
      the existing task runner so the manifest lists `scene.main`; its output goes to Task Output.
 6. **Feature demo** (per the demo policy): a new small game `demo-scene-data` created with
@@ -258,3 +259,20 @@ void GradleTaskRunner.updateManifest(Inspection project, GameProject game);
   Delete and Ctrl+S do nothing and Save Scene is disabled.
 - Android: the minified release build (`installRelease`, debug-signed) on the `ember-api24`
   emulator (API 24) shows the same screen with no exceptions in logcat.
+
+## Amendment: demos are editable, never saved (2026-12-08)
+Developer request, after trying the sample game `demo-editor-features`: built-in `demo-*` games should let
+people try things, and only refuse to save. This replaces the read-only rule above for the scene, Scene
+Settings and Scene View, and the same rule now covers maps (F-056), autotile tables (F-057) and animation
+files (F-058).
+- **Editing works:** entities, components, Scene Settings, Scene View dragging, undo and redo, the map
+  canvas and its tools, autotile masks and the test pad, clip and state machine fields, the simulator, and
+  Apply to scene (F-051).
+- **Saving is refused:** Save, `Ctrl+S`, File › Save, Delete Saved Scene, and actions that create files
+  (New Map, New Tileset, New Autotile Table, New Animation, Make Clips) are off. A banner says *Built-in demo:
+  try anything here; changes are never saved.* Tab titles show *(demo)*, or *(demo, not saved)* once edited.
+- **No prompts:** demo edits never count as unsaved changes, so closing a tab, switching games and exiting do
+  not ask. Play (F5) runs the demo as saved on disk.
+- **Still read-only:** a map that fails the round-trip gate (F-056) and a file that cannot be parsed.
+- **Tests:** `MapEditorSessionTest.demoMapsCanBeEditedButNeverSaved`, `AutotileDemoTest`,
+  `AnimationFilesTest.aDemoAnimationIsEditableButNeverSaved`, `TabStateTest`.

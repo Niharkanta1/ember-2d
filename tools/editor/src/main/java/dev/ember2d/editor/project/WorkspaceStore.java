@@ -83,7 +83,31 @@ public final class WorkspaceStore {
         JsonValue tiled = root.get("tiledPath");
         String tiledPath = tiled != null && tiled.isString() && !tiled.asString().isBlank() ? tiled.asString() : null;
         return new WorkspaceState(SCHEMA_VERSION, recentProjects, previewResolutions(root.get("previewResolutions")),
-                tiledPath, stringMap(root.get("autotileTilesets")));
+                tiledPath, stringMap(root.get("autotileTilesets")), graphPositions(root.get("asmGraphPositions")));
+    }
+
+    /**
+     * Optional (F-058): state machine file → state name → [x, y] in the Animation tab's graph; entries that are not
+     * two numbers are skipped.
+     */
+    private static Map<String, Map<String, float[]>> graphPositions(JsonValue value) {
+        Map<String, Map<String, float[]>> result = new LinkedHashMap<>();
+        if (value == null || !value.isObject()) {
+            return result;
+        }
+        for (JsonValue file = value.child; file != null; file = file.next) {
+            if (!file.isObject()) {
+                continue;
+            }
+            Map<String, float[]> states = new LinkedHashMap<>();
+            for (JsonValue s = file.child; s != null; s = s.next) {
+                if (s.isArray() && s.size == 2 && s.get(0).isNumber() && s.get(1).isNumber()) {
+                    states.put(s.name, new float[] {s.get(0).asFloat(), s.get(1).asFloat()});
+                }
+            }
+            result.put(file.name, states);
+        }
+        return result;
     }
 
     /** Optional (F-057): table path → tileset path; entries that are not strings are skipped. */
@@ -174,6 +198,20 @@ public final class WorkspaceStore {
             }
             root.addChild("autotileTilesets", tables);
         }
+        if (!state.asmGraphPositions().isEmpty()) {
+            JsonValue files = new JsonValue(JsonValue.ValueType.object);
+            for (Map.Entry<String, Map<String, float[]>> f : state.asmGraphPositions().entrySet()) {
+                JsonValue states = new JsonValue(JsonValue.ValueType.object);
+                for (Map.Entry<String, float[]> s : f.getValue().entrySet()) {
+                    JsonValue xy = new JsonValue(JsonValue.ValueType.array);
+                    xy.addChild(new JsonValue(Math.round(s.getValue()[0])));
+                    xy.addChild(new JsonValue(Math.round(s.getValue()[1])));
+                    states.addChild(s.getKey(), xy);
+                }
+                files.addChild(f.getKey(), states);
+            }
+            root.addChild("asmGraphPositions", files);
+        }
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
     }
 
@@ -188,17 +226,47 @@ public final class WorkspaceStore {
      * {@code previewResolutions}: the Scene View resolution per game root path (F-050). {@code tiledPath}: the Tiled
      * executable for "Open in Tiled" (F-056), or null to look for {@code tiled} on the PATH.
      * {@code autotileTilesets}: the tileset each bitmask table's ids refer to (F-057), absolute table path → absolute
-     * TSX path.
+     * TSX path. {@code asmGraphPositions}: the Animation tab's graph box positions (F-058), absolute
+     * {@code .asm.json} path → state name → [x, y].
      */
     public record WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
                           Map<String, PreviewResolution> previewResolutions, String tiledPath,
-                          Map<String, String> autotileTilesets) {
+                          Map<String, String> autotileTilesets, Map<String, Map<String, float[]>> asmGraphPositions) {
         public WorkspaceState {
             recentProjects = List.copyOf(recentProjects);
             previewResolutions = Collections.unmodifiableMap(new LinkedHashMap<>(previewResolutions));
             tiledPath = tiledPath == null || tiledPath.isBlank() ? null : tiledPath.strip();
             autotileTilesets = Collections.unmodifiableMap(new LinkedHashMap<>(
                     autotileTilesets == null ? Map.of() : autotileTilesets));
+            asmGraphPositions = Collections.unmodifiableMap(new LinkedHashMap<>(
+                    asmGraphPositions == null ? Map.of() : asmGraphPositions));
+        }
+
+        public WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
+                Map<String, PreviewResolution> previewResolutions, String tiledPath,
+                Map<String, String> autotileTilesets) {
+            this(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets, Map.of());
+        }
+
+        /** Remembers the graph positions of a state machine's states; an empty map forgets them. */
+        public WorkspaceState withAsmGraphPositions(Path asmFile, Map<String, float[]> positions) {
+            Map<String, Map<String, float[]>> updated = new LinkedHashMap<>(asmGraphPositions);
+            String key = asmFile.toAbsolutePath().normalize().toString();
+            if (positions == null || positions.isEmpty()) {
+                updated.remove(key);
+            } else {
+                Map<String, float[]> copy = new LinkedHashMap<>();
+                positions.forEach((k, v) -> copy.put(k, new float[] {v[0], v[1]}));
+                updated.put(key, copy);
+            }
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets,
+                    updated);
+        }
+
+        /** The remembered graph positions of a state machine (empty when none). */
+        public Map<String, float[]> asmGraphPositions(Path asmFile) {
+            Map<String, float[]> p = asmGraphPositions.get(asmFile.toAbsolutePath().normalize().toString());
+            return p == null ? Map.of() : p;
         }
 
         public WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
@@ -216,7 +284,8 @@ public final class WorkspaceStore {
         }
 
         public WorkspaceState withTiledPath(String path) {
-            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, path, autotileTilesets);
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, path, autotileTilesets,
+                    asmGraphPositions);
         }
 
         /** Remembers the tileset of a bitmask table; null forgets it. */
@@ -228,7 +297,8 @@ public final class WorkspaceStore {
             } else {
                 updated.put(key, tileset.toAbsolutePath().normalize().toString());
             }
-            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, updated);
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, updated,
+                    asmGraphPositions);
         }
 
         /** The remembered tileset of a bitmask table, or null. */
@@ -244,7 +314,8 @@ public final class WorkspaceStore {
         public WorkspaceState withPreviewResolution(Path gameRoot, PreviewResolution resolution) {
             Map<String, PreviewResolution> updated = new LinkedHashMap<>(previewResolutions);
             updated.put(gameRoot.toAbsolutePath().normalize().toString(), resolution);
-            return new WorkspaceState(schemaVersion, recentProjects, updated, tiledPath, autotileTilesets);
+            return new WorkspaceState(schemaVersion, recentProjects, updated, tiledPath, autotileTilesets,
+                    asmGraphPositions);
         }
 
         public PreviewResolution previewResolution(Path gameRoot) {
@@ -266,14 +337,15 @@ public final class WorkspaceStore {
             Path fileName = normalizedRoot.getFileName();
             String displayName = fileName == null ? normalizedRoot.toString() : fileName.toString();
             updated.add(0, new RecentProject(normalizedRoot, displayName));
-            return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions, tiledPath, autotileTilesets);
+            return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions, tiledPath, autotileTilesets,
+                    asmGraphPositions);
         }
 
         public WorkspaceState removeRecent(Path root) {
             Path normalizedRoot = root.toAbsolutePath().normalize();
             return new WorkspaceState(SCHEMA_VERSION,
                     recentProjects.stream().filter(project -> !project.root().equals(normalizedRoot)).toList(),
-                    previewResolutions, tiledPath, autotileTilesets);
+                    previewResolutions, tiledPath, autotileTilesets, asmGraphPositions);
         }
     }
 }

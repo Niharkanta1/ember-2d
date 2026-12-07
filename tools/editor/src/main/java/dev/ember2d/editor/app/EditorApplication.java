@@ -4,6 +4,11 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.GL20;
+import dev.ember2d.editor.animation.AnimationAssets;
+import dev.ember2d.editor.animation.AnimationFiles;
+import dev.ember2d.editor.animation.AnimationPanel;
+import dev.ember2d.editor.animation.MakeClipsDialog;
+import dev.ember2d.editor.animation.NewAnimationDialog;
 import dev.ember2d.editor.autotile.AutotileFiles;
 import dev.ember2d.editor.autotile.AutotilePanel;
 import dev.ember2d.editor.autotile.NewAutotileTableDialog;
@@ -72,6 +77,7 @@ import java.util.Set;
 
 public final class EditorApplication implements ApplicationListener {
 
+    private static final String DEMO_NOT_SAVED = "Built-in demo: try anything here; changes are never saved.";
     private static final String BASE_TITLE = "Ember2D Editor";
     private static final String WORKSPACE_WINDOW = "Workspace";
     private static final String WORLD_WINDOW = "World";
@@ -138,7 +144,7 @@ public final class EditorApplication implements ApplicationListener {
         @Override
         public void move(String entityId, float x, float y) {
             EcsSceneDocument.EntityDocument entity = sceneDocument.entity(entityId);
-            if (entity == null || sceneReadOnly()) {
+            if (entity == null) {
                 return;
             }
             if (!entityId.equals(selectedEntityId)) {
@@ -187,6 +193,21 @@ public final class EditorApplication implements ApplicationListener {
     private OpenTable activeTable;
     private OpenTable pendingCloseTable;
     private ProjectInspector.GameProject newTableGame;
+    // ---- F-058: Animation tabs ----
+    private record OpenAnimation(AnimationPanel panel, ProjectInspector.GameProject game, AnimationPanel.Host host) {
+    }
+
+    private final List<OpenAnimation> openAnimations = new ArrayList<>();
+    private final java.util.Map<Path, AnimationAssets> animationAssets = new java.util.HashMap<>();
+    private final NewAnimationDialog newAnimationDialog = new NewAnimationDialog();
+    private final MakeClipsDialog makeClipsDialog = new MakeClipsDialog();
+    private OpenAnimation activeAnimation;
+    private OpenAnimation pendingCloseAnimation;
+    private ProjectInspector.GameProject newAnimationGame;
+    private ProjectInspector.GameProject makeClipsGame;
+    private Path makeClipsOutput;
+    private long makeClipsTaskVersion = -1;
+    private String animationProblem;
     private ProjectInspector.GameProject newMapGame;
     private boolean tilesetForNewMap;
     private int sceneDockId;
@@ -310,6 +331,7 @@ public final class EditorApplication implements ApplicationListener {
         DELETE_PROJECT,
         CLOSE_MAP,
         CLOSE_TABLE,
+        CLOSE_ANIMATION,
         EXIT
     }
 
@@ -356,12 +378,14 @@ public final class EditorApplication implements ApplicationListener {
         drawSceneView();
         drawMaps();
         drawTables();
+        drawAnimations();
         drawInspector();
         drawTaskOutput();
         drawProblems();
         drawStatusBar();
         drawAbout();
         drawMapDialogs();
+        drawAnimationDialogs();
         if (focusWorldRequested) {
             ImGui.setWindowFocus(WORLD_WINDOW);
             focusWorldRequested = false;
@@ -381,7 +405,7 @@ public final class EditorApplication implements ApplicationListener {
      * on the next frame (F-044).
      */
     public boolean closeRequested() {
-        return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty()) == ExitGuard.Decision.ALLOW;
+        return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty()) == ExitGuard.Decision.ALLOW;
     }
 
     private void requestApplicationExit() {
@@ -395,15 +419,27 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeTable != null) {
+            if (activeAnimation != null) {
+                activeAnimation.panel().requestSave();
+            } else if (activeTable != null) {
                 activeTable.panel().requestSave();
             } else if (activeMap != null) {
                 activeMap.panel().requestSave(activeMap.host());
-            } else if (selectedEcsGame != null && sceneDirty && !sceneReadOnly()) {
+            } else if (selectedEcsGame != null && sceneDirty) {
                 saveEcsWorld();
             }
         }
-        if (activeTable != null) {
+        if (activeAnimation != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeAnimation.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeAnimation.panel().redo();
+                }
+            }
+        } else if (activeTable != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeTable.panel().undo();
@@ -444,7 +480,7 @@ public final class EditorApplication implements ApplicationListener {
         if (linkConnected() && live.paused() && ImGui.isKeyChordPressed(ImGuiKey.F7)) {
             gameLink.step();
         }
-        if (worldFocused && selectedEntityId != null && !sceneReadOnly() && !ImGui.getIO().getWantTextInput()
+        if (worldFocused && selectedEntityId != null && !ImGui.getIO().getWantTextInput()
                 && ImGui.isKeyPressed(ImGuiKey.Delete, false)) {
             removeSelectedEntity();
         }
@@ -454,7 +490,7 @@ public final class EditorApplication implements ApplicationListener {
         if (!ImGui.beginMainMenuBar()) {
             return;
         }
-        boolean sceneOpenForEditing = selectedEcsGame != null && !sceneReadOnly();
+        boolean sceneOpenForEditing = selectedEcsGame != null;
         if (ImGui.beginMenu("File")) {
             if (ImGui.menuItem("Open Repository...", "", false, !taskRunner.isRunning())) {
                 workspaceOpen.set(true);
@@ -481,7 +517,7 @@ public final class EditorApplication implements ApplicationListener {
                 }
                 ImGui.endMenu();
             }
-            boolean canCreateMaps = selectedEcsGame != null && !sceneReadOnly();
+            boolean canCreateMaps = selectedEcsGame != null && !sceneSaveBlocked();
             if (ImGui.menuItem("New Map...", "", false, canCreateMaps)) {
                 startNewMap(null);
             }
@@ -523,12 +559,56 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseTable(activeTable);
             }
             ImGui.separator();
+            if (ImGui.beginMenu("Open Animation", selectedEcsGame != null)) {
+                Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> files = AnimationFiles.animations(assets);
+                for (Path f : files) {
+                    if (ImGui.menuItem(AnimationFiles.relative(assets, f))) {
+                        openAnimation(selectedEcsGame, f);
+                    }
+                }
+                if (files.isEmpty()) {
+                    ImGui.textDisabled("No *.clips.json or *.asm.json in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.menuItem("New Animation...", "", false, canCreateMaps)) {
+                newAnimationGame = selectedEcsGame;
+                AnimationAssets assets = animationAssetsFor(newAnimationGame);
+                newAnimationDialog.open(GameManifest.assetsDirFor(newAnimationGame),
+                        f -> assets == null ? null : assets.idFor(f));
+            }
+            if (ImGui.menuItem("Make Clips...", "", false, canCreateMaps && !taskRunner.isRunning())) {
+                startMakeClips(selectedEcsGame);
+            }
+            boolean animationSavable = activeAnimation != null && activeAnimation.panel().dirty()
+                    && !activeAnimation.panel().readOnly();
+            if (ImGui.menuItem("Save Animation", "Ctrl+S", false, animationSavable)) {
+                activeAnimation.panel().requestSave();
+            }
+            if (ImGui.menuItem("Close Animation", "", false, activeAnimation != null)) {
+                requestCloseAnimation(activeAnimation);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Exit", "Alt+F4", false, true)) {
                 requestApplicationExit();
             }
             ImGui.endMenu();
         }
-        if (activeTable != null && ImGui.beginMenu("Edit")) {
+        if (activeAnimation != null && ImGui.beginMenu("Edit")) {
+            AnimationPanel animation = activeAnimation.panel();
+            String undoLabel = animation.undoLabel();
+            String redoLabel = animation.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false,
+                    animation.canUndo())) {
+                animation.undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false,
+                    animation.canRedo())) {
+                animation.redo();
+            }
+            ImGui.endMenu();
+        } else if (activeAnimation == null && activeTable != null && ImGui.beginMenu("Edit")) {
             AutotilePanel table = activeTable.panel();
             String undoLabel = table.undoLabel();
             String redoLabel = table.redoLabel();
@@ -539,7 +619,7 @@ public final class EditorApplication implements ApplicationListener {
                 table.redo();
             }
             ImGui.endMenu();
-        } else if (activeTable == null && activeMap != null && ImGui.beginMenu("Edit")) {
+        } else if (activeAnimation == null && activeTable == null && activeMap != null && ImGui.beginMenu("Edit")) {
             MapEditorPanel map = activeMap.panel();
             String undoLabel = map.undoLabel();
             String redoLabel = map.redoLabel();
@@ -550,8 +630,9 @@ public final class EditorApplication implements ApplicationListener {
                 map.redo();
             }
             ImGui.endMenu();
-        } else if (activeTable == null && activeMap == null && ImGui.beginMenu("Edit")) {
-            boolean editable = selectedEcsGame != null && !sceneReadOnly();
+        } else if (activeAnimation == null && activeTable == null && activeMap == null
+                && ImGui.beginMenu("Edit")) {
+            boolean editable = selectedEcsGame != null;
             String undoLabel = history.undoLabel();
             String redoLabel = history.redoLabel();
             if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false,
@@ -580,7 +661,8 @@ public final class EditorApplication implements ApplicationListener {
                 playFlow.stop();
             }
             ImGui.separator();
-            if (ImGui.menuItem("Delete Saved Scene...", "", false, sceneOpenForEditing && sceneFileExists)) {
+            if (ImGui.menuItem("Delete Saved Scene...", "", false,
+                    sceneOpenForEditing && !sceneSaveBlocked() && sceneFileExists)) {
                 requestDeleteScene();
             }
             ImGui.endMenu();
@@ -667,6 +749,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenTable table : openTables) {
             imgui.internal.ImGui.dockBuilderDockWindow(tableWindowId(table.panel()), sceneNode.get());
+        }
+        for (OpenAnimation animation : openAnimations) {
+            imgui.internal.ImGui.dockBuilderDockWindow(animationWindowId(animation.panel()), sceneNode.get());
         }
         imgui.internal.ImGui.dockBuilderDockWindow("Inspector", inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Task Output", bottomNode.get());
@@ -777,6 +862,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
+                activeAnimation = null;
             }
             worldFocused = ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
             if (selectedEcsGame == null) {
@@ -787,13 +873,11 @@ public final class EditorApplication implements ApplicationListener {
             } else {
                 ImGui.setNextItemWidth(-1f);
                 ImGui.inputTextWithHint("##entityFilter", "Filter: name, ID or tag:<text>", entityFilterInput);
-                ImGui.beginDisabled(sceneReadOnly());
                 if (ImGui.button("Add Entity")) {
                     addSceneEntity();
                 }
-                ImGui.endDisabled();
                 ImGui.sameLine();
-                ImGui.beginDisabled(selectedEntityId == null || sceneReadOnly());
+                ImGui.beginDisabled(selectedEntityId == null);
                 if (ImGui.button("Remove Entity")) {
                     removeSelectedEntity();
                 }
@@ -838,6 +922,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
+                activeAnimation = null;
             }
             if (projectInspection == null || !projectInspection.supported()) {
                 ImGui.text("No project open.");
@@ -853,10 +938,11 @@ public final class EditorApplication implements ApplicationListener {
                 drawSceneState();
                 drawPlayControls();
                 ImGui.separator();
-                if (sceneReadOnly()) {
-                    ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Built-in demos are read-only.");
+                if (sceneSaveBlocked()) {
+                    ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, DEMO_NOT_SAVED);
                     ImGui.textWrapped("Built-in demo-* games are part of the framework and are never changed by the "
-                            + "editor. Create a game in the Workspace panel to author a scene.");
+                            + "editor: edit freely to see how things work, then close or reload to drop the changes. "
+                            + "Create a game in the Workspace panel to author and save a scene.");
                 } else {
                     ImGui.textWrapped("Games load this file with new SceneLoader(...).load(world(), \"scene.main\", "
                             + "sprites); games created by the editor do so in MainScene. Play (F5) saves and runs the "
@@ -882,11 +968,12 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;
                 activeTable = null;
+                activeAnimation = null;
             }
             if (selectedEcsGame == null) {
                 ImGui.textDisabled("Open an ECS World to see its scene here.");
             } else {
-                sceneView.draw(sceneDocument, componentSchema, selectedEntityId, sceneReadOnly(), sceneViewHost);
+                sceneView.draw(sceneDocument, componentSchema, selectedEntityId, false, sceneViewHost);
             }
         }
         ImGui.end();
@@ -903,7 +990,7 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenMap map : List.copyOf(openMaps)) {
             MapEditorPanel panel = map.panel();
             String title = "Map: " + panel.file().getFileName() + (panel.dirty() ? " *" : "")
-                    + (panel.readOnly() ? " (read-only)" : "") + mapWindowId(panel);
+                    + tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited()) + mapWindowId(panel);
             if (sceneDockId != 0) {
                 ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
             }
@@ -916,6 +1003,7 @@ public final class EditorApplication implements ApplicationListener {
                 if (panel.focused()) {
                     activeMap = map;
                     activeTable = null;
+                    activeAnimation = null;
                 }
             }
             ImGui.end();
@@ -948,7 +1036,7 @@ public final class EditorApplication implements ApplicationListener {
         }
         try {
             MapEditorPanel panel = MapEditorPanel.open(normalized, previewResolutionFor(game),
-                    game.builtInDemo() ? "Built-in demo maps are read-only" : null);
+                    game.builtInDemo() ? DEMO_NOT_SAVED : null);
             OpenMap map = new OpenMap(panel, game, mapHost(game));
             openMaps.add(map);
             activeMap = map;
@@ -1003,6 +1091,204 @@ public final class EditorApplication implements ApplicationListener {
         };
     }
 
+    // ---- F-058: Animation tabs ----
+
+    private static String animationWindowId(AnimationPanel panel) {
+        return "###animation:" + panel.file();
+    }
+
+    /** The game's runtime view for its Animation tabs (one per game), or null without a readable manifest. */
+    private AnimationAssets animationAssetsFor(ProjectInspector.GameProject game) {
+        Path root = game.root().toAbsolutePath().normalize();
+        AnimationAssets assets = animationAssets.get(root);
+        if (assets == null) {
+            try {
+                assets = new AnimationAssets(GameManifest.read(game));
+                animationAssets.put(root, assets);
+                animationProblem = null;
+            } catch (IOException e) {
+                animationProblem = e.getMessage();
+                return null;
+            }
+        }
+        return assets;
+    }
+
+    private void drawAnimations() {
+        OpenAnimation close = null;
+        for (OpenAnimation animation : List.copyOf(openAnimations)) {
+            AnimationPanel panel = animation.panel();
+            String title = (AnimationFiles.isAsm(panel.file()) ? "State Machine: " : "Clips: ")
+                    + panel.file().getFileName() + (panel.dirty() ? " *" : "")
+                    + tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited()) + animationWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                panel.draw(animation.host());
+                if (panel.focused()) {
+                    activeAnimation = animation;
+                    activeTable = null;
+                    activeMap = null;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = animation;
+            }
+        }
+        if (close != null) {
+            requestCloseAnimation(close);
+        }
+    }
+
+    private boolean animationsDirty() {
+        for (OpenAnimation animation : openAnimations) {
+            if (animation.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void openAnimation(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenAnimation animation : openAnimations) {
+            if (animation.panel().file().equals(normalized)) {
+                ImGui.setWindowFocus(animationWindowId(animation.panel()));
+                activeAnimation = animation;
+                activeTable = null;
+                activeMap = null;
+                return;
+            }
+        }
+        if (animationAssetsFor(game) == null) {
+            return;   // the manifest cannot be read: animationProblem says why
+        }
+        AnimationPanel panel = AnimationPanel.open(normalized,
+                game.builtInDemo() ? DEMO_NOT_SAVED : null);
+        OpenAnimation animation = new OpenAnimation(panel, game, animationHost(game));
+        openAnimations.add(animation);
+        activeAnimation = animation;
+        activeTable = null;
+        activeMap = null;
+    }
+
+    private AnimationPanel.Host animationHost(ProjectInspector.GameProject game) {
+        return new AnimationPanel.Host() {
+            @Override
+            public Path assetsDir() {
+                return GameManifest.assetsDirFor(game);
+            }
+
+            @Override
+            public AnimationAssets assets() {
+                return animationAssetsFor(game);
+            }
+
+            @Override
+            public java.util.Map<String, float[]> graphPositions(Path file) {
+                return workspaceState.asmGraphPositions(file);
+            }
+
+            @Override
+            public void graphMoved(Path file, java.util.Map<String, float[]> positions) {
+                WorkspaceStore.WorkspaceState updated = workspaceState.withAsmGraphPositions(file, positions);
+                if (workspaceProblem != null) {
+                    workspaceState = updated;   // kept for this session only
+                    return;
+                }
+                try {
+                    workspaceStore.save(updated);
+                    workspaceState = updated;
+                } catch (IOException | SecurityException e) {
+                    workspaceProblem = "Could not save the graph layout: " + e.getMessage();
+                }
+            }
+
+            @Override
+            public void makeClips() {
+                startMakeClips(game);
+            }
+        };
+    }
+
+    private void startMakeClips(ProjectInspector.GameProject game) {
+        if (game == null || game.builtInDemo()) {
+            return;
+        }
+        makeClipsGame = game;
+        makeClipsDialog.open(GameManifest.assetsDirFor(game));
+    }
+
+    private void drawAnimationDialogs() {
+        if (newAnimationGame != null) {
+            ProjectInspector.GameProject game = newAnimationGame;
+            newAnimationDialog.draw(file -> {
+                updateManifestFor(game, "animation");
+                openAnimation(game, file);
+            });
+        }
+        if (makeClipsGame != null) {
+            ProjectInspector.GameProject game = makeClipsGame;
+            makeClipsDialog.draw((from, name, frame, duration, output) -> {
+                try {
+                    taskRunner.makeClips(projectInspection, game, from, name, frame, duration);
+                    makeClipsTaskVersion = taskRunner.taskVersion();
+                    makeClipsOutput = output;
+                    return null;
+                } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+                    return e.getMessage();
+                }
+            });
+        }
+    }
+
+    /** A finished task may have changed the manifest or written a clip set: the Animation tabs see it. */
+    private void refreshAnimationsAfterTask(long taskVersion) {
+        for (java.util.Map.Entry<Path, AnimationAssets> e : animationAssets.entrySet()) {
+            try {
+                e.getValue().setManifest(GameManifest.read(e.getKey().resolve("core/assets/manifest.json")));
+                e.getValue().reloadFiles();
+            } catch (IOException ex) {
+                animationProblem = ex.getMessage();
+            }
+        }
+        if (taskVersion == makeClipsTaskVersion && makeClipsGame != null && makeClipsOutput != null) {
+            for (OpenAnimation animation : openAnimations) {
+                if (animation.panel().file().equals(makeClipsOutput) && !animation.panel().dirty()) {
+                    animation.panel().reload();
+                }
+            }
+            if (java.nio.file.Files.isRegularFile(makeClipsOutput)) {
+                openAnimation(makeClipsGame, makeClipsOutput);
+            }
+            makeClipsOutput = null;
+        }
+    }
+
+    private void requestCloseAnimation(OpenAnimation animation) {
+        if (animation.panel().dirty()) {
+            pendingCloseAnimation = animation;
+            openConfirmation(ConfirmationAction.CLOSE_ANIMATION);
+        } else {
+            closeAnimation(animation);
+        }
+    }
+
+    private void closeAnimation(OpenAnimation animation) {
+        animation.panel().close(animationAssets.get(animation.game().root().toAbsolutePath().normalize()));
+        animation.panel().dispose();
+        openAnimations.remove(animation);
+        if (activeAnimation == animation) {
+            activeAnimation = null;
+        }
+    }
+
     // ---- F-057: Autotile tabs ----
 
     private static String tableWindowId(AutotilePanel panel) {
@@ -1014,7 +1300,7 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenTable table : List.copyOf(openTables)) {
             AutotilePanel panel = table.panel();
             String title = "Autotile: " + panel.file().getFileName() + (panel.dirty() ? " *" : "")
-                    + (panel.readOnly() ? " (read-only)" : "") + tableWindowId(panel);
+                    + tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited()) + tableWindowId(panel);
             if (sceneDockId != 0) {
                 ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
             }
@@ -1027,6 +1313,7 @@ public final class EditorApplication implements ApplicationListener {
                 if (panel.focused()) {
                     activeTable = table;
                     activeMap = null;
+                    activeAnimation = null;
                 }
             }
             ImGui.end();
@@ -1059,7 +1346,7 @@ public final class EditorApplication implements ApplicationListener {
             }
         }
         AutotilePanel panel = AutotilePanel.open(normalized,
-                game.builtInDemo() ? "Built-in demo tables are read-only" : null);
+                game.builtInDemo() ? DEMO_NOT_SAVED : null);
         OpenTable table = new OpenTable(panel, game, tableHost(game));
         openTables.add(table);
         activeTable = table;
@@ -1154,6 +1441,11 @@ public final class EditorApplication implements ApplicationListener {
                 closeTable(table);
             }
         }
+        for (OpenAnimation animation : List.copyOf(openAnimations)) {
+            if (animation.game().root().equals(game.root())) {
+                closeAnimation(animation);
+            }
+        }
     }
 
     private void startNewMap(Path tileset) {
@@ -1231,7 +1523,7 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         playGame = selectedEcsGame;
-        playFlow.play(selectedEcsGame.name(), sceneDirty, sceneReadOnly());
+        playFlow.play(selectedEcsGame.name(), sceneDirty, sceneSaveBlocked());
     }
 
     private void drawPlayControls() {
@@ -1256,7 +1548,7 @@ public final class EditorApplication implements ApplicationListener {
         } else if (!playFlow.canPlay()) {
             ImGui.textDisabled("A task is running; Play waits for it to finish.");
         } else {
-            ImGui.textDisabled(sceneReadOnly() ? "F5 runs the demo" : "F5 saves and runs the game");
+            ImGui.textDisabled(sceneSaveBlocked() ? "F5 runs the demo as saved" : "F5 saves and runs the game");
         }
     }
 
@@ -1428,7 +1720,7 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, live.problem());
         }
         LiveSession.Match match = LiveSession.match(sceneDocument, name);
-        String blocked = sceneReadOnly() ? "the scene is read-only" : match.reason();
+        String blocked = match.reason();
         if (blocked != null) {
             ImGui.textDisabled("Apply to scene is off: " + blocked + ".");
         }
@@ -1507,7 +1799,6 @@ public final class EditorApplication implements ApplicationListener {
         if (sceneManifestProblem != null) {
             ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, sceneManifestProblem);
         }
-        ImGui.beginDisabled(sceneReadOnly());
         ImGui.pushItemWidth(260f);
 
         String map = manifestCombo("Map", "map", settings.map());
@@ -1580,7 +1871,6 @@ public final class EditorApplication implements ApplicationListener {
             }
         }
         ImGui.popItemWidth();
-        ImGui.endDisabled();
     }
 
     /** A combo of "(none)" and the manifest IDs of one type; an ID missing from the manifest is shown and kept. */
@@ -1701,8 +1991,9 @@ public final class EditorApplication implements ApplicationListener {
     private void drawSceneState() {
         if (selectedEcsGame == null) {
             ImGui.textDisabled("No scene open");
-        } else if (sceneReadOnly()) {
-            ImGui.textDisabled("Read-only (built-in demo)");
+        } else if (sceneSaveBlocked()) {
+            ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, history.dirty(sceneDocument)
+                    ? "Built-in demo: edited, never saved" : "Built-in demo: changes are never saved");
         } else if (sceneDirty) {
             ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Unsaved changes (Ctrl+S to save)");
         } else if (sceneFileExists) {
@@ -1720,6 +2011,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
+                activeAnimation = null;
             }
             EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
             if (inspectLive && gameLink != null) {
@@ -1730,7 +2022,6 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.text("No entity selected.");
                 ImGui.textDisabled("Select an entity in the World panel.");
             } else {
-                ImGui.beginDisabled(sceneReadOnly());
                 ImGui.text("Entity");
                 if (ImGui.inputText("Name", entityNameInput)) {
                     updateSelectedEntityMetadata("Edit Name", "name:");
@@ -1749,7 +2040,6 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.text("Components");
                 ImGui.endDisabled();
                 drawComponentSchemaStatus();
-                ImGui.beginDisabled(sceneReadOnly());
                 for (String componentType : entity.components().keySet()) {
                     if (ImGui.selectable(componentType + "##component-" + componentType,
                             componentType.equals(selectedComponentType))) {
@@ -1782,7 +2072,6 @@ public final class EditorApplication implements ApplicationListener {
                         removeSelectedComponent();
                     }
                 }
-                ImGui.endDisabled();
             }
         }
         ImGui.end();
@@ -1796,7 +2085,6 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.text(selectedComponentType);
         if (type.isPresent()) {
             ImGui.sameLine();
-            ImGui.endDisabled();
             if (ImGui.smallButton(raw ? "Typed" : "Raw JSON")) {
                 if (raw) {
                     rawJsonComponents.remove(selectedComponentType);
@@ -1805,7 +2093,6 @@ public final class EditorApplication implements ApplicationListener {
                 }
             }
             ImGui.setItemTooltip(raw ? "Show the fields with typed widgets" : "Edit the component's JSON text");
-            ImGui.beginDisabled(sceneReadOnly());
         }
         if (!raw) {
             String payload = entity.components().get(selectedComponentType);
@@ -1988,6 +2275,12 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenTable table : openTables) {
             candidates.addAll(table.panel().problems());
         }
+        if (animationProblem != null) {
+            candidates.add("Animation: " + animationProblem);
+        }
+        for (OpenAnimation animation : openAnimations) {
+            candidates.addAll(animation.panel().problems());
+        }
         candidates.addAll(gameCreationProblems);
         if (projectInspection != null && !projectInspection.supported()) {
             candidates.addAll(projectInspection.problems());
@@ -2165,6 +2458,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_ANIMATION -> {
+                AnimationPanel panel = pendingCloseAnimation == null ? null : pendingCloseAnimation.panel();
+                ImGui.text("The animation file has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save() == null) {
+                        closeAnimation(pendingCloseAnimation);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseAnimation != null) {
+                        closeAnimation(pendingCloseAnimation);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -2183,6 +2498,11 @@ public final class EditorApplication implements ApplicationListener {
                         ImGui.text("Unsaved autotile table: " + table.panel().file());
                     }
                 }
+                for (OpenAnimation animation : openAnimations) {
+                    if (animation.panel().dirty()) {
+                        ImGui.text("Unsaved animation: " + animation.panel().file());
+                    }
+                }
                 if (ImGui.button("Save and Exit")) {
                     if (sceneDirty) {
                         saveEcsWorld();
@@ -2197,8 +2517,13 @@ public final class EditorApplication implements ApplicationListener {
                             table.panel().save();
                         }
                     }
+                    for (OpenAnimation animation : openAnimations) {
+                        if (animation.panel().dirty() && !animation.panel().readOnly()) {
+                            animation.panel().save();
+                        }
+                    }
                     finishConfirmation();
-                    if (sceneDirty || mapsDirty() || tablesDirty()) {
+                    if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty()) {
                         exitGuard.saveFailed();
                     } else {
                         exitGuard.saveSucceeded();
@@ -2432,8 +2757,8 @@ public final class EditorApplication implements ApplicationListener {
         if (activeSceneFile == null) {
             return;
         }
-        if (sceneReadOnly()) {
-            sceneProblem = "Built-in demos are read-only; the scene was not saved.";
+        if (sceneSaveBlocked()) {
+            sceneProblem = "Built-in demos are never saved; the scene was not saved.";
             return;
         }
         boolean created = !sceneFileExists;
@@ -2464,8 +2789,20 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
-    private boolean sceneReadOnly() {
+    /** Built-in demos can be edited, but their scene is never saved (and creates no files). */
+    private boolean sceneSaveBlocked() {
         return selectedEcsGame != null && selectedEcsGame.builtInDemo();
+    }
+
+    /** A tab title's state: read-only, or a built-in demo (edited or not). */
+    static String tabState(boolean readOnly, String saveBlockedReason, boolean edited) {
+        if (readOnly) {
+            return " (read-only)";
+        }
+        if (saveBlockedReason != null) {
+            return edited ? " (demo, not saved)" : " (demo)";
+        }
+        return "";
     }
 
     private void addSceneEntity() {
@@ -2611,18 +2948,18 @@ public final class EditorApplication implements ApplicationListener {
     private void applyEdit(EcsSceneDocument updated, String label, String mergeKey) {
         history.record(updated, new SceneHistory.Selection(selectedEntityId, selectedComponentType), label, mergeKey);
         sceneDocument = updated;
-        sceneDirty = history.dirty(sceneDocument);
+        sceneDirty = !sceneSaveBlocked() && history.dirty(sceneDocument);
         sceneProblem = null;
     }
 
     private void undo() {
-        if (!sceneReadOnly() && history.canUndo()) {
+        if (history.canUndo()) {
             restore(history.undo());
         }
     }
 
     private void redo() {
-        if (!sceneReadOnly() && history.canRedo()) {
+        if (history.canRedo()) {
             restore(history.redo());
         }
     }
@@ -2630,7 +2967,7 @@ public final class EditorApplication implements ApplicationListener {
     /** Shows a state from the history: the document, its selection and the Inspector's fields. */
     private void restore(SceneHistory.Step step) {
         sceneDocument = step.document();
-        sceneDirty = history.dirty(sceneDocument);
+        sceneDirty = !sceneSaveBlocked() && history.dirty(sceneDocument);
         sceneProblem = null;
         SceneHistory.Selection selection = step.selection();
         if (selection.entityId() != null && sceneDocument.entity(selection.entityId()) != null) {
@@ -2696,6 +3033,7 @@ public final class EditorApplication implements ApplicationListener {
         if (selectedEcsGame != null) {
             loadSceneManifest(selectedEcsGame);   // a task may have added manifest entries (F-046 combos)
         }
+        refreshAnimationsAfterTask(taskVersion);
         try {
             projectInspection = projectInspector.inspect(projectInspection.root());
         } catch (IOException e) {
@@ -2877,6 +3215,14 @@ public final class EditorApplication implements ApplicationListener {
                 table.panel().dispose();
             }
             openTables.clear();
+            for (OpenAnimation animation : openAnimations) {
+                animation.panel().dispose();
+            }
+            openAnimations.clear();
+            for (AnimationAssets assets : animationAssets.values()) {
+                assets.dispose();
+            }
+            animationAssets.clear();
             newTilesetDialog.dispose();
             closeLink();
             taskRunner.close();

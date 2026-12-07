@@ -173,13 +173,14 @@ public final class MapEditorPanel implements Disposable {
     }
 
     /**
-     * Opens a map. {@code readOnlyReason} (a built-in demo) or a failed round-trip gate opens it read-only.
+     * Opens a map. A failed round-trip gate opens it read-only; {@code demoReason} (a built-in demo) lets it be
+     * edited but never saved.
      *
      * @throws IOException when the file cannot be read or parsed (the message names the file and line)
      */
-    public static MapEditorPanel open(Path mapFile, PreviewResolution resolution, String readOnlyReason)
+    public static MapEditorPanel open(Path mapFile, PreviewResolution resolution, String demoReason)
             throws IOException {
-        return new MapEditorPanel(MapEditorSession.open(mapFile, readOnlyReason),
+        return new MapEditorPanel(MapEditorSession.open(mapFile, demoReason),
                 Objects.requireNonNull(resolution, "resolution"));
     }
 
@@ -187,8 +188,19 @@ public final class MapEditorPanel implements Disposable {
         return session.document().file();
     }
 
+    /** Whether the map has edits that can be saved (never for a built-in demo, whose edits are not saved). */
     public boolean dirty() {
+        return session.saveBlockedReason() == null && session.dirty();
+    }
+
+    /** Whether the map differs from the file, saved or not (a built-in demo's edits count too). */
+    public boolean edited() {
         return session.dirty();
+    }
+
+    /** Why saving is refused (a built-in demo), or null. Editing still works. */
+    public String saveBlockedReason() {
+        return session.saveBlockedReason();
     }
 
     public boolean readOnly() {
@@ -278,9 +290,9 @@ public final class MapEditorPanel implements Disposable {
         drawToolbar(host);
         if (readOnly()) {
             ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Read-only: " + String.join("; ", session.readOnlyReasons()));
-            if (!session.readOnlyReasons().isEmpty() && isGateReason()) {
-                ImGui.textWrapped("Edit this map in Tiled (it uses features the editor cannot write safely).");
-            }
+            ImGui.textWrapped("Edit this map in Tiled (it uses features the editor cannot write safely).");
+        } else if (session.saveBlockedReason() != null) {
+            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, session.saveBlockedReason());
         }
         drawSaveWarning();
         drawReautotile(host);
@@ -296,10 +308,6 @@ public final class MapEditorPanel implements Disposable {
         if (focused && !ImGui.getIO().getWantTextInput()) {
             handleKeys(host);
         }
-    }
-
-    private boolean isGateReason() {
-        return session.readOnlyReasons().size() > 1 || !session.readOnlyReasons().get(0).startsWith("Built-in");
     }
 
     private void drawToolbar(Host host) {

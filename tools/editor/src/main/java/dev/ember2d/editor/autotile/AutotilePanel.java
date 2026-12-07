@@ -56,7 +56,8 @@ public final class AutotilePanel implements Disposable {
     private static final int COLOR_FADED = color(1f, 1f, 1f, 0.45f);
 
     private final Path file;
-    private final String readOnlyReason;
+    /** Set for built-in demos: everything can be edited, nothing is saved. */
+    private final String demoReason;
     private final String loadError;
     private final TableHistory history;
     private final TestPad pad = new TestPad();
@@ -65,6 +66,9 @@ public final class AutotilePanel implements Disposable {
     private String tilesetProblem;
     private boolean tilesetResolved;
     private List<Path> tsxFiles = List.of();
+    /** The TSX named like the table, looked up once per tileset choice (for the mismatch warning). */
+    private Path suggestedFor;
+    private Path suggestedTileset;
     private int selectedMask = -1;
     private boolean pickFill;
     private float zoom = 2f;
@@ -79,23 +83,23 @@ public final class AutotilePanel implements Disposable {
     private int[] padTiles;
     private Boolean padValue;
 
-    private AutotilePanel(Path file, AutotileTableDocument doc, String readOnlyReason, String loadError) {
+    private AutotilePanel(Path file, AutotileTableDocument doc, String demoReason, String loadError) {
         this.file = file;
-        this.readOnlyReason = readOnlyReason;
+        this.demoReason = demoReason;
         this.loadError = loadError;
         this.history = doc == null ? null : new TableHistory(doc);
     }
 
     /**
-     * Opens a table. {@code readOnlyReason} (a built-in demo) opens it read-only; a file that is not valid JSON, or
-     * not an object, opens read-only with the error.
+     * Opens a table. {@code demoReason} (a built-in demo) lets it be edited but never saved; a file that is not valid
+     * JSON, or not an object, opens read-only with the error.
      */
-    public static AutotilePanel open(Path file, String readOnlyReason) {
+    public static AutotilePanel open(Path file, String demoReason) {
         Path normalized = file.toAbsolutePath().normalize();
         try {
-            return new AutotilePanel(normalized, AutotileTableDocument.load(normalized), readOnlyReason, null);
+            return new AutotilePanel(normalized, AutotileTableDocument.load(normalized), demoReason, null);
         } catch (IOException | RuntimeException e) {
-            return new AutotilePanel(normalized, null, readOnlyReason, e.getMessage());
+            return new AutotilePanel(normalized, null, demoReason, e.getMessage());
         }
     }
 
@@ -103,12 +107,23 @@ public final class AutotilePanel implements Disposable {
         return file;
     }
 
+    /** Whether the table has edits that can be saved (never for a built-in demo, whose edits are not saved). */
     public boolean dirty() {
+        return demoReason == null && edited();
+    }
+
+    /** Whether the table differs from the file, saved or not (a built-in demo's edits count too). */
+    public boolean edited() {
         return history != null && history.dirty();
     }
 
+    /** Why saving is refused (a built-in demo), or null. Editing still works. */
+    public String saveBlockedReason() {
+        return demoReason;
+    }
+
     public boolean readOnly() {
-        return readOnlyReason != null || loadError != null;
+        return loadError != null;
     }
 
     /** Whether the tab's window had the keyboard focus last frame (shortcuts go to this table). */
@@ -170,6 +185,9 @@ public final class AutotilePanel implements Disposable {
     public String save() {
         if (readOnly()) {
             return "The table is read-only";
+        }
+        if (demoReason != null) {
+            return demoReason;
         }
         try {
             doc().save(file);
@@ -248,15 +266,15 @@ public final class AutotilePanel implements Disposable {
     }
 
     private void drawToolbar() {
-        ImGui.beginDisabled(readOnly() || !dirty());
+        ImGui.beginDisabled(!dirty());
         if (ImGui.smallButton("Save")) {
             requestSave();
         }
         ImGui.endDisabled();
         ImGui.sameLine();
         ImGui.textDisabled(file.getFileName().toString());
-        if (readOnly()) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Read-only: " + readOnlyReason);
+        if (demoReason != null) {
+            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, demoReason);
         }
         if (problem != null) {
             ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
@@ -299,6 +317,30 @@ public final class AutotilePanel implements Disposable {
         }
     }
 
+    /** A red line when the table's ids do not fit the tileset, with a button for the TSX named like the table. */
+    private void drawTilesetMismatch(Host host, AutotileTableDocument d) {
+        if (tileset == null) {
+            return;
+        }
+        if (!tileset.file.equals(suggestedFor)) {
+            suggestedFor = tileset.file;
+            suggestedTileset = AutotileFiles.guessTileset(file, AutotileFiles.tilesets(host.assetsDir()));
+        }
+        String mismatch = AutotileFiles.tilesetMismatch(d.allTiles(), tileCount(), tileset.file, suggestedTileset);
+        if (mismatch == null) {
+            return;
+        }
+        ImGui.textColored(1f, 0.45f, 0.4f, 1f, mismatch);
+        if (suggestedTileset != null && !suggestedTileset.equals(tileset.file)) {
+            ImGui.sameLine();
+            if (ImGui.smallButton("Use " + suggestedTileset.getFileName())) {
+                Path pick = suggestedTileset;
+                loadTileset(pick);
+                host.tilesetChosen(file, pick);
+            }
+        }
+    }
+
     private void drawHeader(Host host) {
         AutotileTableDocument d = doc();
         ImGui.setNextItemWidth(260f);
@@ -325,6 +367,7 @@ public final class AutotilePanel implements Disposable {
             ImGui.sameLine();
             ImGui.textColored(1f, 0.45f, 0.4f, 1f, tilesetProblem);
         }
+        drawTilesetMismatch(host, d);
         ImGui.beginDisabled(readOnly());
         ImGui.setNextItemWidth(110f);
         if (ImGui.beginCombo("Layout##autotile", d.layout().isEmpty() ? "(none)" : d.layout())) {

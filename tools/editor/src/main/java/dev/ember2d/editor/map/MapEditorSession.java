@@ -68,6 +68,8 @@ final class MapEditorSession {
     private final LayerOps layerOps;
     private final MapOps mapOps;
     private final List<String> readOnlyReasons;
+    /** Set for built-in demos: the map can be edited but is never saved. */
+    private final String saveBlockedReason;
     private final Set<String> hidden = new HashSet<>();
     private final Set<String> locked = new HashSet<>();
 
@@ -80,9 +82,10 @@ final class MapEditorSession {
     private boolean strokeOpen;
     private TerrainBrush terrainBrush;
 
-    private MapEditorSession(MapDocument doc, List<String> readOnlyReasons) {
+    private MapEditorSession(MapDocument doc, List<String> readOnlyReasons, String saveBlockedReason) {
         this.doc = doc;
         this.readOnlyReasons = List.copyOf(readOnlyReasons);
+        this.saveBlockedReason = saveBlockedReason;
         this.layerOps = new LayerOps(doc);
         this.mapOps = new MapOps(doc);
         List<MapDocument.TileLayerRef> tiles = doc.tileLayers();
@@ -90,18 +93,13 @@ final class MapEditorSession {
     }
 
     /**
-     * Loads a map. It is read-only when {@code policyReason} is set (a built-in demo) or when the round-trip gate
-     * finds something the editor cannot write back unchanged.
+     * Loads a map. It is read-only when the round-trip gate finds something the editor cannot write back unchanged.
+     * {@code saveBlockedReason} (a built-in demo) keeps it editable but refuses to save it.
      */
-    static MapEditorSession open(Path mapFile, String policyReason) throws IOException {
+    static MapEditorSession open(Path mapFile, String saveBlockedReason) throws IOException {
         MapDocument doc = MapDocument.load(mapFile);
-        List<String> reasons = new ArrayList<>();
-        if (policyReason != null) {
-            reasons.add(policyReason);
-        }
         MapDocument.RoundTrip gate = doc.check();
-        reasons.addAll(gate.reasons());
-        return new MapEditorSession(doc, reasons);
+        return new MapEditorSession(doc, new ArrayList<>(gate.reasons()), saveBlockedReason);
     }
 
     MapDocument document() {
@@ -126,6 +124,11 @@ final class MapEditorSession {
 
     List<String> readOnlyReasons() {
         return readOnlyReasons;
+    }
+
+    /** Why saving is refused (a built-in demo), or null. */
+    String saveBlockedReason() {
+        return saveBlockedReason;
     }
 
     // ------------------------------------------------------------------ tools and brush
@@ -510,6 +513,9 @@ final class MapEditorSession {
     void save() throws IOException {
         if (readOnly()) {
             throw new IOException("The map is read-only");
+        }
+        if (saveBlockedReason != null) {
+            throw new IOException(saveBlockedReason);
         }
         Map<Path, byte[]> files = doc.write();
         MapFiles.writeAll(files);

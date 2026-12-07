@@ -66,6 +66,35 @@ public final class GradleTaskRunner implements AutoCloseable {
         return List.of(":tools:asset-tools:assetManifest", "-Pgame=" + game.name());
     }
 
+    /**
+     * Runs {@code makeClips} (F-028, from the Animation tab, F-058): a clip set from a folder of sprite strips or an
+     * Aseprite export under the game's assets. Blank options are left out; the tool also updates the manifest.
+     */
+    public synchronized void makeClips(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            String from, String name, String frame, String duration) throws IOException {
+        start(project.root(), makeClipsArguments(project, game, from, name, frame, duration));
+    }
+
+    static List<String> makeClipsArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            String from, String name, String frame, String duration) {
+        manifestArguments(project, game);   // same project and game checks
+        if (from == null || from.isBlank()) {
+            throw new IllegalArgumentException("Make Clips needs a folder or an Aseprite export (from)");
+        }
+        List<String> arguments = new ArrayList<>(List.of(":tools:asset-tools:makeClips", "-Pgame=" + game.name(),
+                "-Pfrom=" + from.strip()));
+        if (name != null && !name.isBlank()) {
+            arguments.add("-Pname=" + name.strip());
+        }
+        if (frame != null && !frame.isBlank()) {
+            arguments.add("-Pframe=" + frame.strip());
+        }
+        if (duration != null && !duration.isBlank()) {
+            arguments.add("-Pduration=" + duration.strip());
+        }
+        return List.copyOf(arguments);
+    }
+
     /** Runs {@code :demos:<game>:core:componentSchema}, which writes the game's component schema (F-049). */
     public synchronized void updateComponentSchema(ProjectInspector.Inspection project,
             ProjectInspector.GameProject game) throws IOException {

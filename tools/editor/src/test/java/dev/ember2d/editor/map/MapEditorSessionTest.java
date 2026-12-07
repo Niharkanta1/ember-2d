@@ -1,6 +1,7 @@
 package dev.ember2d.editor.map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -177,20 +178,29 @@ class MapEditorSessionTest {
 
     @Test
     void readOnlyMapsCannotBeChanged() throws IOException {
-        MapEditorSession demo = MapEditorSession.open(temp.resolve("test-map.tmx"), "Built-in demo maps are read-only");
-        demo.layerPath("ground");
-        demo.brush(new int[][] {{3}});
-        assertThat(demo.readOnly()).isTrue();
-        assertThat(demo.brushAt(1, 1)).isFalse();
-        assertThat(demo.document().gid(demo.tileLayer(), 1, 1)).isZero();
-        demo.record(demo.layerOps().rename("ground", "floor"));
-        assertThat(demo.document().layer("ground")).as("a change on a read-only map is taken back").isNotNull();
-        assertThat(demo.dirty()).isFalse();
-
         MapTestSupport.copyInto(temp, MapTestSupport.fixtures().resolve("infinite.tmx"));
         MapEditorSession infinite = MapEditorSession.open(temp.resolve("infinite.tmx"), null);
         assertThat(infinite.readOnly()).isTrue();
         assertThat(infinite.readOnlyReasons()).anyMatch(r -> r.contains("infinite"));
+        assertThat(infinite.paintBlocked()).isEqualTo("read-only");
+    }
+
+    @Test
+    void demoMapsCanBeEditedButNeverSaved() throws IOException {
+        Path file = temp.resolve("test-map.tmx");
+        byte[] before = Files.readAllBytes(file);
+        MapEditorSession demo = MapEditorSession.open(file, "Built-in demo: changes are never saved");
+        demo.layerPath("ground");
+        demo.brush(new int[][] {{3}});
+        assertThat(demo.readOnly()).isFalse();
+        assertThat(demo.brushAt(1, 1)).isTrue();
+        assertThat(demo.document().gid(demo.tileLayer(), 1, 1)).isEqualTo(3);
+        assertThat(demo.dirty()).isTrue();
+        assertThat(demo.undo()).isTrue();
+        assertThat(demo.redo()).isTrue();
+
+        assertThatThrownBy(demo::save).isInstanceOf(IOException.class).hasMessageContaining("never saved");
+        assertThat(Files.readAllBytes(file)).isEqualTo(before);
     }
 
     @Test

@@ -1,6 +1,9 @@
 # F-051 — Editor–Game Link: Pause, Step, Time Scale and Live Inspection
 
 - Status: Implemented (approved 2026-12-07; I-1346 done 2026-12-07)
+- Amended 2026-12-08 (developer request): built-in `demo-*` games are **editable but never saved**. Every edit,
+  undo and preview works; Save, Ctrl+S and actions that create files are off, and demo edits never prompt on
+  close or exit. See the F-045 amendment. Notes below that say "read-only" for demos record the earlier rule.
 - Phase: 7
 - Module / package: `ember-devtools` (link server, dev builds only), `tools/editor` (link client)
 - Depends on: ADR-027, F-002 (time), F-003 (ECS), F-018 (dev tools), F-047 (Play from editor)

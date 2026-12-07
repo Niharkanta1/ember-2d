@@ -1,6 +1,9 @@
 # F-057 — Editor Autotile Rule Setup and Terrain Painting
 
 - Status: Implemented (expanded and approved 2026-12-07; I-1355 done 2026-12-07)
+- Amended 2026-12-08 (developer request): built-in `demo-*` games are **editable but never saved**. Every edit,
+  undo and preview works; Save, Ctrl+S and actions that create files are off, and demo edits never prompt on
+  close or exit. See the F-045 amendment. Notes below that say "read-only" for demos record the earlier rule.
 - Phase: 7 (editor Phase E)
 - Module / package: `tools/editor`, package `dev.ember2d.editor.autotile` (rule tables) and
   `dev.ember2d.editor.map` (terrain brush, Re-autotile layer); uses `kits/kit-procgen`
@@ -149,7 +152,7 @@ is exactly what the runtime's autotiler gives.
   - a 16 × 10 grid on which the user turns terrain on (left drag) or off (right drag);
   - painted live with `TerrainPainter.paint` (fixed seed) from the current, unsaved table;
   - a table the parser rejects shows the problems instead.
-- **Read-only cases.** Built-in demo tables are read-only. A file that is not valid JSON, or not an
+- **Read-only cases.** Built-in demo tables are read-only (amended 2026-12-08: editable, never saved). A file that is not valid JSON, or not an
   object, opens read-only with the error.
 - **Exit guard.** Unsaved tables go through the exit and tab-close guards (as F-056).
 
@@ -409,3 +412,11 @@ The F-040 format is unchanged:
 - **Module rule.** The editor depending on a shared kit is a new allowed edge (rule 13). If not
   approved, the tables can still be validated, but only by duplicating the parser, which the plan
   forbids. The task would then shrink to a read-only viewer.
+
+## Amendment: tileset mismatch warning (2026-12-08)
+A table's tile ids are local to a tileset the file does not name, so picking the wrong TSX made the masks
+and test pad unreadable (bare tile numbers, amber masks). When the highest id the table uses (masks and
+`fill`) is not below the chosen tileset's tile count, the header now shows a red line, for example *This
+table uses tiles up to 48, but edge16.tsx has 20 tiles: is it the right tileset? The table's name matches
+blob47.tsx.*, with a **Use blob47.tsx** button when a TSX named like the table exists. Tested by
+`AutotileDemoTest.idsPastTheTilesetsEndAreCalledOut`.

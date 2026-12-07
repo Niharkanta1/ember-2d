@@ -63,6 +63,29 @@ public final class AutotileFiles {
         return null;
     }
 
+    /**
+     * Says when a table's tile ids do not fit the chosen tileset (usually the wrong TSX was picked): its highest id
+     * against the tileset's tile count, and the TSX named like the table when that is a different file. Null when the
+     * ids fit, or when the table or the tile count is empty.
+     */
+    public static String tilesetMismatch(java.util.Collection<Integer> tiles, int tileCount, Path chosen,
+            Path suggestion) {
+        if (tiles.isEmpty() || tileCount <= 0 || chosen == null) {
+            return null;
+        }
+        int max = java.util.Collections.max(tiles);
+        if (max < tileCount) {
+            return null;
+        }
+        String out = "This table uses tiles up to " + max + ", but " + chosen.getFileName() + " has " + tileCount
+                + " tiles: is it the right tileset?";
+        if (suggestion != null
+                && !suggestion.toAbsolutePath().normalize().equals(chosen.toAbsolutePath().normalize())) {
+            out += " The table's name matches " + suggestion.getFileName() + ".";
+        }
+        return out;
+    }
+
     /** {@code assets/tiles/<id>.autotile.json}. */
     public static Path fileFor(Path assetsDir, String id) {
         return assetsDir.resolve("tiles").resolve(id + SUFFIX).toAbsolutePath().normalize();

@@ -1,6 +1,9 @@
 # F-048 — Editor Undo/Redo for Scene Edits
 
 - Status: Implemented (approved 2026-12-07; I-1343 done 2026-12-07)
+- Amended 2026-12-08 (developer request): built-in `demo-*` games are **editable but never saved**. Every edit,
+  undo and preview works; Save, Ctrl+S and actions that create files are off, and demo edits never prompt on
+  close or exit. See the F-045 amendment. Notes below that say "read-only" for demos record the earlier rule.
 - Phase: 7
 - Module / package: `tools/editor`
 - Depends on: ADR-027, F-042, F-044, F-045, F-046, F-047

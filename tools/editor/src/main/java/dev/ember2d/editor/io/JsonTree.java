@@ -24,6 +24,11 @@ public final class JsonTree {
         public final List<Node> items;
         /** Editor data attached to this value (a tile layer's grid); shared, not copied, by {@link #copy}. */
         public Object userData;
+        /**
+         * For objects and arrays read by {@link #parse}: whether the value was written on one line (F-058 keeps a
+         * file's layout); null for values built in code. {@link #write} ignores it.
+         */
+        public Boolean inline;
 
         private Node(Type type, String text) {
             this.type = type;
@@ -90,6 +95,7 @@ public final class JsonTree {
         public Node copy() {
             Node n = new Node(type, text);
             n.userData = userData;
+            n.inline = inline;
             if (fields != null) {
                 for (Map.Entry<String, Node> e : fields.entrySet()) {
                     n.fields.put(e.getKey(), e.getValue().copy());
@@ -270,11 +276,13 @@ public final class JsonTree {
             }
             char c = s.charAt(pos);
             if (c == '{') {
+                int open = pos;
                 pos++;
                 Node o = Node.object();
                 skipSpace();
                 if (peek() == '}') {
                     pos++;
+                    o.inline = oneLine(open);
                     return o;
                 }
                 while (true) {
@@ -292,16 +300,19 @@ public final class JsonTree {
                         pos++;
                     } else {
                         expect('}');
+                        o.inline = oneLine(open);
                         return o;
                     }
                 }
             }
             if (c == '[') {
+                int open = pos;
                 pos++;
                 Node a = Node.array();
                 skipSpace();
                 if (peek() == ']') {
                     pos++;
+                    a.inline = oneLine(open);
                     return a;
                 }
                 while (true) {
@@ -312,6 +323,7 @@ public final class JsonTree {
                         pos++;
                     } else {
                         expect(']');
+                        a.inline = oneLine(open);
                         return a;
                     }
                 }
@@ -345,6 +357,12 @@ public final class JsonTree {
                 throw error("bad number " + literal);
             }
             return Node.number(literal);
+        }
+
+        /** Whether the text from {@code open} to the current position has no line break. */
+        private boolean oneLine(int open) {
+            int nl = s.indexOf('\n', open);
+            return nl < 0 || nl >= pos;
         }
 
         private char peek() {

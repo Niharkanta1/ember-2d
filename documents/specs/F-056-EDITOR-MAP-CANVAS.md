@@ -73,7 +73,8 @@
   - `MapDocumentRoundTripTest` over every map in the repository's demos and test fixtures;
   - `TilePaintTest`, `MapHistoryTest`, `TilesetPropertiesTest`;
   - a manual Tiled round trip.
-- **Rollout:** editor only. Built-in demo maps are read-only, as for scenes.
+- **Rollout:** editor only. Built-in demo maps are read-only, as for scenes. **Amended 2026-12-08:** they
+  are editable but never saved (see the F-045 amendment); maps that fail the round-trip gate stay read-only.
 
 ## Goal
 Make the common map edits (painting tiles, managing tile layers, collision flags) without leaving

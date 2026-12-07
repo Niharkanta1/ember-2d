@@ -13,6 +13,8 @@ This chapter covers what the editor does today:
 - maps: painting tiles, tileset collision flags, layer order, render layers and parallax, new maps
   and tilesets, with Tiled still able to open every file;
 - autotile tables: setting up bitmask rules, a terrain brush, and re-autotiling a layer;
+- animations: clip sets and state machines, checked by the game's own code, with a preview and a
+  simulator that run the game's animation systems;
 - playing the game with live reload;
 - pausing, stepping and inspecting the running game, and applying a live value to the scene;
 - undo and redo.
@@ -20,7 +22,8 @@ This chapter covers what the editor does today:
 Prefab and other content tools and the release manager come in later Phase 7 tasks.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
-> I-1346 (F-042 to F-051), I-1354 (F-056, maps) and I-1355 (F-057, autotile).
+> I-1346 (F-042 to F-051), I-1354 (F-056, maps), I-1355 (F-057, autotile) and
+> I-1361 (F-058, animation).
 
 ## 1. Start the editor
 ```sh
@@ -101,8 +104,10 @@ written until you save.
 - **Close and delete:**
   - **File › Close Scene** asks before discarding unsaved changes.
   - **Scene › Delete Saved Scene…** shows the exact file and deletes only it.
-- **Built-in demos are read-only.** Their scenes open for viewing; adding, removing, editing and
-  saving are disabled. Create a game to author a scene.
+- **Built-in demos can be edited but are never saved.** Add, remove and edit anything to see how
+  it works; Save and `Ctrl+S` are off and the Scene panel says *Built-in demo: changes are never
+  saved*. Closing, switching games or exiting drops the edits without asking. Create a game to
+  author a scene you keep. This holds for every tab: maps, autotile tables and animations too.
 
 ## 5. The scene file
 The editor writes the same format the runtime reads (F-045 and F-046). Here is
@@ -237,7 +242,7 @@ title shows `*` while the map has unsaved changes.
 **Read-only maps.** When a map is opened, the editor writes it in memory without changes and
 compares the result with the file. If anything other than formatting differs, the map opens
 read-only. The banner names the feature, for example an infinite map, an isometric map or zstd
-compression. **Open in Tiled** edits it there. Built-in demo maps are always read-only.
+compression. **Open in Tiled** edits it there. Built-in demo maps can be edited but never saved.
 
 ### The canvas
 The canvas draws the map with the game's own map renderer. Parallax, offsets and opacity look as
@@ -367,12 +372,15 @@ a worked example for a 47-tile sheet, are in `08-tilesets-and-autotile.md`.
   - the tileset.
 
   It writes an empty table and runs the `assetManifest` task.
-- Built-in demo tables open read-only. A file that is not valid JSON opens read-only with the error.
+- Built-in demo tables can be edited but not saved. A file that is not valid JSON opens read-only
+  with the error.
 
 **The header.**
 - **Tileset.** The table's tile ids are local to one tileset, but the file does not say which. The
   editor remembers your choice in `~/.ember2d/editor/workspace.json`. The first time, it picks the
-  TSX with the table's name (`cave.tsx` for `cave.autotile.json`), if there is one.
+  TSX with the table's name (`cave.tsx` for `cave.autotile.json`), if there is one. If the table
+  uses tile ids past the end of the chosen tileset, a red line says so (*This table uses tiles up to
+  48, but edge16.tsx has 20 tiles*), with a button for the TSX named like the table.
 - **Layout.**
   - `wang16` looks at the four edges: 16 masks.
   - `blob47` also looks at the corners. A corner counts only when both its edges do, which leaves
@@ -444,7 +452,127 @@ time:
 - **Result.** The output layer is repainted, exactly as the game would paint it with the same seed.
   This is one undo step, and the terrain layer is not changed.
 
-## 11. Play from the editor
+## 11. Animations
+The Animation tab edits the two animation files of chapter 02:
+- clip sets (`anim/<name>.clips.json`): which frames each clip shows, for how long, and its events;
+- state machines (`anim/<name>.asm.json`): parameters, states and transitions.
+
+The editor checks both with the game's own `AnimationLibrary` and `AsmLibrary`, and the preview and
+the simulator run the game's own `AnimationSystem` and `AsmSystem`. What you see is what the game
+does.
+
+### Opening and creating
+- `File › Open Animation` lists the game's `*.clips.json` and `*.asm.json` files.
+- `File › New Animation…` makes a state machine for a clip set:
+  1. Pick the clip set and a name.
+  2. **Create** writes `<name>.asm.json` beside the clip set, with one state per clip, the first one
+     initial, and no transitions.
+  3. It runs the `assetManifest` task and opens the file.
+- `File › Make Clips…` (also a button in the tab) runs the `makeClips` task of chapter 06 on
+  - a folder of PNG strips (one clip per image; the frame size from `run (32x32).png`, or from
+    **Frame**), or
+  - an Aseprite JSON export (one clip per tag).
+
+  **From** is relative to the game's assets (`gfx/hero` or `gfx/hero.json`). The dialog shows the
+  file it will write and refuses to overwrite one. When the task ends, the editor updates the
+  manifest and opens the new clip set.
+- Built-in demo animations can be edited and simulated but not saved. A file that is not valid
+  JSON opens read-only with the parser's message.
+- **Show in Files** opens the file's folder in Explorer, Finder or the Linux file manager.
+
+### Problems
+Above the editor, **The game will refuse this file (N)** lists what the game would say about your
+unsaved edits, for example *transitions[1].when: unknown parameter "groundd"*. The field each
+problem is about gets a red underline; hover it to read the message.
+- A state machine is checked against its clip set as the game would load it, including your
+  unsaved edits to that clip set if it is open in another tab.
+- **Save** on a file with problems asks first: **Save anyway** or **Cancel**.
+
+### Clip sets
+- **Default frame duration.** Used by clips without their own; empty means 0.1 s.
+- **Clips.** The list on the left, with **Add**, **Duplicate**, **Rename** and **Delete**; the up and down
+  arrows move the selected clip.
+- **Source.** Where the frames come from:
+
+  | Source | Fields |
+  | --- | --- |
+  | Sheet | the texture, the frame size, and the first and last frame (counted left to right, top to bottom) |
+  | Atlas | the atlas and its region names, in order |
+  | Aseprite | the export, its texture and the tag; frame durations come from the Aseprite file |
+
+  Switching the source removes the old source's fields.
+- **Frame duration** and **Mode** (`loop`, `once` or `pingpong`).
+- **Events.** A name fired when the clip reaches a frame. **Add event** adds one; `x` removes it.
+
+**The preview** plays the selected clip as the game's `AnimationSystem` does:
+- **Play/Pause**; **Step** (one 1/60 s update); **Restart**; speed 0.25x to 4x;
+- **Grid**, **Onion** (the previous frame at 30 % behind the current one) and **Checker**;
+- zoom **Fit** or 1x to 8x.
+
+The strip under it shows every frame. Click one to hold it.
+
+### State machines
+**The header.** The **Clip set** the machine uses, and its **Initial** state.
+
+**Parameters.** A name and a type: `bool`, `int`, `float` or `trigger`. Renaming a parameter
+rewrites every condition and `speedParam` that uses it. Deleting one leaves its conditions, which
+then show a problem.
+
+**States.**
+
+| Column | Meaning |
+| --- | --- |
+| Name | Renaming rewrites `initial` and every transition's `from` and `to` |
+| Clip | A clip of the clip set |
+| Speed, x Param | The clip plays at `speed`, times the absolute value of the parameter if one is set |
+| Exit | `exitOnFinish`: when a `once` clip finishes, go back to the initial state |
+
+Deleting a state also deletes its transitions.
+
+**Transitions.**
+- **From** is a state or `*` (any state; it never re-enters the current state).
+- **When** is a condition: `name`, `!name` or `name > 0.5` (`>` `>=` `<` `<=` `==` `!=`), joined
+  by `&&`.
+- **Prio** decides between transitions that are valid at the same time; on a tie the first one in
+  the list wins, so the order matters. The arrows on each row move it up or down.
+- **Min t** (`minTime`): seconds in the state before the transition may fire.
+- **Exit t** (`exitTime`): fire only after this much of the clip (0 to 1), or when it has finished.
+
+**The graph** draws the states as boxes and the transitions as arrows:
+- the initial state has a green border, `*` has its own box, and states and transitions with a
+  problem are red;
+- the state the simulator is in is highlighted, and the arrow it took flashes;
+- click a box or an arrow to select its row in the tables;
+- drag boxes to arrange them, right-drag to pan, **Recenter** to bring them back.
+
+Box positions are not part of the game's file. The editor keeps them in
+`~/.ember2d/editor/workspace.json`.
+
+**The simulator** runs the machine with the game's `AsmSystem` and `AnimationSystem`, at 60 updates
+a second:
+- Set the parameters on the left: a checkbox for `bool`, a drag field for `int` and `float` (`0`
+  resets a float), and a button for `trigger`. A trigger lasts one update, as in the game.
+- Under them: the state, the time in it, the clip and frame, the clip speed, and the last
+  transition, for example *idle -> run (transitions[2])*.
+- **Log** lists every state change and clip event with its time.
+- The preview on the right shows the frame the game would draw.
+
+Every edit takes effect at once, like the game's hot reload. While the file has problems, the
+simulator keeps running the last valid version, as the game does.
+
+### Saving and undo
+These work as in the Map and Autotile tabs:
+- `Ctrl+S`, `Ctrl+Z` and `Ctrl+Y` act on the focused tab;
+- the editor keeps 100 steps;
+- the unsaved-changes prompts apply.
+
+An unchanged file saves byte for byte. Edits keep the file's indentation, line endings and
+one-line arrays, and keys the game does not use stay.
+
+If the file changes on disk (Make Clips, another editor), the tab reloads when you return to it.
+If the tab has unsaved edits, it asks: **Reload (lose my edits)** or **Keep mine**.
+
+## 12. Play from the editor
 | Action | Shortcut | What happens |
 | --- | --- | --- |
 | Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
@@ -472,7 +600,7 @@ manifest …* or *Stopped (exit code N)*.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
-## 12. The running game: pause, step and live values
+## 13. The running game: pause, step and live values
 When Play starts the game, the game's dev tools connect back to the editor. The connection is local
 to your machine and protected by a random token. The status bar then shows **Linked · running ×1.0**.
 Games started any other way (a terminal, the Workspace panel's Run button) are not linked.
@@ -515,7 +643,6 @@ keep it, or `Ctrl+Z` to take it back.
 **When Apply is off,** the Inspector says why:
 - the live entity has no name;
 - no scene entity has that name, or several do;
-- the scene is read-only (built-in demos);
 - the component schema does not know the component.
 
 If the values already match, Apply says *Nothing applied: the scene already has these values*.
@@ -526,7 +653,7 @@ If the values already match, Apply says *Nothing applied: the scene already has 
 
 Task Output shows why.
 
-## 13. Undo and redo
+## 14. Undo and redo
 Every edit of the open scene can be taken back. This covers adding or removing entities and
 components, every Inspector field and every Scene Settings field.
 
@@ -554,10 +681,10 @@ components, every Inspector field and every Scene Settings field.
 fields no game uses. A scene file with a key the format does not know (for example from a newer
 editor) does not open: Problems shows why, and the file is left untouched.
 
-## 14. Shortcuts
+## 15. Shortcuts
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+S` | Save the scene, or the focused map or autotile table |
+| `Ctrl+S` | Save the scene, or the focused map, autotile table or animation |
 | `Ctrl+Z` | Undo (outside text fields) |
 | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |
@@ -576,7 +703,7 @@ editor) does not open: Problems shows why, and the file is left untouched.
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.
 
-## 15. Common mistakes
+## 16. Common mistakes
 - **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
   The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
   line shown in Scene Settings into your scene class.
@@ -596,8 +723,11 @@ File › Exit, the window's close button and `Alt+F4`.
   `font.pixel`.
 - **Saving has no effect on a game started from a terminal.** Live reload needs the dev launcher
   (`desktop:run`), which F5 and Run use. A packaged or release game does not reload.
-- **Edits on a demo do nothing.** Built-in `demo-*` games are read-only by design; create a game to
-  experiment.
+- **Save is greyed out on a demo.** Built-in `demo-*` games can be edited but never saved, by
+  design. Create a game (or use `newGame`) to keep your work.
+- **An autotile table shows numbers instead of tiles.** The wrong tileset is picked: the table's ids
+  point past its end. Pick the right TSX in the Tileset box, or press the **Use …** button the red
+  line offers.
 - **Pause and Step stay greyed out.** The game is not linked. It was started outside Play, or it
   has no dev tools (a release build). Task Output shows *Refused a link connection* when the token
   did not match.
@@ -613,10 +743,15 @@ File › Exit, the window's close button and `Alt+F4`.
   why), no tileset is picked, or the layer cannot be painted. Fix the table in its Autotile tab.
 - **The terrain shows the wrong tiles.** The table's tileset is not the one its ids refer to. Pick
   the right tileset in the Autotile tab header, or in the Terrain section.
+- **The simulator does not leave a state.** Check the transition's **Min t** and **Exit t**, and
+  its priority: an earlier or higher-priority transition may win. The log shows which transition
+  fired, as *idle -> run (transitions[2])*.
+- **A trigger seems to do nothing.** A trigger lasts one update. If no transition from the current
+  state uses it in that update, it is gone, as in the game.
 - **`Ctrl+Z` only removes a letter.** A text field still has focus, so the shortcut undoes typing in
   that field. Click an empty spot, or use Edit › Undo.
 
-## 16. When something breaks
+## 17. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
   without a map), component schema failures, wrong or unknown component fields, Scene View asset
   problems, maps that could not be opened or saved, and Play failures.

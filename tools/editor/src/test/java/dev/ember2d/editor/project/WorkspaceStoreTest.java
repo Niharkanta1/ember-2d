@@ -68,6 +68,44 @@ class WorkspaceStoreTest {
     }
 
     @Test
+    void asmGraphPositionsRoundTripAndAreKeptByOtherChanges() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        Path asm = tempDirectory.resolve("game/core/assets/anim/hero.asm.json");
+        java.util.Map<String, float[]> positions = new java.util.LinkedHashMap<>();
+        positions.put("idle", new float[] {40f, 40f});
+        positions.put("run", new float[] {220f, 40.4f});
+        WorkspaceStore.WorkspaceState state = WorkspaceStore.WorkspaceState.empty()
+                .withAsmGraphPositions(asm, positions)
+                .withTiledPath("tiled")
+                .withAutotileTileset(tempDirectory.resolve("t.autotile.json"), tempDirectory.resolve("t.tsx"))
+                .addRecent(tempDirectory.resolve("game"));
+
+        store.save(state);
+
+        WorkspaceStore.WorkspaceState loaded = store.load();
+        assertThat(loaded.asmGraphPositions(asm).keySet()).containsExactly("idle", "run");
+        assertThat(loaded.asmGraphPositions(asm).get("run")).containsExactly(220f, 40f);
+        assertThat(loaded.tiledPath()).isEqualTo("tiled");
+        assertThat(Files.readString(store.file())).contains("asmGraphPositions");
+        assertThat(loaded.withAsmGraphPositions(asm, java.util.Map.of()).asmGraphPositions(asm)).isEmpty();
+        assertThat(WorkspaceStore.WorkspaceState.empty().asmGraphPositions(asm)).isEmpty();
+    }
+
+    @Test
+    void anOldWorkspaceWithoutGraphPositionsLoads() throws IOException {
+        Path file = tempDirectory.resolve("workspace.json");
+        Files.writeString(file, "{\"schemaVersion\": 1, \"recentProjects\": [], \"asmGraphPositions\": "
+                + "{\"x.asm.json\": {\"a\": [1, 2], \"bad\": [1], \"text\": \"no\"}}}");
+
+        WorkspaceStore.WorkspaceState loaded = new WorkspaceStore(file).load();
+
+        assertThat(loaded.asmGraphPositions(Path.of("x.asm.json").toAbsolutePath())).isEmpty();
+        assertThat(loaded.asmGraphPositions().get("x.asm.json").keySet()).containsExactly("a");
+        Files.writeString(file, "{\"schemaVersion\": 1, \"recentProjects\": []}");
+        assertThat(new WorkspaceStore(file).load().asmGraphPositions()).isEmpty();
+    }
+
+    @Test
     void addingAProjectMovesItToTheFrontWithoutDuplicates() {
         Path first = tempDirectory.resolve("first");
         Path second = tempDirectory.resolve("second");
