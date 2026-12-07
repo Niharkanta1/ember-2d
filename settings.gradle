@@ -101,3 +101,8 @@ include 'demos:demo-scene-settings:android'
 include 'demos:demo-tile-shapes:core'
 include 'demos:demo-tile-shapes:desktop'
 include 'demos:demo-tile-shapes:android'
+
+// demo-editor-features (created by newGame, F-027)
+include 'demos:demo-editor-features:core'
+include 'demos:demo-editor-features:desktop'
+include 'demos:demo-editor-features:android'

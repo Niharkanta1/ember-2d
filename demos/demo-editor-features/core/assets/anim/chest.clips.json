@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "defaults": {"frameDuration": 0.1},
+  "clips": {
+    "closed": {"sheet": "tex.chest", "frameWidth": 16, "frameHeight": 16, "frames": [0, 0]},
+    "opening": {"sheet": "tex.chest", "frameWidth": 16, "frameHeight": 16, "frames": [0, 3], "mode": "once", "events": {"3": "coins"}},
+    "open": {"sheet": "tex.chest", "frameWidth": 16, "frameHeight": 16, "frames": [3, 3]},
+    "rattle": {"sheet": "tex.chest", "frameWidth": 16, "frameHeight": 16, "frames": [0, 4], "frameDuration": 0.05, "mode": "once"}
+  }
+}

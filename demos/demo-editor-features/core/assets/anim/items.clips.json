@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "defaults": {"frameDuration": 0.05},
+  "clips": {
+    "apple": {"atlas": "atlas.items", "regions": "apple"},
+    "cherries": {"atlas": "atlas.items", "regions": "cherries"},
+    "melon": {"atlas": "atlas.items", "regions": "melon", "frameDuration": 0.07},
+    "collected": {"atlas": "atlas.items", "regions": "collected", "mode": "once", "events": {"0": "pickup"}}
+  }
+}

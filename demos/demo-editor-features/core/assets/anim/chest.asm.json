@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "clipSet": "anim.chest",
+  "parameters": {
+    "open": "trigger",
+    "locked": "bool"
+  },
+  "initial": "closed",
+  "states": {
+    "closed": {"clip": "closed"},
+    "rattle": {"clip": "rattle", "exitOnFinish": true},
+    "opening": {"clip": "opening"},
+    "open": {"clip": "open"}
+  },
+  "transitions": [
+    {"from": "closed", "to": "rattle", "when": "open && locked"},
+    {"from": "closed", "to": "opening", "when": "open && !locked"},
+    {"from": "opening", "to": "open", "when": "!locked", "exitTime": 1}
+  ]
+}

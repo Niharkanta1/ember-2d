@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "clips": {
+    "burn": {"aseprite": "aseprite.torch", "texture": "tex.torch", "tag": "burn"},
+    "flare": {"aseprite": "aseprite.torch", "texture": "tex.torch", "tag": "flare", "events": {"0": "crackle"}}
+  }
+}

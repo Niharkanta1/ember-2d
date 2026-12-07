@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "clipSet": "anim.frog",
+  "parameters": {
+    "grounded": "bool",
+    "speedX": "float",
+    "velY": "float",
+    "jumps": "int",
+    "onWall": "bool",
+    "hit": "trigger"
+  },
+  "initial": "idle",
+  "states": {
+    "idle": {"clip": "idle"},
+    "run": {"clip": "run", "speed": 0.125, "speedParam": "speedX"},
+    "jump": {"clip": "jump"},
+    "double_jump": {"clip": "double_jump"},
+    "fall": {"clip": "fall"},
+    "wall_slide": {"clip": "wall_jump"},
+    "hit": {"clip": "hit", "exitOnFinish": true}
+  },
+  "transitions": [
+    {"from": "*", "to": "hit", "when": "hit", "priority": 10},
+    {"from": "idle", "to": "run", "when": "grounded && speedX > 0.5"},
+    {"from": "run", "to": "idle", "when": "grounded && speedX <= 0.5", "minTime": 0.1},
+    {"from": "jump", "to": "double_jump", "when": "jumps >= 2", "priority": 2},
+    {"from": "double_jump", "to": "fall", "when": "velY <= 0", "exitTime": 1},
+    {"from": "*", "to": "wall_slide", "when": "!grounded && onWall && velY < 0", "priority": 1},
+    {"from": "wall_slide", "to": "fall", "when": "!onWall"},
+    {"from": "idle", "to": "jump", "when": "!grounded && velY > 0"},
+    {"from": "run", "to": "jump", "when": "!grounded && velY > 0"},
+    {"from": "idle", "to": "fall", "when": "!grounded && velY <= 0"},
+    {"from": "run", "to": "fall", "when": "!grounded && velY <= 0"},
+    {"from": "jump", "to": "fall", "when": "velY <= 0"},
+    {"from": "jump", "to": "idle", "when": "grounded"},
+    {"from": "double_jump", "to": "idle", "when": "grounded"},
+    {"from": "fall", "to": "idle", "when": "grounded"},
+    {"from": "wall_slide", "to": "idle", "when": "grounded"}
+  ]
+}
