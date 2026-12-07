@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Per-tile shapes (F-067). Top row: tile 1 (the slope) in all 8 Tiled flip combinations:
+     none, H, V, HV, D, DH, DV, DHV. -->
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="8" height="3" tilewidth="16" tileheight="16" infinite="0" nextlayerid="3" nextobjectid="1">
+ <tileset firstgid="1" name="shapes" tilewidth="16" tileheight="16" tilecount="4" columns="4">
+  <image source="test-tiles.png" width="64" height="16"/>
+  <!-- tile 0: bottom half collision (untagged), top-left occluder triangle on layer 2, FULL -->
+  <tile id="0">
+   <objectgroup draworder="index">
+    <object id="1" x="0" y="8" width="16" height="8"/>
+    <object id="2" type="occluder" x="0" y="0">
+     <properties>
+      <property name="occluderLayers" type="int" value="2"/>
+      <property name="occluderMode" value="full"/>
+     </properties>
+     <polygon points="0,0 8,0 0,8"/>
+    </object>
+   </objectgroup>
+  </tile>
+  <!-- tile 1: a slope rising to the right, for everything -->
+  <tile id="1">
+   <objectgroup draworder="index">
+    <object id="1" type="collision" x="0" y="16">
+     <properties><property name="use" value="collision, occluder,nav"/></properties>
+     <polygon points="0,0 16,-16 16,0"/>
+    </object>
+   </objectgroup>
+  </tile>
+  <!-- tile 2: a nav circle, and objects that are ignored -->
+  <tile id="2">
+   <objectgroup draworder="index">
+    <object id="1" type="nav" x="4" y="4" width="8" height="8"><ellipse/></object>
+    <object id="2" type="nav" x="2" y="2"><point/></object>
+    <object id="3" type="foo" x="0" y="0" width="4" height="4"/>
+    <object id="4" type="nav" x="2" y="2" width="0" height="0"/>
+   </objectgroup>
+  </tile>
+  <!-- tile 3: solid; a one-way line and a nav rectangle turned 90 degrees clockwise -->
+  <tile id="3">
+   <properties><property name="solid" type="bool" value="true"/></properties>
+   <objectgroup draworder="index">
+    <object id="1" x="0" y="4">
+     <properties><property name="oneWay" type="bool" value="true"/></properties>
+     <polyline points="0,0 16,0"/>
+    </object>
+    <object id="2" type="nav" x="8" y="0" width="8" height="4" rotation="90"/>
+   </objectgroup>
+  </tile>
+ </tileset>
+ <layer id="1" name="ground" width="8" height="3">
+  <data encoding="csv">
+2,2147483650,1073741826,3221225474,536870914,2684354562,1610612738,3758096386,
+1,3,4,0,0,0,0,0,
+1,1,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="2" name="front" width="8" height="3">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+1,0,0,0,0,0,0,0
+</data>
+ </layer>
+</map>

@@ -11,13 +11,22 @@ import com.badlogic.gdx.math.Ellipse;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import dev.ember2d.collision.TileGrid;
+import dev.ember2d.core.Log;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.light.internal.Contour;
 import dev.ember2d.tilemap.TileMap;
+import dev.ember2d.tilemap.TileShape;
+import dev.ember2d.tilemap.TileShapeUse;
+import dev.ember2d.tilemap.TileShapes;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 
 /** Adapters that fill an {@link OccluderIndex} from level geometry (F-031). */
 @PublicApi
 public final class Occluders {
+
+    private static final Log LOG = Log.get("light");
 
     private static final int RIGHT = 0;
     private static final int UP = 1;
@@ -150,6 +159,51 @@ public final class Occluders {
                 continue;
             }
             count++;
+        }
+        return count;
+    }
+
+    /**
+     * Adds every OCCLUDER shape drawn on the map's tiles (F-067), with mode {@link OccluderMode#BEHIND}. Returns the
+     * number of outlines.
+     */
+    public static int fromTileShapes(OccluderIndex index, TileShapes shapes, int layers) {
+        return fromTileShapes(index, shapes, layers, OccluderMode.BEHIND);
+    }
+
+    /**
+     * Adds every OCCLUDER shape drawn on the map's tiles (F-067). A shape's own {@code occluderLayers} and
+     * {@code occluderMode} properties win over the arguments; an unknown mode is logged and the argument is used.
+     * Returns the number of outlines.
+     */
+    public static int fromTileShapes(OccluderIndex index, TileShapes shapes, int layers, OccluderMode mode) {
+        Objects.requireNonNull(index, "index");
+        Objects.requireNonNull(shapes, "shapes");
+        Objects.requireNonNull(mode, "mode");
+        int count = 0;
+        Set<String> badModes = null;
+        for (int i = 0; i < shapes.size(); i++) {
+            TileShape s = shapes.get(i);
+            if (!s.has(TileShapeUse.OCCLUDER)) {
+                continue;
+            }
+            int l = s.occluderLayers() >= 0 ? s.occluderLayers() : layers;
+            OccluderMode m = mode;
+            if (s.occluderMode() != null) {
+                try {
+                    m = OccluderMode.valueOf(s.occluderMode());
+                } catch (IllegalArgumentException e) {
+                    if (badModes == null) {
+                        badModes = new TreeSet<>();
+                    }
+                    badModes.add(s.occluderMode());
+                }
+            }
+            index.addStatic(s.vertices(), s.closed(), l, m);
+            count++;
+        }
+        if (badModes != null) {
+            LOG.warn("Tile shapes: unknown occluderMode " + badModes + " (expected BEHIND or FULL); used " + mode);
         }
         return count;
     }

@@ -53,11 +53,14 @@ public final class TileMap {
     private final List<MapLayer> leaves;
     private final List<String> layerNames;
     private final GameTimeAnimatedTile.Clock clock;
+    private final float pixelScale;
     private TileGrid collision;
+    private TileShapes shapes;
 
     private TileMap(TiledMap map, String source, float pixelsPerUnit) {
         this.map = map;
         this.source = source;
+        this.pixelScale = 1f / pixelsPerUnit;
         MapProperties p = map.getProperties();
         String orientation = p.get("orientation", String.class);
         if (!"orthogonal".equals(orientation)) {
@@ -192,6 +195,30 @@ public final class TileMap {
             collision = buildCollision();
         }
         return collision;
+    }
+
+    /**
+     * The per-tile shapes of every tile layer (F-067), built on first use: the objects drawn on tiles in Tiled's Tile
+     * Collision Editor, tagged {@code collision}, {@code occluder} or {@code nav} by their class or a {@code use}
+     * property (untagged objects count as collision), placed at every cell that uses the tile with the cell's flips.
+     * They do not change {@link #collision()}.
+     */
+    public TileShapes shapes() {
+        if (shapes == null) {
+            shapes = TileShapeBuilder.build(source, leaves, width, height, tileWidth, tileHeight, pixelScale);
+        }
+        return shapes;
+    }
+
+    /**
+     * A new grid {@code subdivisions} times finer than the map (1, 2, 4 or 8), for path finding: a sub-cell is solid
+     * when its parent cell is solid in {@link #collision()}, or its centre lies inside a NAV shape, or (when
+     * {@code collisionShapesBlock}) inside a COLLISION shape that is not one-way. One-way cells stay walkable.
+     *
+     * @throws IllegalArgumentException for other subdivisions
+     */
+    public TileGrid navGrid(int subdivisions, boolean collisionShapesBlock) {
+        return TileShapeBuilder.navGrid(collision(), shapes(), subdivisions, collisionShapesBlock);
     }
 
     List<MapLayer> leafLayers() {

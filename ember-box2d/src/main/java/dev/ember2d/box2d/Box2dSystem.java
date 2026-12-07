@@ -27,6 +27,7 @@ import dev.ember2d.collision.RayHit;
 import dev.ember2d.collision.TileGrid;
 import dev.ember2d.collision.TriggerEntered;
 import dev.ember2d.collision.TriggerExited;
+import dev.ember2d.core.Log;
 import dev.ember2d.core.Phase;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.core.Time;
@@ -35,6 +36,9 @@ import dev.ember2d.ecs.EntitySystem;
 import dev.ember2d.ecs.Transform;
 import dev.ember2d.ecs.World;
 import dev.ember2d.event.EventBus;
+import dev.ember2d.tilemap.TileShape;
+import dev.ember2d.tilemap.TileShapeUse;
+import dev.ember2d.tilemap.TileShapes;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -52,6 +56,8 @@ import java.util.function.Consumer;
  */
 @PublicApi
 public final class Box2dSystem extends EntitySystem implements Disposable {
+
+    private static final Log LOG = Log.get("box2d");
 
     private static final int VELOCITY_ITERATIONS = 8;
     private static final int POSITION_ITERATIONS = 3;
@@ -153,6 +159,51 @@ public final class Box2dSystem extends EntitySystem implements Disposable {
         } finally {
             box.dispose();
         }
+    }
+
+    /**
+     * Adds every COLLISION shape drawn on the map's tiles (F-067) as a fixture of one static body: rectangles and convex
+     * polygons of up to 8 points become polygons, circles become circles, and larger or concave polygons, ellipses and
+     * polylines become chains. A shape with {@code oneWay=true} becomes a one-way fixture. Shapes too small for Box2D
+     * are skipped with a warning. Returns the number of fixtures.
+     */
+    public int addTileShapes(TileShapes shapes) {
+        Objects.requireNonNull(shapes, "shapes");
+        requireOpen();
+        Body body = null;
+        int fixtures = 0;
+        int skipped = 0;
+        for (int i = 0; i < shapes.size(); i++) {
+            TileShape s = shapes.get(i);
+            if (!s.has(TileShapeUse.COLLISION)) {
+                continue;
+            }
+            Shape shape = TileShapeFixtures.shape(s);
+            if (shape == null) {
+                skipped++;
+                continue;
+            }
+            try {
+                if (body == null) {
+                    BodyDef def = new BodyDef();
+                    def.type = BodyDef.BodyType.StaticBody;
+                    body = physics.createBody(def);
+                    tileBodies.add(body);
+                }
+                Fixture fixture = body.createFixture(shape, 0f);
+                fixture.setFriction(0.6f);
+                if (s.oneWay()) {
+                    fixture.setUserData(ONE_WAY);
+                }
+                fixtures++;
+            } finally {
+                shape.dispose();
+            }
+        }
+        if (skipped > 0) {
+            LOG.warn("Tile shapes: " + skipped + " collision shape(s) too small or degenerate for Box2D, skipped");
+        }
+        return fixtures;
     }
 
     /** Bodies of entities (tile bodies not counted). */
