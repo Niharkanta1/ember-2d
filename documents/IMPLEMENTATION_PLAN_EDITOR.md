@@ -361,6 +361,10 @@ show no lost fields; invalid component values identify the file and field.
   Draw Order view, and the map canvas — lossless TMX/TMJ document, a
   round-trip gate (maps that cannot be written back unchanged open read-only with "Open in Tiled"),
   tile tools, layers, collision tile properties, undo; go/no-go reported after the gate.
+  **Slice 1 done 2026-12-07 (model, no UI), go/no-go: GO** — every demo and fixture map passes
+  the gate except `infinite.tmx` and `iso.tmx` (read-only with the right reason); CSV, base64,
+  zlib and gzip round-trip. Package `dev.ember2d.editor.map` (with `io` for the lossless XML/JSON
+  trees). Slice 2 (Map tab, tools, panels, New Map/Tileset dialogs, save, Open in Tiled) next.
 - **I-1355 (spec F-057 Draft, awaiting approval; second in the delivery order):** autotile rule editor for F-040
   `*.autotile.json` (validated by `TerrainPainter`), test pad, terrain brush with the runtime
   painter.

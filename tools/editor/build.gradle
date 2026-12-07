@@ -12,6 +12,9 @@ dependencies {
     runtimeOnly libs.imgui.natives.windows
     runtimeOnly libs.imgui.natives.linux
     runtimeOnly libs.imgui.natives.macos
+
+    // F-056 map tests load maps through the runtime's TileMap without a window (CODING_GUIDELINES.md, Tests).
+    testImplementation libs.gdx.backend.headless
 }
 
 application {
