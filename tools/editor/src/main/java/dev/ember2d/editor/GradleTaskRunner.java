@@ -56,6 +56,19 @@ final class GradleTaskRunner implements AutoCloseable {
         return List.of(":tools:asset-tools:assetManifest", "-Pgame=" + game.name());
     }
 
+    /** Runs {@code :demos:<game>:core:componentSchema}, which writes the game's component schema (F-049). */
+    synchronized void updateComponentSchema(ProjectInspector.Inspection project, ProjectInspector.GameProject game)
+            throws IOException {
+        List<String> arguments = componentSchemaArguments(project, game);
+        start(project.root(), arguments);
+    }
+
+    static List<String> componentSchemaArguments(ProjectInspector.Inspection project,
+            ProjectInspector.GameProject game) {
+        manifestArguments(project, game);   // same project and game checks
+        return List.of(":demos:" + game.name() + ":core:componentSchema");
+    }
+
     synchronized void createGame(ProjectInspector.Inspection project, NewGame.Options options) throws IOException {
         requireSupportedProject(project);
         Objects.requireNonNull(options, "options");

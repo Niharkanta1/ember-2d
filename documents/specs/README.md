@@ -53,6 +53,24 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-046 | Scene settings in scene files (map, camera, music), `ember.scene.SceneLoader`, editor Scene Settings | 7 | `ember-core` (`ember.data`, `ember.scene`), `tools/editor` | Implemented (I-1341, 2026-12-07) |
 | F-047 | Play from editor (Play/Stop, live scene reload on save), blank template loads `scene.main` | 7 | `tools/editor`, `ember-core` (`ember.app` hot reload), `tools/new-game` | Implemented (I-1342, 2026-12-07) |
 | F-048 | Editor undo/redo for scene edits (bounded history, merged typing, saved marker), round-trip guarantee | 7 | `tools/editor` | Implemented (I-1343, 2026-12-07) |
+| F-049 | Editor typed component fields (`ComponentSchema` export, typed Inspector) | 7 | `ember-core` (`ember.data`), root build, `tools/editor` | Implemented (I-1344, 2026-12-07) |
+| F-050 | Editor scene preview with parallax (Scene View, select and drag) | 7 | `tools/editor` | Ready (approved 2026-12-07; I-1345) |
+| F-051 | Editor–game link (pause, step, time scale, live inspection, Apply to scene) | 7 | `ember-devtools`, `tools/editor` | Ready (approved 2026-12-07; I-1346) |
+| F-052 | System Pipeline panel (read-only system metadata) | 7 | `ember-core` (`ember.ecs`), `ember-devtools`, `tools/editor` | Ready (approved 2026-12-07; I-1335) |
+| F-053 | Editor prefab editor | 7 | `tools/editor` | Draft (awaiting approval; I-1351) |
+| F-054 | Editor asset browser and previews | 7 | `tools/editor` | Draft (awaiting approval; I-1352) |
+| F-055 | Editor asset references and project health | 7 | `tools/editor` | Draft (awaiting approval; I-1353) |
+| F-056 | Editor map canvas (TMX/TMJ tile editing, round-trip gate) | 7 | `tools/editor` | Draft (awaiting approval; I-1354) |
+| F-057 | Editor autotile rules and terrain brush | 7 | `tools/editor` (uses `kit-procgen`) | Draft (awaiting approval; I-1355) |
+| F-058 | Editor animation workbench (clips, state machines, simulator) | 7 | `tools/editor` | Draft (awaiting approval; I-1361) |
+| F-059 | Editor materials and shaders | 7 | `tools/editor` | Draft (awaiting approval; I-1362) |
+| F-060 | Editor lighting placement and preview | 7 | `tools/editor` | Draft (awaiting approval; I-1363) |
+| F-061 | Editor particle effects (`.p`) | 7 | `tools/editor` | Draft (awaiting approval; I-1364) |
+| F-062 | UI layout data (`ember.ui.UiLayout`) and editor UI layout editor | 7 | `ember-core` (`ember.ui`), `tools/asset-tools`, `tools/editor` | Draft (awaiting approval; I-1371) |
+| F-063 | Editor input bindings and touch controls | 7 | `tools/editor` | Draft (awaiting approval; I-1372) |
+| F-064 | Editor audio panel | 7 | `tools/editor` | Draft (awaiting approval; I-1373) |
+| F-065 | Editor localisation tables | 7 | `tools/editor` | Draft (awaiting approval; I-1374) |
+| F-066 | Editor build and release manager | 7 | `tools/editor` | Draft (awaiting approval; I-1381) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

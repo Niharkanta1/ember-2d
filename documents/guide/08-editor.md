@@ -6,7 +6,7 @@ tools (F1) or the Gradle commands in chapter 06, and none of its code ships in a
 
 This chapter covers what the editor does today:
 - the workspace and games;
-- a scene's entities and components;
+- a scene's entities and components, with typed fields;
 - the scene file the game loads;
 - scene settings (map, camera, music);
 - playing the game with live reload;
@@ -15,7 +15,7 @@ This chapter covers what the editor does today:
 Prefab, tilemap and other content tools and the release manager come in later Phase 7 tasks.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
-> I-1343 (F-042 to F-048).
+> I-1344 (F-042 to F-049).
 
 ## 1. Start the editor
 ```sh
@@ -66,13 +66,29 @@ written until you save.
   - **Name** and **Tags** (comma-separated).
   - **Prefab**: the manifest ID of a prefab, or none for an inline entity.
   - **Position**.
-  - **Components**: type a component name (`Text`, `Sprite`, your own `Health`…), press **Add
-    Component** and edit its fields as JSON:
+  - **Components**: pick a component in **Choose component** (or type its name: `Text`, `Sprite`,
+    your own `Health`…) and press **Add Component**. Select a component to edit its fields.
+- **Typed fields.** Each field gets a widget for its type: a number box, a checkbox, a text box, a
+  list for enums, a colour picker, two or four numbers for vectors and rectangles, and a list for
+  float arrays.
+  - **Greyed fields are defaults.** They are not in the file. The value shown is the component's
+    default, or the prefab's value for a prefab entity. Changing a field writes it to the file and
+    shows an **x** that resets it.
+  - **Raw JSON** switches a component type to the plain JSON view, and **Typed** switches back:
     ```json
     {"text": "Hi from the editor", "font": "font.pixel", "align": "CENTER"}
     ```
-    Use the names your game registers in its `…Components` class. The game checks them when it
-    loads the file (§6); the editor does not.
+    Both views edit the same data.
+  - **Wrong values are shown in red,** with the reason, and listed in Problems as *Component fields:
+    Entity &lt;name&gt;: Type.field: reason*. A field the component does not have (a typo such as
+    `txet`) gets a **Remove** button; the editor never drops it on its own.
+  - **Entity references** (an `EntityRef` field) cannot be set from a scene file. They come from a
+    Tiled object reference or from code, so the row is read-only.
+- **The component schema.** The editor learns your components' fields by running
+  `./gradlew :demos:<game>:core:componentSchema` when you open a game whose schema is missing or
+  older than its code or prefabs. The result is `core/build/ember/component-schema.json`. After you
+  change a component class in a kit, press **Refresh schema** in the Inspector. While there is no
+  schema, components are edited as JSON.
 - **Save** with `Ctrl+S` or File › Save Scene. The status bar says *Unsaved changes* until you do.
   - The first save creates the file and runs `assetManifest` for the game, which adds `scene.main`
     to its manifest.
@@ -209,7 +225,8 @@ components, every Inspector field and every Scene Settings field.
 | Edit › Redo *&lt;what&gt;* | `Ctrl+Y` or `Ctrl+Shift+Z` |
 
 - **Steps match what you did.** Typing "Hello" into Name and clicking elsewhere is one step,
-  *Undo Edit Name*. Each button press, combo choice or checkbox is its own step.
+  *Undo Edit Name*. A typed component field works the same way (*Undo Edit Text.align*). Each
+  button press, combo choice or checkbox is its own step.
 - **Selection follows.** Undoing reselects the entity and component the edit was about, and the
   Inspector shows the restored values.
 - **"Unsaved" follows the content.** If you undo back to what you last saved, the status bar shows
@@ -251,6 +268,11 @@ File › Exit, the window's close button and `Alt+F4`.
     code. Add the `SceneLoader` call from §6.
 - **`SceneDataException: … unknown component "Helth"`.** The component name in the Inspector does
   not match a registered component. Check the spelling and the game's `…Components` class.
+- **A new field does not appear in the Inspector.** The schema is older than your change. Press
+  **Refresh schema**; Task Output shows any compile error that stops it.
+- **A `Text` entity shows nothing in the game.** Its `font` is unset, or its position is outside the
+  camera's view (the camera starts at 0, 0). Set `font` to a font ID from the manifest, such as
+  `font.pixel`.
 - **Saving has no effect on a game started from a terminal.** Live reload needs the dev launcher
   (`desktop:run`), which F5 and Run use. A packaged or release game does not reload.
 - **Edits on a demo do nothing.** Built-in `demo-*` games are read-only by design; create a game to
@@ -260,7 +282,7 @@ File › Exit, the window's close button and `Alt+F4`.
 
 ## 12. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
-  without a map) and Play failures.
+  without a map), component schema failures, wrong or unknown component fields, and Play failures.
 - **Task Output:** the Gradle output and the running game's log (`[hotreload]`, `[assets]`,
   `[scene]` lines and exceptions).
 - **In the game:** F1 opens the dev tools (entity inspector, logs), as in chapter 02.

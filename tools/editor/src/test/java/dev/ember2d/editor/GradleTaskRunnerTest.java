@@ -67,4 +67,19 @@ class GradleTaskRunnerTest {
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Gradle wrapper jar is missing");
     }
+
+    @Test
+    void componentSchemaRunsTheGamesSchemaTask() {
+        ProjectInspector.GameProject game = new ProjectInspector.GameProject(
+                "my-game", tempDirectory.resolve("demos/my-game"), true);
+        ProjectInspector.GameProject other = new ProjectInspector.GameProject(
+                "other-game", tempDirectory.resolve("demos/other-game"), true);
+        ProjectInspector.Inspection project = new ProjectInspector.Inspection(
+                tempDirectory, true, List.of(), List.of(game));
+
+        assertThat(GradleTaskRunner.componentSchemaArguments(project, game))
+                .containsExactly(":demos:my-game:core:componentSchema");
+        assertThatThrownBy(() -> GradleTaskRunner.componentSchemaArguments(project, other))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

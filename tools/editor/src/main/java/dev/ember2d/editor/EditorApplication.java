@@ -34,8 +34,11 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 
 public final class EditorApplication implements ApplicationListener {
 
@@ -96,6 +99,14 @@ public final class EditorApplication implements ApplicationListener {
     private String selectedEntityId;
     private String selectedComponentType;
     private String sceneProblem;
+    private ComponentSchemaDocument componentSchema;
+    private String componentSchemaProblem;
+    private boolean componentSchemaStale;
+    private long componentSchemaTaskVersion = -1;
+    private final Set<String> rawJsonComponents = new HashSet<>();
+    private List<String> fieldProblems = List.of();
+    private EcsSceneDocument fieldProblemsDocument;
+    private ComponentSchemaDocument fieldProblemsSchema;
     private String projectManagementProblem;
     private ConfirmationAction pendingConfirmation = ConfirmationAction.NONE;
     private boolean sceneDirty;
@@ -862,12 +873,29 @@ public final class EditorApplication implements ApplicationListener {
                 }
                 ImGui.separator();
                 ImGui.text("Components");
+                ImGui.endDisabled();
+                drawComponentSchemaStatus();
+                ImGui.beginDisabled(sceneReadOnly());
                 for (String componentType : entity.components().keySet()) {
                     if (ImGui.selectable(componentType + "##component-" + componentType,
                             componentType.equals(selectedComponentType))) {
                         selectComponent(componentType);
                     }
                 }
+                if (componentSchema != null) {
+                    ImGui.setNextItemWidth(ImGui.getContentRegionAvailX() * 0.5f);
+                    if (ImGui.beginCombo("##componentChoice", "Choose component")) {
+                        for (String name : componentSchema.componentNames()) {
+                            if (!entity.components().containsKey(name) && ImGui.selectable(name)) {
+                                componentTypeInput.set(name);
+                            }
+                        }
+                        ImGui.endCombo();
+                    }
+                    ImGui.sameLine();
+                }
+                ImGui.setNextItemWidth(ImGui.getContentRegionAvailX() - ImGui.calcTextSize("Add Component").x
+                        - ImGui.getStyle().getFramePaddingX() * 2f - ImGui.getStyle().getItemSpacingX());
                 ImGui.inputTextWithHint("##newComponentType", "Component identifier", componentTypeInput);
                 ImGui.sameLine();
                 if (ImGui.button("Add Component")) {
@@ -875,10 +903,7 @@ public final class EditorApplication implements ApplicationListener {
                 }
                 if (selectedComponentType != null && entity.components().containsKey(selectedComponentType)) {
                     ImGui.separator();
-                    ImGui.text(selectedComponentType + " JSON");
-                    if (ImGui.inputTextMultiline("##componentJson", componentJsonInput, -1f, 220f)) {
-                        updateSelectedComponentJson();
-                    }
+                    drawSelectedComponent(entity);
                     if (ImGui.button("Remove Component")) {
                         removeSelectedComponent();
                     }
@@ -887,6 +912,142 @@ public final class EditorApplication implements ApplicationListener {
             }
         }
         ImGui.end();
+    }
+
+    /** Typed fields when the schema knows the component (F-049), else the raw JSON payload. */
+    private void drawSelectedComponent(EcsSceneDocument.EntityDocument entity) {
+        Optional<ComponentSchemaDocument.ComponentTypeSchema> type = componentSchema == null
+                ? Optional.empty() : componentSchema.component(selectedComponentType);
+        boolean raw = type.isEmpty() || rawJsonComponents.contains(selectedComponentType);
+        ImGui.text(selectedComponentType);
+        if (type.isPresent()) {
+            ImGui.sameLine();
+            ImGui.endDisabled();
+            if (ImGui.smallButton(raw ? "Typed" : "Raw JSON")) {
+                if (raw) {
+                    rawJsonComponents.remove(selectedComponentType);
+                } else {
+                    rawJsonComponents.add(selectedComponentType);
+                }
+            }
+            ImGui.setItemTooltip(raw ? "Show the fields with typed widgets" : "Edit the component's JSON text");
+            ImGui.beginDisabled(sceneReadOnly());
+        }
+        if (!raw) {
+            String payload = entity.components().get(selectedComponentType);
+            String prefabPayload = componentSchema.prefabComponents(entity.prefab()).get(selectedComponentType);
+            try {
+                List<TypedFieldEditor.Row> rows = TypedFieldEditor.rows(type.get(), payload, prefabPayload);
+                TypedFieldsPanel.Edit edit = TypedFieldsPanel.draw(rows);
+                if (edit != null) {
+                    applyFieldEdit(entity, edit);
+                }
+                return;
+            } catch (IllegalArgumentException e) {
+                ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, e.getMessage());
+            }
+        }
+        if (ImGui.inputTextMultiline("##componentJson", componentJsonInput, -1f, 220f)) {
+            updateSelectedComponentJson();
+        }
+    }
+
+    private void applyFieldEdit(EcsSceneDocument.EntityDocument entity, TypedFieldsPanel.Edit edit) {
+        String type = selectedComponentType;
+        String payload = entity.components().get(type);
+        try {
+            String updatedPayload = edit.removes()
+                    ? TypedFieldEditor.reset(payload, edit.field())
+                    : TypedFieldEditor.set(payload, edit.field(), edit.valueJson());
+            EcsSceneDocument updated = sceneDocument.updateComponent(entity.id(), type, updatedPayload);
+            componentJsonInput.set(updated.entity(entity.id()).components().get(type));
+            if (edit.removes()) {
+                applyEdit(updated, "Reset " + type + "." + edit.field(), null);
+            } else {
+                applyEdit(updated, "Edit " + type + "." + edit.field(),
+                        "field:" + entity.id() + ":" + type + ":" + edit.field());
+            }
+        } catch (IllegalArgumentException e) {
+            sceneProblem = e.getMessage();
+        }
+    }
+
+    private void drawComponentSchemaStatus() {
+        String status;
+        if (componentSchema == null) {
+            status = isComponentSchemaTaskRunning() ? "Building component schema..." : "No component schema: fields are JSON.";
+        } else if (componentSchemaStale) {
+            status = "Component schema out of date.";
+        } else {
+            status = null;
+        }
+        if (status != null) {
+            ImGui.textDisabled(status);
+            ImGui.sameLine();
+        }
+        ImGui.beginDisabled(taskRunner.isRunning());
+        if (ImGui.smallButton("Refresh schema")) {
+            runComponentSchemaTask();
+        }
+        ImGui.endDisabled();
+        ImGui.setItemTooltip("Rebuilds the component schema (gradlew :demos:<game>:core:componentSchema) after a "
+                + "component or prefab changed");
+    }
+
+    private boolean isComponentSchemaTaskRunning() {
+        return taskRunner.isRunning() && taskRunner.taskVersion() == componentSchemaTaskVersion;
+    }
+
+    /**
+     * Reads the game's component schema (F-049). When it is missing or older than the game's code or prefabs and
+     * {@code buildIfStale}, the schema task runs; the schema is read again when it finishes.
+     */
+    private void loadComponentSchema(ProjectInspector.GameProject game, boolean buildIfStale) {
+        Path file = ComponentSchemaDocument.fileFor(game);
+        componentSchemaProblem = null;
+        try {
+            componentSchemaStale = ComponentSchemaDocument.stale(file, game);
+        } catch (IOException e) {
+            componentSchemaStale = true;
+        }
+        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            try {
+                componentSchema = ComponentSchemaDocument.read(file);
+            } catch (IOException e) {
+                componentSchema = null;
+                componentSchemaProblem = e.getMessage() + ". Component fields are shown as JSON.";
+            }
+        } else {
+            componentSchema = null;
+        }
+        if (buildIfStale && componentSchemaStale && !taskRunner.isRunning()) {
+            runComponentSchemaTask();
+        }
+    }
+
+    private void runComponentSchemaTask() {
+        if (selectedEcsGame == null || projectInspection == null) {
+            return;
+        }
+        try {
+            taskRunner.updateComponentSchema(projectInspection, selectedEcsGame);
+            componentSchemaTaskVersion = taskRunner.taskVersion();
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            componentSchemaProblem = "Could not build the component schema: " + e.getMessage();
+        }
+    }
+
+    /** Field problems of the open scene, recomputed only when the scene or schema changed. */
+    private List<String> fieldProblems() {
+        if (selectedEcsGame == null || componentSchema == null) {
+            return List.of();
+        }
+        if (fieldProblemsDocument != sceneDocument || fieldProblemsSchema != componentSchema) {
+            fieldProblems = TypedFieldEditor.problems(componentSchema, sceneDocument);
+            fieldProblemsDocument = sceneDocument;
+            fieldProblemsSchema = componentSchema;
+        }
+        return fieldProblems;
     }
 
     private void drawTaskOutput() {
@@ -934,6 +1095,12 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (selectedEcsGame != null && sceneDocument.settings().problem() != null) {
             candidates.add("Scene Settings: " + sceneDocument.settings().problem());
+        }
+        if (selectedEcsGame != null && componentSchemaProblem != null) {
+            candidates.add("Component schema: " + componentSchemaProblem);
+        }
+        for (String fieldProblem : fieldProblems()) {
+            candidates.add("Component fields: " + fieldProblem);
         }
         candidates.addAll(gameCreationProblems);
         if (projectInspection != null && !projectInspection.supported()) {
@@ -1268,6 +1435,7 @@ public final class EditorApplication implements ApplicationListener {
             selectedEcsGame = game;
             activeSceneFile = sceneFile;
             loadSceneManifest(game);
+            loadComponentSchema(game, true);
             sceneDocument = loaded;
             history = new SceneHistory(loaded, SceneHistory.Selection.NONE);
             sceneFileExists = Files.isRegularFile(sceneFile, LinkOption.NOFOLLOW_LINKS);
@@ -1350,6 +1518,9 @@ public final class EditorApplication implements ApplicationListener {
         sceneDirty = false;
         sceneFileExists = false;
         sceneProblem = null;
+        componentSchema = null;
+        componentSchemaProblem = null;
+        componentSchemaStale = false;
     }
 
     private void removeSelectedEntity() {
@@ -1535,6 +1706,14 @@ public final class EditorApplication implements ApplicationListener {
         if (taskVersion == manifestTaskVersion && exitCode != 0) {
             manifestProblem = "assetManifest failed (exit code " + exitCode + "); see Task Output. The scene "
                     + "file was saved; fix the problem and run: gradlew assetManifest -Pgame=<game>";
+        }
+        if (taskVersion == componentSchemaTaskVersion && selectedEcsGame != null) {
+            if (exitCode == 0) {
+                loadComponentSchema(selectedEcsGame, false);
+            } else {
+                componentSchemaProblem = "componentSchema failed (exit code " + exitCode + "); see Task Output. "
+                        + "Component fields are shown as JSON.";
+            }
         }
         if (exitCode != 0 || projectInspection == null || !projectInspection.supported()) {
             return;

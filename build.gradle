@@ -121,3 +121,49 @@ subprojects {
         dependsOn verifyModuleDependencies
     }
 }
+
+// A game's ComponentSetup class: the first argument of its tiledTypes task, or else the one class in its sources that
+// implements ComponentSetup.
+def componentSetupOf = { Project p ->
+    def tiledTypes = p.tasks.findByName('tiledTypes')
+    if (tiledTypes != null && !tiledTypes.args.isEmpty()) {
+        return tiledTypes.args[0]
+    }
+    def found = []
+    p.fileTree('src/main/java') { include '**/*.java' }.each { File f ->
+        String text = f.getText('UTF-8')
+        def cls = text =~ /(?m)^public\s+(?:final\s+)?class\s+(\w+)[^{]*implements[^{]*ComponentSetup/
+        def pkg = text =~ /(?m)^package\s+([\w.]+)\s*;/
+        if (cls.find() && pkg.find()) {
+            found << "${pkg.group(1)}.${cls.group(1)}"
+        }
+    }
+    if (found.size() != 1) {
+        throw new GradleException("${p.path}: expected one public class implementing ComponentSetup (or a tiledTypes "
+                + "task naming it), found ${found.isEmpty() ? 'none' : found.sort().join(', ')}")
+    }
+    found[0]
+}
+
+// The editor's component schema (F-049): ./gradlew :demos:<game>:core:componentSchema
+// Added to every game's core module from here, so no game build file changes. Runs dev.ember2d.data.ComponentSchema
+// on the game's classpath with the ComponentSetup class its tiledTypes task already names, and writes
+// build/ember/component-schema.json (a build output: not an asset, not shipped).
+subprojects { p ->
+    if (p.path ==~ /:demos:[^:]+:core/) {
+        p.pluginManager.withPlugin('java') {
+            p.tasks.register('componentSchema', JavaExec) {
+                group = 'ember2d'
+                description = 'Writes the component schema the editor uses for typed fields (F-049).'
+                classpath = p.sourceSets.main.runtimeClasspath
+                mainClass = 'dev.ember2d.data.ComponentSchema'
+                def out = p.layout.buildDirectory.file('ember/component-schema.json')
+                outputs.file(out)
+                outputs.upToDateWhen { false }   // prefab files can change without a code change
+                argumentProviders.add({
+                    [componentSetupOf(p), p.file('assets').path, out.get().asFile.path]
+                } as CommandLineArgumentProvider)
+            }
+        }
+    }
+}

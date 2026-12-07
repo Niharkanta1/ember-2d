@@ -160,6 +160,14 @@
   unchanged). Manual: undo/redo of entity, Name and Position edits; Ctrl+Z inside a text field
   stays with the field; undo to the saved state shows Saved and exit does not ask; Edit menu
   disabled on a built-in demo.
+- I-1344 (F-049): `ComponentSchemaTest` (every kind and its default in data form, enum order,
+  unsupported fields, engine components, prefabs sorted, `main` with and without a manifest);
+  `ComponentSchemaDocumentTest` (read, wrong version, malformed file, stale when code or prefabs are
+  newer); `TypedFieldsTest` (set/default/unknown rows, prefab values as defaults, set and reset keep
+  other fields, checks match `FieldSetter`, widget value forms, scene problems name entity, component
+  and field); `GradleTaskRunnerTest` schema task path. Manual: on a generated game the schema builds
+  on open, typed edits undo per field, unknown fields are listed and removable, saved values show in
+  the running game; a built-in demo shows prefab values greyed and refuses edits.
 - The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
   requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and

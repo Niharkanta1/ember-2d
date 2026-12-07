@@ -180,15 +180,32 @@ until the developer starts it.** Order: F-039 first, then F-038 (its schedules n
 - **I-1330 Offline ECS scene workflow** — code complete; 8 focused tests and the full 18-test editor suite pass. Manual desktop save/reopen smoke remains pending (F-042).
 - **I-1331 Scene and generated-project lifecycle** — code and automated checks complete: confirm before discarding scene edits or deleting saved scene/project data; eligible generated projects move to the Recycle Bin and are removed from `settings.gradle`. Editor tests (26) and module-dependency checks pass; Android release and game release-classpath checks pass. Manual desktop confirmation/Recycling Bin smoke remains pending (F-043).
 - **I-1332 Editor shell layout and exit guard** — code complete (approved 2026-12-06); 16 new tests, the full 42-test editor suite, module-dependency, Android release and game release-classpath checks pass. Desktop smoke on 2026-12-07 passed for layout, World panel, Ctrl+S, Delete, window-close and File › Exit prompts (Cancel, Discard); Save and Exit, Alt+F4 and a read-only save failure remain unverified: World panel beside Workspace, menu/shortcut scene actions, tabbed Task Output/Problems, games table, status bar and a save/discard/cancel prompt on every exit path (F-044).
-- **I-1335 System Pipeline metadata** — deferred: define the explicit system metadata contract and show read-only phase/order/family data.
+- **I-1335 System Pipeline metadata** — spec F-052 Ready (approved 2026-12-07): read-only `World.systems`/`Family` accessors, system list over the editor–game link (needs I-1346).
 - **I-1340 Runtime scene data** — implemented 2026-12-07 (F-045; first slice): editor scene files become versioned `scene` assets in the game, spawned by `SceneSpawner` through the component registry and prefab library; built-in demos open read-only; new `demo-scene-data` feature demo. Prefab editing, the scene sidecar and parallax move to later I-134x tasks.
 - **I-1341 Scene settings** — done 2026-12-07 (F-046): optional `settings` (map, camera start/zoom/bounds, music) in the scene file, applied by `ember.scene.SceneLoader`; editor Scene Settings with manifest map/music combos and a read-only map-layer/parallax view; new `demo-scene-settings` feature demo.
 - **I-1342 Play from editor** — done 2026-12-07 (F-047): Scene › Play (`F5`) saves and runs the open game's dev launcher, Stop (`Shift+F5`); hot reload restarts the current scene when its scene file changes; the blank template loads `scene.main`.
 - **I-1343 Undo/redo** — done 2026-12-07 (F-048): bounded (100-step) undo/redo of every scene edit with merged typing and a saved marker; Edit menu, `Ctrl+Z` / `Ctrl+Y`; round-trip guarantee tested.
-- **I-1350 Tilemap, autotile and asset pipeline** — Tiled-compatible editing, Wang/bitmask setup, validation and asset references.
-- **I-1360 Animation and visual-effects tools** — clips/state machines, materials/shaders, lighting and particles.
-- **I-1370 UI, input, audio and localisation tools** — authoring panels using existing runtime contracts.
+- **I-1344 Typed component fields** — done 2026-12-07 (F-049): `ComponentSchema` dev tool and per-game `componentSchema` task; typed Inspector widgets with greyed defaults (prefab values for prefab entities), per-field undo, unknown fields in Problems, raw JSON fallback.
+- **I-1345 Scene preview with parallax** — spec F-050 Ready (approved 2026-12-07): Scene View rendering map and engine components with the runtime renderer; pan/zoom, select, drag to move.
+- **I-1346 Editor–game link** — spec F-051 Ready (approved 2026-12-07): loopback link from the dev tools; pause/step/time scale, live entity view, explicit Apply to scene.
+- **I-1350 Tilemap, autotile and asset pipeline** — split into the tasks below (editor Phases D and E).
+  - **I-1351 Prefab editor** — spec F-053 Draft (awaiting approval).
+  - **I-1352 Asset browser and previews** — spec F-054 Draft (awaiting approval); atlas packing evaluated only.
+  - **I-1353 Asset references and project health** — spec F-055 Draft (awaiting approval).
+  - **I-1354 Map canvas (TMX/TMJ) with round-trip gate** — spec F-056 Draft (awaiting approval).
+  - **I-1355 Autotile rules and terrain brush** — spec F-057 Draft (awaiting approval).
+- **I-1360 Animation and visual-effects tools** — split into the tasks below (editor Phase F).
+  - **I-1361 Animation workbench** — spec F-058 Draft (awaiting approval).
+  - **I-1362 Materials and shaders** — spec F-059 Draft (awaiting approval).
+  - **I-1363 Lighting** — spec F-060 Draft (awaiting approval).
+  - **I-1364 Particles** — spec F-061 Draft (awaiting approval).
+- **I-1370 UI, input, audio and localisation tools** — split into the tasks below (editor Phase G).
+  - **I-1371 UI layout data and editor** — spec F-062 Draft (awaiting approval; data vs Java source decision first).
+  - **I-1372 Input bindings and touch controls** — spec F-063 Draft (awaiting approval).
+  - **I-1373 Audio panel** — spec F-064 Draft (awaiting approval).
+  - **I-1374 Localisation tables** — spec F-065 Draft (awaiting approval).
 - **I-1380 Build and release manager** — local desktop/Android validation, packaging, version and artifact history; no publishing without a later approved task.
+  - **I-1381 Build and release manager** — spec F-066 Draft (awaiting approval).
 - **G-8 Editor guide** — draft written 2026-12-07 (`documents/guide/08-editor.md`: workspace, scene entities, scene file, scene settings, Play, undo/redo; F-042 to F-048); extend with each later Phase 7 task; developer review required.
 
 ### Demo: Gold in Shadows (F-029, F-030) — approved 2026-11-28

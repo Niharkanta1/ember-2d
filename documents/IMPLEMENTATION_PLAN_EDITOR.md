@@ -279,8 +279,20 @@ invalid metadata or a failed Gradle task.
   edits (entities, Inspector, components, Scene Settings), typing merged per field, undo back to the
   saved state clears "unsaved"; round-trip guarantee (component payloads kept, unknown keys rejected,
   never dropped) tested. Chosen 2026-12-07 as the next Phase C gate item.
-- **I-1335 (deferred):** define explicit system metadata and add a read-only System Pipeline panel
-  for phase/order/family information.
+- **I-1335 (spec F-052 Ready, approved 2026-12-07):** read-only `World.systems(out)` and
+  `Family.required/excluded(out)`; a System Pipeline panel fed over the editor–game link (needs
+  I-1346).
+- **I-1344 (done 2026-12-07; F-049):** typed component fields — `ComponentSchema` dev tool and a
+  `:demos:<game>:core:componentSchema` task injected by the root build (setup class from the game's
+  `tiledTypes` task, else the one `ComponentSetup` in its sources); typed Inspector widgets with
+  greyed defaults (prefab values for prefab entities), per-field undo, unknown fields in Problems,
+  raw JSON fallback; the schema rebuilds on open when missing or stale, and on Refresh schema.
+- **I-1345 (spec F-050 Ready, approved 2026-12-07):** Scene View — map (real `TileMapRenderer`, so
+  parallax matches the game) and engine-component sprites/texts in a FrameBuffer; pan/zoom, camera
+  and bounds overlays, click to select, drag to move (undoable).
+- **I-1346 (spec F-051 Ready, approved 2026-12-07):** editor–game link — loopback socket with a token,
+  started by `DevTools.wrap` from `EMBER_EDITOR_LINK`; pause/resume/step/time scale; read-only Live
+  entities; explicit "Apply to scene" as an undoable edit.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an
   explicit apply action for the relevant field.
 - Keep custom game behavior in registered components/systems and existing code; do not serialize
@@ -305,6 +317,13 @@ verify that the game runtime loads the same scene definition.
 - Integrate existing manifest, clip and Tiled-type generation. Evaluate an atlas-packing
   integration as a separate task; do not implement a packer unless existing tools prove
   inadequate.
+- **I-1351 (spec F-053 Draft, awaiting approval):** prefab editor — create/duplicate/rename/delete,
+  typed fields (F-049), validation with file and field, save runs `assetManifest` and `tiledTypes`,
+  rename/delete list users in scenes and maps.
+- **I-1352 (spec F-054 Draft, awaiting approval):** asset browser, previews per type, safe import,
+  Tasks menu; atlas packing evaluated only (`gdx-tools` is not registered).
+- **I-1353 (spec F-055 Draft, awaiting approval):** reference index (used by / uses), Project Health
+  panel, reference-safe asset rename (JSON users updated, maps and code reported).
 
 **Gate:** a prefab created or edited in the editor loads in the runtime and Tiled; round-trip tests
 show no lost fields; invalid component values identify the file and field.
@@ -322,6 +341,12 @@ show no lost fields; invalid component values identify the file and field.
   and rule completeness before save/export.
 - If direct Tiled-compatible writing cannot preserve the supported format safely, keep Tiled as
   the editor of record and provide a guided integration instead of a lossy partial writer.
+- **I-1354 (spec F-056 Draft, awaiting approval):** map canvas — lossless TMX/TMJ document, a
+  round-trip gate (maps that cannot be written back unchanged open read-only with "Open in Tiled"),
+  tile tools, layers, collision tile properties, undo; go/no-go reported after the gate.
+- **I-1355 (spec F-057 Draft, awaiting approval):** autotile rule editor for F-040
+  `*.autotile.json` (validated by `TerrainPainter`), test pad, terrain brush with the runtime
+  painter.
 
 **Gate:** create and edit a representative map, apply autotile rules, reopen it in Tiled, load it
 through Ember2D and verify tile positions, layers, animation and collision.
@@ -345,6 +370,14 @@ through Ember2D and verify tile positions, layers, animation and collision.
   scale.
 - Keep each tool scoped to the current runtime API; do not promise editing a feature whose
   serialization/runtime contract is not approved.
+- **I-1361 (spec F-058 Draft, awaiting approval):** clip and ASM editors with preview and a
+  simulator driven by the runtime state machine.
+- **I-1362 (spec F-059 Draft, awaiting approval):** material editor, runtime-renderer preview,
+  external shader editing with compile diagnostics, templates.
+- **I-1363 (spec F-060 Draft, awaiting approval):** lighting in the Scene View with the runtime
+  `Lighting`, gizmos, budgets, validation; authored scene lighting is an open question.
+- **I-1364 (spec F-061 Draft, awaiting approval):** `.p` editor using libGDX's own load/save,
+  preview, presets, validation.
 
 **Gate:** authored clips, materials, lighting and particle effects preview in a demo and survive
 save/reopen; runtime and editor previews agree on the rendered result; shader/asset failures are
@@ -363,6 +396,14 @@ visible and do not break ordinary game builds.
 - **Localisation:** edit and compare string tables, show missing/unused keys, and preview
   translated UI/dialogue text.
 - Keep the initial widget/input palette intentionally small; extend from demo use.
+- **I-1371 (spec F-062 Draft, awaiting approval; decision first):** recommended — `*.ui.json` data
+  loaded by `ember.ui.UiLayout`, small widget set, editor with profile previews; new feature demo.
+- **I-1372 (spec F-063 Draft, awaiting approval):** `input.json` editor, conflicts, touch layout
+  preview with safe areas.
+- **I-1373 (spec F-064 Draft, awaiting approval):** audio list, playback with category volumes,
+  scene music and crossfade test, checks.
+- **I-1374 (spec F-065 Draft, awaiting approval):** string tables grid, checks, Add Language, CSV
+  export/import with diff.
 
 **Gate:** editor-authored UI, input and localisation data behave the same in a desktop preview and
 an Android build; unsupported widgets/settings are reported rather than silently discarded.
@@ -380,6 +421,9 @@ an Android build; unsupported widgets/settings are reported rather than silently
 - Provide a release checklist and artifact directory/history. Store/itch/GitHub upload, code
   signing/notarization, installers and automated release publishing require separate approval and
   platform-specific follow-up specs.
+- **I-1381 (spec F-066 Draft, awaiting approval):** Build panel over the F-020 tasks, pre-flight
+  checks (signing presence by key name only), `releases/<version>/<target>/` with `release.json`
+  and SHA-256, R8 mapping kept, checklist.
 
 **Gate:** produce and verify a local desktop package and Android release artifact using the
 existing Gradle tasks; the editor reports failure accurately, keeps required mapping files, and
