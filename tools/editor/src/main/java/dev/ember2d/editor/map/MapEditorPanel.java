@@ -65,6 +65,12 @@ public final class MapEditorPanel implements Disposable {
 
         /** The user set the Tiled executable in the Map tab. */
         void tiledPathChanged(String path);
+
+        /** The game's F-040 bitmask tables, for the Terrain tool and Re-autotile (F-057). */
+        List<Path> autotileTables();
+
+        /** The tileset remembered (or guessed) for a bitmask table, or null. */
+        Path autotileTileset(Path table);
     }
 
     private static final String LAYER_PAYLOAD = "EMBER_MAP_LAYER";
@@ -139,6 +145,24 @@ public final class MapEditorPanel implements Disposable {
     private String tiledProblem;
     private List<String> pendingWarnings;
     private boolean warningPopupRequested;
+
+    // F-057: terrain brush and Re-autotile
+    private List<Path> tables = List.of();
+    private Path terrainTablePath;
+    private dev.ember2d.editor.autotile.AutotileTableDocument terrainTable;
+    private String terrainProblem;
+    private int terrainTileset = -1;
+    private boolean terrainChanged;
+    private boolean reautotileRequested;
+    private final ImString reTerrainLayer = new ImString(128);
+    private final ImString reOutLayer = new ImString(128);
+    private final ImInt reSource = new ImInt(0);
+    private Path reTable;
+    private int reTableTileset = -1;
+    private int reWangTileset = -1;
+    private String reWangSet;
+    private final ImInt reSeed = new ImInt(1);
+    private String reProblem;
 
     private MapEditorPanel(MapEditorSession session, PreviewResolution resolution) {
         this.session = session;
@@ -259,6 +283,7 @@ public final class MapEditorPanel implements Disposable {
             }
         }
         drawSaveWarning();
+        drawReautotile(host);
         if (ImGui.beginChild("##mapSide", SIDE_WIDTH, 0f, true)) {
             drawSide(host);
         }
@@ -751,6 +776,11 @@ public final class MapEditorPanel implements Disposable {
                 float[] r = screenRect(originX, originY, s, hx, hy, w, h);
                 draw.addRect(r[0], r[1], r[2], r[3], COLOR_ERASE, 0f, 0, 1.5f);
             }
+            case TERRAIN -> {
+                float[] r = screenRect(originX, originY, s, hx, hy, 1, 1);
+                draw.addRect(r[0], r[1], r[2], r[3], ImGui.getIO().getKeyShift() ? COLOR_ERASE : COLOR_PREVIEW, 0f, 0,
+                        1.5f);
+            }
             case RECTANGLE, SELECT -> {
                 int[] a = dragStart != null ? dragStart : hoverCell;
                 MapEditorSession.Area area = new MapEditorSession.Area(a[0], a[1], hx, hy);
@@ -819,7 +849,7 @@ public final class MapEditorPanel implements Disposable {
                 return;
             }
             switch (session.tool()) {
-                case BRUSH, ERASER -> {
+                case BRUSH, ERASER, TERRAIN -> {
                     session.beginStroke();
                     stroking = true;
                     paintAt(cell);
@@ -860,7 +890,9 @@ public final class MapEditorPanel implements Disposable {
     }
 
     private void paintAt(int[] cell) {
-        if (session.tool() == MapEditorSession.Tool.ERASER) {
+        if (session.tool() == MapEditorSession.Tool.TERRAIN) {
+            session.terrainAt(cell[0], cell[1], !ImGui.getIO().getKeyShift());
+        } else if (session.tool() == MapEditorSession.Tool.ERASER) {
             session.eraseAt(cell[0], cell[1]);
         } else {
             session.brushAt(cell[0], cell[1]);
@@ -896,6 +928,10 @@ public final class MapEditorPanel implements Disposable {
     // ================================================================== side panel
 
     private void drawSide(Host host) {
+        if (session.tool() == MapEditorSession.Tool.TERRAIN
+                && ImGui.collapsingHeader("Terrain", ImGuiTreeNodeFlags.DefaultOpen)) {
+            drawTerrain(host);
+        }
         if (ImGui.collapsingHeader("Layers", ImGuiTreeNodeFlags.DefaultOpen)) {
             drawLayers(host);
         }
@@ -1080,6 +1116,11 @@ public final class MapEditorPanel implements Disposable {
         ImGui.setItemTooltip("Move out of its group, just in front of the group");
         ImGui.endDisabled();
         ImGui.endDisabled();
+        if (ImGui.smallButton("Re-autotile...")) {
+            openReautotile(current);
+        }
+        ImGui.setItemTooltip("Paint a layer from a terrain layer with a bitmask table or Wang set, as the game's"
+                + " TerrainPainter.autotile does (one undo step)");
         ImGui.endDisabled();
     }
 
@@ -1229,6 +1270,228 @@ public final class MapEditorPanel implements Disposable {
     }
 
     // ------------------------------------------------------------------ palette
+
+    // ------------------------------------------------------------------ terrain brush and Re-autotile (F-057)
+
+    private void drawTerrain(Host host) {
+        String preview = terrainTablePath == null ? "(pick a bitmask table)"
+                : terrainTablePath.getFileName().toString();
+        ImGui.setNextItemWidth(-1f);
+        if (ImGui.beginCombo("##terrainTable", preview)) {
+            if (ImGui.isWindowAppearing()) {
+                tables = host.autotileTables();
+            }
+            for (Path t : tables) {
+                if (ImGui.selectable(t.getFileName().toString(), t.equals(terrainTablePath))) {
+                    terrainTablePath = t;
+                    terrainTable = null;
+                    terrainProblem = null;
+                    try {
+                        terrainTable = dev.ember2d.editor.autotile.AutotileTableDocument.load(t);
+                        terrainTileset = tilesetIndexFor(host.autotileTileset(t));
+                    } catch (IOException | RuntimeException e) {
+                        terrainProblem = e.getMessage();
+                    }
+                    terrainChanged = true;
+                }
+            }
+            if (tables.isEmpty()) {
+                ImGui.textDisabled("The game has no *.autotile.json tables (File > New Autotile Table...).");
+            }
+            ImGui.endCombo();
+        }
+        if (terrainTable != null) {
+            if (tilesetCombo("##terrainTileset", terrainTileset, i -> terrainTileset = i)) {
+                terrainChanged = true;
+            }
+            List<String> refused = terrainTable.problems();
+            if (!refused.isEmpty()) {
+                terrainProblem = "The game will refuse this table: " + String.join("; ", refused);
+            } else if (terrainTileset >= 0 && (terrainChanged || session.terrainBrush() == null)) {
+                try {
+                    session.terrainTable(terrainTable, session.document().tilesets().get(terrainTileset).firstGid());
+                    terrainProblem = null;
+                } catch (RuntimeException e) {
+                    terrainProblem = e.getMessage();
+                }
+                terrainChanged = false;
+            }
+        }
+        if (terrainProblem != null) {
+            ImGui.textColored(1f, 0.45f, 0.4f, 1f, terrainProblem);
+        } else if (terrainTable != null && terrainTileset < 0) {
+            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Pick the tileset the table's ids refer to.");
+        } else if (session.terrainBrush() != null) {
+            ImGui.textDisabled("Terrain \"" + terrainTable.terrain() + "\" on " + session.layerPath()
+                    + ". Drag: on; Shift+drag: off.");
+        } else {
+            ImGui.textDisabled("Pick a bitmask table; edit tables in File > Open Autotile Table.");
+        }
+    }
+
+    /** The index of the map tileset whose file is {@code tsx}, or -1. */
+    private int tilesetIndexFor(Path tsx) {
+        List<MapDocument.Tileset> tilesets = session.document().tilesets();
+        for (int i = 0; tsx != null && i < tilesets.size(); i++) {
+            Path f = tilesets.get(i).file();
+            if (f != null && f.toAbsolutePath().normalize().equals(tsx.toAbsolutePath().normalize())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** A combo of the map's tilesets; returns whether the choice changed. */
+    private boolean tilesetCombo(String id, int current, java.util.function.IntConsumer chosen) {
+        List<MapDocument.Tileset> tilesets = session.document().tilesets();
+        String preview = current >= 0 && current < tilesets.size() ? tilesetLabel(tilesets.get(current))
+                : "(pick the map tileset)";
+        boolean changed = false;
+        ImGui.setNextItemWidth(-1f);
+        if (ImGui.beginCombo(id, preview)) {
+            for (int i = 0; i < tilesets.size(); i++) {
+                if (ImGui.selectable(tilesetLabel(tilesets.get(i)) + "##ts" + i, i == current)) {
+                    chosen.accept(i);
+                    changed = true;
+                }
+            }
+            ImGui.endCombo();
+        }
+        return changed;
+    }
+
+    private static String tilesetLabel(MapDocument.Tileset ts) {
+        return ts.name() + (ts.file() != null ? " (" + ts.file().getFileName() + ")" : "") + ", first gid "
+                + ts.firstGid();
+    }
+
+    private void openReautotile(MapDocument.LayerInfo current) {
+        List<MapDocument.TileLayerRef> layers = session.document().tileLayers();
+        String terrain = null;
+        for (MapDocument.TileLayerRef ref : layers) {
+            if (ref.path().equals("terrain") || ref.path().endsWith("/terrain")) {
+                terrain = ref.path();
+            }
+        }
+        reTerrainLayer.set(terrain != null ? terrain : current != null ? current.path() : "");
+        String out = current != null && current.kind() == MapDocument.LayerKind.TILES
+                && !current.path().equals(reTerrainLayer.get()) ? current.path() : "ground";
+        reOutLayer.set(out);
+        reProblem = null;
+        reautotileRequested = true;
+    }
+
+    private void drawReautotile(Host host) {
+        String title = "Re-autotile##" + file();
+        if (reautotileRequested) {
+            ImGui.openPopup(title);
+            reautotileRequested = false;
+            tables = host.autotileTables();
+        }
+        if (!ImGui.beginPopupModal(title)) {
+            return;
+        }
+        MapDocument doc = session.document();
+        ImGui.pushItemWidth(300f);
+        if (ImGui.beginCombo("Terrain layer", reTerrainLayer.get())) {
+            for (MapDocument.TileLayerRef ref : doc.tileLayers()) {
+                if (ImGui.selectable(ref.path(), ref.path().equals(reTerrainLayer.get()))) {
+                    reTerrainLayer.set(ref.path());
+                }
+            }
+            ImGui.endCombo();
+        }
+        ImGui.setItemTooltip("Each tile's 'terrain' property names its terrain (as the game's autotile reads it)");
+        ImGui.inputText("Output layer", reOutLayer);
+        ImGui.setItemTooltip("A tile layer; created after the terrain layer when missing");
+        ImGui.radioButton("Bitmask table", reSource, 0);
+        ImGui.sameLine();
+        ImGui.radioButton("Wang set", reSource, 1);
+        TerrainPainterChoice choice = null;
+        if (reSource.get() == 0) {
+            if (ImGui.beginCombo("Table", reTable == null ? "(pick)" : reTable.getFileName().toString())) {
+                for (Path t : tables) {
+                    if (ImGui.selectable(t.getFileName().toString(), t.equals(reTable))) {
+                        reTable = t;
+                        reTableTileset = tilesetIndexFor(host.autotileTileset(t));
+                    }
+                }
+                ImGui.endCombo();
+            }
+            ImGui.text("Tileset");
+            tilesetCombo("##reTableTileset", reTableTileset, i -> reTableTileset = i);
+            if (reTable != null && reTableTileset >= 0) {
+                choice = new TerrainPainterChoice(reTable, null, doc.tilesets().get(reTableTileset));
+            }
+        } else {
+            ImGui.text("Tileset (TSX with Wang sets)");
+            if (tilesetCombo("##reWangTileset", reWangTileset, i -> reWangTileset = i)) {
+                reWangSet = null;
+            }
+            MapDocument.Tileset ts = reWangTileset >= 0 && reWangTileset < doc.tilesets().size()
+                    ? doc.tilesets().get(reWangTileset) : null;
+            List<String> sets = ts == null || ts.file() == null ? List.of() : Reautotile.wangSets(ts.file());
+            if (ImGui.beginCombo("Wang set", reWangSet == null ? "(pick)" : reWangSet)) {
+                for (String w : sets) {
+                    if (ImGui.selectable(w, w.equals(reWangSet))) {
+                        reWangSet = w;
+                    }
+                }
+                if (sets.isEmpty()) {
+                    ImGui.textDisabled("This tileset has no Wang sets (or is embedded in the map).");
+                }
+                ImGui.endCombo();
+            }
+            if (ts != null && reWangSet != null) {
+                choice = new TerrainPainterChoice(null, reWangSet, ts);
+            }
+        }
+        ImGui.inputInt("Seed", reSeed);
+        ImGui.popItemWidth();
+        if (reProblem != null) {
+            ImGui.textColored(1f, 0.45f, 0.4f, 1f, reProblem);
+        }
+        ImGui.beginDisabled(choice == null || readOnly());
+        if (ImGui.button("Re-autotile")) {
+            reProblem = runReautotile(choice);
+            if (reProblem == null) {
+                ImGui.closeCurrentPopup();
+            }
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    /** The painter picked in the Re-autotile dialog: a table file, or a Wang set of a tileset. */
+    private record TerrainPainterChoice(Path table, String wangSet, MapDocument.Tileset tileset) {
+    }
+
+    private String runReautotile(TerrainPainterChoice choice) {
+        dev.ember2d.kit.procgen.paint.TerrainPainter painter;
+        try {
+            if (choice.table() != null) {
+                dev.ember2d.editor.autotile.AutotileTableDocument t =
+                        dev.ember2d.editor.autotile.AutotileTableDocument.load(choice.table());
+                painter = t.painter();
+                if (painter == null) {
+                    return "The game will refuse this table: " + String.join("; ", t.problems());
+                }
+            } else {
+                painter = dev.ember2d.kit.procgen.paint.TerrainPainter.fromWangSet(
+                        java.nio.file.Files.readString(choice.tileset().file()), choice.wangSet(),
+                        choice.tileset().file().getFileName().toString());
+            }
+            session.record(Reautotile.run(session.document(), reTerrainLayer.get(), reOutLayer.get().trim(), painter,
+                    choice.tileset().firstGid(), reSeed.get()));
+            return null;
+        } catch (IOException | RuntimeException e) {
+            return e.getMessage();
+        }
+    }
 
     private void drawPalette() {
         MapDocument doc = session.document();

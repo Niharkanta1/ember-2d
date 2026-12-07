@@ -61,7 +61,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-054 | Editor asset browser and previews | 7 | `tools/editor` | Draft (awaiting approval; I-1352) |
 | F-055 | Editor asset references and project health | 7 | `tools/editor` | Draft (awaiting approval; I-1353) |
 | F-056 | Editor map canvas (new maps and tilesets, layer order and parallax, TMX/TMJ tile editing, round-trip gate) | 7 | `tools/editor` | Implemented (I-1354, 2026-12-07) |
-| F-057 | Editor autotile rules and terrain brush | 7 | `tools/editor` (uses `kit-procgen`) | Draft (awaiting approval; I-1355) |
+| F-057 | Editor autotile rules and terrain brush | 7 | `tools/editor` (uses `kit-procgen`) | Implemented (I-1355, 2026-12-07) |
 | F-058 | Editor animation workbench (clips, state machines, simulator) | 7 | `tools/editor` | Draft (amended 2026-12-07; awaiting approval; I-1361) |
 | F-059 | Editor materials and shaders | 7 | `tools/editor` | Draft (awaiting approval; I-1362) |
 | F-060 | Editor lighting placement and preview | 7 | `tools/editor` | Draft (awaiting approval; I-1363) |

@@ -4,6 +4,9 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.GL20;
+import dev.ember2d.editor.autotile.AutotileFiles;
+import dev.ember2d.editor.autotile.AutotilePanel;
+import dev.ember2d.editor.autotile.NewAutotileTableDialog;
 import dev.ember2d.editor.map.MapEditorPanel;
 import dev.ember2d.editor.map.MapFiles;
 import dev.ember2d.editor.map.NewMapDialog;
@@ -175,6 +178,15 @@ public final class EditorApplication implements ApplicationListener {
     private final NewTilesetDialog newTilesetDialog = new NewTilesetDialog();
     private OpenMap activeMap;
     private OpenMap pendingCloseMap;
+    // ---- F-057: Autotile tabs ----
+    private record OpenTable(AutotilePanel panel, ProjectInspector.GameProject game, AutotilePanel.Host host) {
+    }
+
+    private final List<OpenTable> openTables = new ArrayList<>();
+    private final NewAutotileTableDialog newTableDialog = new NewAutotileTableDialog();
+    private OpenTable activeTable;
+    private OpenTable pendingCloseTable;
+    private ProjectInspector.GameProject newTableGame;
     private ProjectInspector.GameProject newMapGame;
     private boolean tilesetForNewMap;
     private int sceneDockId;
@@ -297,6 +309,7 @@ public final class EditorApplication implements ApplicationListener {
         DELETE_SCENE,
         DELETE_PROJECT,
         CLOSE_MAP,
+        CLOSE_TABLE,
         EXIT
     }
 
@@ -342,6 +355,7 @@ public final class EditorApplication implements ApplicationListener {
         drawScene();
         drawSceneView();
         drawMaps();
+        drawTables();
         drawInspector();
         drawTaskOutput();
         drawProblems();
@@ -367,7 +381,7 @@ public final class EditorApplication implements ApplicationListener {
      * on the next frame (F-044).
      */
     public boolean closeRequested() {
-        return exitGuard.requestExit(sceneDirty || mapsDirty()) == ExitGuard.Decision.ALLOW;
+        return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty()) == ExitGuard.Decision.ALLOW;
     }
 
     private void requestApplicationExit() {
@@ -381,13 +395,25 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeMap != null) {
+            if (activeTable != null) {
+                activeTable.panel().requestSave();
+            } else if (activeMap != null) {
                 activeMap.panel().requestSave(activeMap.host());
             } else if (selectedEcsGame != null && sceneDirty && !sceneReadOnly()) {
                 saveEcsWorld();
             }
         }
-        if (activeMap != null) {
+        if (activeTable != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeTable.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeTable.panel().redo();
+                }
+            }
+        } else if (activeMap != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeMap.panel().undo();
@@ -471,12 +497,49 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseMap(activeMap);
             }
             ImGui.separator();
+            if (ImGui.beginMenu("Open Autotile Table", selectedEcsGame != null)) {
+                Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> tables = AutotileFiles.tables(assets);
+                for (Path table : tables) {
+                    if (ImGui.menuItem(AutotileFiles.relative(assets, table))) {
+                        openTable(selectedEcsGame, table);
+                    }
+                }
+                if (tables.isEmpty()) {
+                    ImGui.textDisabled("No *.autotile.json tables in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.menuItem("New Autotile Table...", "", false, canCreateMaps)) {
+                newTableGame = selectedEcsGame;
+                newTableDialog.open(GameManifest.assetsDirFor(newTableGame));
+            }
+            boolean tableSavable = activeTable != null && activeTable.panel().dirty()
+                    && !activeTable.panel().readOnly();
+            if (ImGui.menuItem("Save Autotile Table", "Ctrl+S", false, tableSavable)) {
+                activeTable.panel().requestSave();
+            }
+            if (ImGui.menuItem("Close Autotile Table", "", false, activeTable != null)) {
+                requestCloseTable(activeTable);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Exit", "Alt+F4", false, true)) {
                 requestApplicationExit();
             }
             ImGui.endMenu();
         }
-        if (activeMap != null && ImGui.beginMenu("Edit")) {
+        if (activeTable != null && ImGui.beginMenu("Edit")) {
+            AutotilePanel table = activeTable.panel();
+            String undoLabel = table.undoLabel();
+            String redoLabel = table.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false, table.canUndo())) {
+                table.undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false, table.canRedo())) {
+                table.redo();
+            }
+            ImGui.endMenu();
+        } else if (activeTable == null && activeMap != null && ImGui.beginMenu("Edit")) {
             MapEditorPanel map = activeMap.panel();
             String undoLabel = map.undoLabel();
             String redoLabel = map.redoLabel();
@@ -487,7 +550,7 @@ public final class EditorApplication implements ApplicationListener {
                 map.redo();
             }
             ImGui.endMenu();
-        } else if (activeMap == null && ImGui.beginMenu("Edit")) {
+        } else if (activeTable == null && activeMap == null && ImGui.beginMenu("Edit")) {
             boolean editable = selectedEcsGame != null && !sceneReadOnly();
             String undoLabel = history.undoLabel();
             String redoLabel = history.redoLabel();
@@ -602,6 +665,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenMap map : openMaps) {
             imgui.internal.ImGui.dockBuilderDockWindow(mapWindowId(map.panel()), sceneNode.get());
         }
+        for (OpenTable table : openTables) {
+            imgui.internal.ImGui.dockBuilderDockWindow(tableWindowId(table.panel()), sceneNode.get());
+        }
         imgui.internal.ImGui.dockBuilderDockWindow("Inspector", inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Task Output", bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PROBLEMS_WINDOW_ID, bottomNode.get());
@@ -710,6 +776,7 @@ public final class EditorApplication implements ApplicationListener {
         if (ImGui.begin(WORLD_WINDOW, worldOpen)) {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
+                activeTable = null;
             }
             worldFocused = ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
             if (selectedEcsGame == null) {
@@ -770,6 +837,7 @@ public final class EditorApplication implements ApplicationListener {
         if (ImGui.begin("Scene", sceneOpen)) {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
+                activeTable = null;
             }
             if (projectInspection == null || !projectInspection.supported()) {
                 ImGui.text("No project open.");
@@ -813,6 +881,7 @@ public final class EditorApplication implements ApplicationListener {
         if (visible) {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;
+                activeTable = null;
             }
             if (selectedEcsGame == null) {
                 ImGui.textDisabled("Open an ECS World to see its scene here.");
@@ -846,6 +915,7 @@ public final class EditorApplication implements ApplicationListener {
                 panel.draw(map.host());
                 if (panel.focused()) {
                     activeMap = map;
+                    activeTable = null;
                 }
             }
             ImGui.end();
@@ -907,6 +977,16 @@ public final class EditorApplication implements ApplicationListener {
             }
 
             @Override
+            public List<Path> autotileTables() {
+                return AutotileFiles.tables(GameManifest.assetsDirFor(game));
+            }
+
+            @Override
+            public Path autotileTileset(Path table) {
+                return tilesetForTable(game, table);
+            }
+
+            @Override
             public void tiledPathChanged(String path) {
                 if (workspaceProblem != null) {
                     workspaceState = workspaceState.withTiledPath(path);   // kept for this session only
@@ -921,6 +1001,128 @@ public final class EditorApplication implements ApplicationListener {
                 }
             }
         };
+    }
+
+    // ---- F-057: Autotile tabs ----
+
+    private static String tableWindowId(AutotilePanel panel) {
+        return "###autotile:" + panel.file();
+    }
+
+    private void drawTables() {
+        OpenTable close = null;
+        for (OpenTable table : List.copyOf(openTables)) {
+            AutotilePanel panel = table.panel();
+            String title = "Autotile: " + panel.file().getFileName() + (panel.dirty() ? " *" : "")
+                    + (panel.readOnly() ? " (read-only)" : "") + tableWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                panel.draw(table.host());
+                if (panel.focused()) {
+                    activeTable = table;
+                    activeMap = null;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = table;
+            }
+        }
+        if (close != null) {
+            requestCloseTable(close);
+        }
+    }
+
+    private boolean tablesDirty() {
+        for (OpenTable table : openTables) {
+            if (table.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void openTable(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenTable table : openTables) {
+            if (table.panel().file().equals(normalized)) {
+                ImGui.setWindowFocus(tableWindowId(table.panel()));
+                activeTable = table;
+                activeMap = null;
+                return;
+            }
+        }
+        AutotilePanel panel = AutotilePanel.open(normalized,
+                game.builtInDemo() ? "Built-in demo tables are read-only" : null);
+        OpenTable table = new OpenTable(panel, game, tableHost(game));
+        openTables.add(table);
+        activeTable = table;
+        activeMap = null;
+    }
+
+    /** The tileset remembered for a table (when the file still exists), else a TSX of the same name, else null. */
+    private Path tilesetForTable(ProjectInspector.GameProject game, Path table) {
+        Path remembered = workspaceState.autotileTileset(table);
+        if (remembered != null && java.nio.file.Files.isRegularFile(remembered)) {
+            return remembered;
+        }
+        return AutotileFiles.guessTileset(table, AutotileFiles.tilesets(GameManifest.assetsDirFor(game)));
+    }
+
+    private void rememberTableTileset(Path table, Path tileset) {
+        WorkspaceStore.WorkspaceState updated = workspaceState.withAutotileTileset(table, tileset);
+        if (workspaceProblem != null) {
+            workspaceState = updated;   // kept for this session only
+            return;
+        }
+        try {
+            workspaceStore.save(updated);
+            workspaceState = updated;
+        } catch (IOException | SecurityException e) {
+            workspaceProblem = "Could not save the table's tileset: " + e.getMessage();
+        }
+    }
+
+    private AutotilePanel.Host tableHost(ProjectInspector.GameProject game) {
+        return new AutotilePanel.Host() {
+            @Override
+            public Path assetsDir() {
+                return GameManifest.assetsDirFor(game);
+            }
+
+            @Override
+            public Path tileset(Path table) {
+                return tilesetForTable(game, table);
+            }
+
+            @Override
+            public void tilesetChosen(Path table, Path tileset) {
+                rememberTableTileset(table, tileset);
+            }
+        };
+    }
+
+    private void requestCloseTable(OpenTable table) {
+        if (table.panel().dirty()) {
+            pendingCloseTable = table;
+            openConfirmation(ConfirmationAction.CLOSE_TABLE);
+        } else {
+            closeTable(table);
+        }
+    }
+
+    private void closeTable(OpenTable table) {
+        table.panel().dispose();
+        openTables.remove(table);
+        if (activeTable == table) {
+            activeTable = null;
+        }
     }
 
     private void requestCloseMap(OpenMap map) {
@@ -947,6 +1149,11 @@ public final class EditorApplication implements ApplicationListener {
                 closeMap(map);
             }
         }
+        for (OpenTable table : List.copyOf(openTables)) {
+            if (table.game().root().equals(game.root())) {
+                closeTable(table);
+            }
+        }
     }
 
     private void startNewMap(Path tileset) {
@@ -960,6 +1167,16 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void drawMapDialogs() {
+        if (newTableGame != null) {
+            ProjectInspector.GameProject tableGame = newTableGame;
+            newTableDialog.draw((table, tileset) -> {
+                if (tileset != null) {
+                    rememberTableTileset(table, tileset);
+                }
+                updateManifestFor(tableGame, "table");
+                openTable(tableGame, table);
+            });
+        }
         if (newMapGame == null) {
             return;
         }
@@ -987,12 +1204,17 @@ public final class EditorApplication implements ApplicationListener {
 
     /** A new map needs a manifest entry ({@code map.<name>}) before a scene can use it (as for scenes, F-045). */
     private void updateManifestForMap(ProjectInspector.GameProject game) {
+        updateManifestFor(game, "map");
+    }
+
+    /** A new asset ({@code what}: "map" or "table") needs its manifest entry (F-056, F-057). */
+    private void updateManifestFor(ProjectInspector.GameProject game, String what) {
         manifestProblem = null;
         try {
             taskRunner.updateManifest(projectInspection, game);
             manifestTaskVersion = taskRunner.taskVersion();
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
-            manifestProblem = "The map was created, but the manifest was not updated (" + e.getMessage()
+            manifestProblem = "The " + what + " was created, but the manifest was not updated (" + e.getMessage()
                     + "). Run: gradlew assetManifest -Pgame=" + game.name();
         }
     }
@@ -1497,6 +1719,7 @@ public final class EditorApplication implements ApplicationListener {
         if (ImGui.begin("Inspector", inspectorOpen)) {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
+                activeTable = null;
             }
             EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
             if (inspectLive && gameLink != null) {
@@ -1762,6 +1985,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenMap map : openMaps) {
             candidates.addAll(map.panel().problems());
         }
+        for (OpenTable table : openTables) {
+            candidates.addAll(table.panel().problems());
+        }
         candidates.addAll(gameCreationProblems);
         if (projectInspection != null && !projectInspection.supported()) {
             candidates.addAll(projectInspection.problems());
@@ -1917,6 +2143,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_TABLE -> {
+                AutotilePanel panel = pendingCloseTable == null ? null : pendingCloseTable.panel();
+                ImGui.text("The autotile table has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save() == null) {
+                        closeTable(pendingCloseTable);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseTable != null) {
+                        closeTable(pendingCloseTable);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -1930,6 +2178,11 @@ public final class EditorApplication implements ApplicationListener {
                         }
                     }
                 }
+                for (OpenTable table : openTables) {
+                    if (table.panel().dirty()) {
+                        ImGui.text("Unsaved autotile table: " + table.panel().file());
+                    }
+                }
                 if (ImGui.button("Save and Exit")) {
                     if (sceneDirty) {
                         saveEcsWorld();
@@ -1939,8 +2192,13 @@ public final class EditorApplication implements ApplicationListener {
                             map.panel().save();
                         }
                     }
+                    for (OpenTable table : openTables) {
+                        if (table.panel().dirty() && !table.panel().readOnly()) {
+                            table.panel().save();
+                        }
+                    }
                     finishConfirmation();
-                    if (sceneDirty || mapsDirty()) {
+                    if (sceneDirty || mapsDirty() || tablesDirty()) {
                         exitGuard.saveFailed();
                     } else {
                         exitGuard.saveSucceeded();
@@ -2615,6 +2873,10 @@ public final class EditorApplication implements ApplicationListener {
                 map.panel().dispose();
             }
             openMaps.clear();
+            for (OpenTable table : openTables) {
+                table.panel().dispose();
+            }
+            openTables.clear();
             newTilesetDialog.dispose();
             closeLink();
             taskRunner.close();

@@ -12,14 +12,15 @@ This chapter covers what the editor does today:
 - the Scene View: the scene drawn as the game draws it, with click to select and drag to move;
 - maps: painting tiles, tileset collision flags, layer order, render layers and parallax, new maps
   and tilesets, with Tiled still able to open every file;
+- autotile tables: setting up bitmask rules, a terrain brush, and re-autotiling a layer;
 - playing the game with live reload;
 - pausing, stepping and inspecting the running game, and applying a live value to the scene;
 - undo and redo.
 
-Prefab, autotile and other content tools and the release manager come in later Phase 7 tasks.
+Prefab and other content tools and the release manager come in later Phase 7 tasks.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
-> I-1346 (F-042 to F-051) and I-1354 (F-056, maps).
+> I-1346 (F-042 to F-051), I-1354 (F-056, maps) and I-1355 (F-057, autotile).
 
 ## 1. Start the editor
 ```sh
@@ -344,7 +345,100 @@ order instead.
 - **Not in the editor.** Placing and editing Tiled objects, Wang sets and infinite maps stay in
   Tiled.
 
-## 10. Play from the editor
+## 10. Autotile tables and terrain
+An autotile table (`tiles/<id>.autotile.json`, used by the procgen `autotile` step of
+`06-procgen.md`) says which tile to draw for a terrain cell, given which of its neighbours are the
+same terrain. The editor sets these tables up, checks them with the game's own `TerrainPainter`, and
+paints with them.
+
+### The Autotile tab
+**Opening a table.**
+- `File › Open Autotile Table` lists the game's `*.autotile.json` files.
+- `File › New Autotile Table…` asks for:
+  - an id (the file becomes `tiles/<id>.autotile.json`);
+  - the layout;
+  - the terrain name;
+  - the tileset.
+
+  It writes an empty table and runs the `assetManifest` task.
+- Built-in demo tables open read-only. A file that is not valid JSON opens read-only with the error.
+
+**The header.**
+- **Tileset.** The table's tile ids are local to one tileset, but the file does not say which. The
+  editor remembers your choice in `~/.ember2d/editor/workspace.json`. The first time, it picks the
+  TSX with the table's name (`cave.tsx` for `cave.autotile.json`), if there is one.
+- **Layout.**
+  - `wang16` looks at the four edges: 16 masks.
+  - `blob47` also looks at the corners. A corner counts only when both its edges do, which leaves
+    47 masks.
+
+  Changing the layout drops the masks the new layout does not have.
+- **Terrain.** The name of the terrain the table paints.
+- **Fill.** Click **Pick fill**, then a tile. The game uses the fill tile for masks that have no
+  tiles; with a fill, the game accepts a table with missing masks.
+
+**The masks.** Each mask is shown as a 3×3 picture: the orange centre is the cell, and light
+squares are neighbours of the same terrain. Its tiles are shown beside the picture.
+
+| Colour | Meaning |
+| --- | --- |
+| Red | No tiles and no fill: the game refuses the table |
+| Amber | No tiles but the fill is used, or a warning (hover to read it) |
+| Green | Assigned |
+
+**Assigning tiles.**
+1. Click a mask.
+2. Click a tile in the tileset: it replaces the mask's tiles. `Shift`+click adds it as a variant.
+3. With several variants, the game picks one at random, by weight. Edit the weights under the
+   masks.
+4. **Remove** drops one variant; `Delete` clears the mask.
+
+**Checks.**
+- **"Missing N"** counts the masks without tiles.
+- **"The game will refuse this table: …"** lists the problems the game's own parser reports, for
+  example *tiles: 3 mask(s) missing and no "fill": [5, 7, 13]*. You can still save; the save asks
+  first.
+- **Warnings** do not stop the game:
+  - keys the game does not use (they are kept in the file);
+  - tile ids outside the tileset;
+  - weights that do not match their tiles.
+
+**Test pad.** A 16 × 10 grid painted by the game's `TerrainPainter` from the unsaved table, with a
+fixed seed. Left-drag turns terrain on, right-drag turns it off.
+
+**Saving and undo.** These work as in the Map tab: `Ctrl+S`, `Ctrl+Z` and `Ctrl+Y` act on the
+focused tab, with 100 steps, and the unsaved-changes prompts apply. The file keeps its form: an
+unchanged table saves byte for byte, and keys the game does not use stay.
+
+### The Terrain brush
+The **Terrain** tool (`T`) in a Map tab paints a terrain instead of a tile.
+1. Pick a bitmask table in the **Terrain** section.
+2. If the map has more than one tileset, pick the one the table's ids refer to. The tileset you
+   chose for the table in the Autotile tab is preselected.
+3. Drag on the canvas to draw the terrain; `Shift`+drag removes it. The cell and its neighbours get
+   the tiles the game's painter would give them. One drag is one undo step.
+
+Good to know:
+- A tile from the table counts as the terrain. Any other tile is left alone, and its neighbours
+  treat it as "not this terrain". Painting over it replaces it.
+- For masks with one tile, the result is exactly what the game's autotile gives. For masks with
+  variants, each cell keeps the same variant every time you paint it.
+- The brush paints only tile layers that are not locked, hidden or read-only.
+- The brush works with bitmask tables. Wang sets are painted in Tiled, or with Re-autotile.
+
+### Re-autotile a layer
+**Layers › Re-autotile…** does in the editor what the game's `TerrainPainter.autotile` does at load
+time:
+- **Inputs:**
+  - **Terrain layer.** Each tile's `terrain` property names its terrain.
+  - **Output layer.** It is created after the terrain layer if it is missing.
+  - **Painter.** A bitmask table with its tileset, or a Wang set from one of the map's TSX
+    tilesets.
+  - **Seed.**
+- **Result.** The output layer is repainted, exactly as the game would paint it with the same seed.
+  This is one undo step, and the terrain layer is not changed.
+
+## 11. Play from the editor
 | Action | Shortcut | What happens |
 | --- | --- | --- |
 | Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
@@ -372,7 +466,7 @@ manifest …* or *Stopped (exit code N)*.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
-## 11. The running game: pause, step and live values
+## 12. The running game: pause, step and live values
 When Play starts the game, the game's dev tools connect back to the editor. The connection is local
 to your machine and protected by a random token. The status bar then shows **Linked · running ×1.0**.
 Games started any other way (a terminal, the Workspace panel's Run button) are not linked.
@@ -426,7 +520,7 @@ If the values already match, Apply says *Nothing applied: the scene already has 
 
 Task Output shows why.
 
-## 12. Undo and redo
+## 13. Undo and redo
 Every edit of the open scene can be taken back. This covers adding or removing entities and
 components, every Inspector field and every Scene Settings field.
 
@@ -454,15 +548,15 @@ components, every Inspector field and every Scene Settings field.
 fields no game uses. A scene file with a key the format does not know (for example from a newer
 editor) does not open: Problems shows why, and the file is left untouched.
 
-## 13. Shortcuts
+## 14. Shortcuts
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+S` | Save the scene, or the focused map |
+| `Ctrl+S` | Save the scene, or the focused map or autotile table |
 | `Ctrl+Z` | Undo (outside text fields) |
 | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |
 | `F`, `Home` | Scene View: frame the selection; back to the camera start |
-| `B` `E` `R` `G` `I` `M` | Map tab: brush, eraser, rectangle, bucket, picker, select |
+| `B` `E` `R` `G` `I` `M` `T` | Map tab: brush, eraser, rectangle, bucket, picker, select, terrain |
 | `X`, `Y`, `Z` | Map tab: flip the brush horizontally, vertically; rotate it |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V`, `Delete` | Map tab: copy, cut, paste, delete the selection |
 | `Alt`+click | Map tab: pick the tile under the cursor |
@@ -476,7 +570,7 @@ editor) does not open: Problems shows why, and the file is left untouched.
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.
 
-## 14. Common mistakes
+## 15. Common mistakes
 - **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
   The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
   line shown in Scene Settings into your scene class.
@@ -509,10 +603,14 @@ File › Exit, the window's close button and `Alt+F4`.
   under the canvas says which. Select a tile layer in the Layers panel.
 - **A new map is not in the Scene Settings list.** The `assetManifest` task has not finished or
   failed; see Task Output, or run `./gradlew assetManifest -Pgame=<game>`.
+- **The Terrain brush does nothing.** The table is refused by the game (the Terrain section shows
+  why), no tileset is picked, or the layer cannot be painted. Fix the table in its Autotile tab.
+- **The terrain shows the wrong tiles.** The table's tileset is not the one its ids refer to. Pick
+  the right tileset in the Autotile tab header, or in the Terrain section.
 - **`Ctrl+Z` only removes a letter.** A text field still has focus, so the shortcut undoes typing in
   that field. Click an empty spot, or use Edit › Undo.
 
-## 15. When something breaks
+## 16. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
   without a map), component schema failures, wrong or unknown component fields, Scene View asset
   problems, maps that could not be opened or saved, and Play failures.

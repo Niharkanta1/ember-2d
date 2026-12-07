@@ -194,7 +194,7 @@ until the developer starts it.** Order: F-039 first, then F-038 (its schedules n
   - **I-1352 Asset browser and previews** — spec F-054 Draft (awaiting approval); atlas packing evaluated only.
   - **I-1353 Asset references and project health** — spec F-055 Draft (awaiting approval).
   - **I-1354 Map canvas: new maps and tilesets, layer order and parallax, TMX/TMJ editing with a round-trip gate** — done 2026-12-07 (F-056): Map tabs with the runtime map renderer, brush/eraser/rectangle/bucket/picker/select, tileset palette with `solid`/`oneWay`, Layers panel (order, render layer, parallax), Draw Order view, map properties and resize, New Map and New Tileset from Image, undo, atomic save, Open in Tiled; maps that fail the round-trip gate open read-only.
-  - **I-1355 Autotile rules and terrain brush** — spec F-057 Draft (awaiting approval).
+  - **I-1355 Autotile rules and terrain brush** — done 2026-12-07 (F-057): Autotile tabs for F-040 `*.autotile.json` (tileset per table remembered in the workspace file, mask pictures with missing/warning colours, tile and variant assignment with weights, `fill`, test pad, the runtime parser's problems), New Autotile Table (runs `assetManifest`), the Map tab's Terrain tool (`T`) and Layers › Re-autotile… (bitmask table or Wang set, equal to `TerrainPainter.autotile`); `tools/editor` now depends on `kit-procgen` (ARCHITECTURE.md rule 13).
 - **I-1360 Animation and visual-effects tools** — split into the tasks below (editor Phase F).
   - **I-1361 Animation workbench** — spec F-058 Draft, amended 2026-12-07 (awaiting approval; third in the delivery order).
   - **I-1362 Materials and shaders** — spec F-059 Draft (awaiting approval).

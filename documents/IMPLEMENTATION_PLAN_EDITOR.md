@@ -373,9 +373,13 @@ show no lost fields; invalid component values identify the file and field.
   warning, Open in Tiled (`tiled` on PATH or a path kept in the workspace file), exit and tab-close
   guards. Built-in demo maps are read-only. `map` now also uses `sceneview` (camera, preview
   renderer, parallax match) and `project` (preview resolution).
-- **I-1355 (spec F-057 Draft, awaiting approval; second in the delivery order):** autotile rule editor for F-040
-  `*.autotile.json` (validated by `TerrainPainter`), test pad, terrain brush with the runtime
-  painter.
+- **I-1355 (done 2026-12-07; F-057, expanded and approved 2026-12-07; second in the delivery order):**
+  autotile rule editor for F-040 `*.autotile.json` (validated by `TerrainPainter`), test pad,
+  terrain brush with the runtime painter. Package `dev.ember2d.editor.autotile` (table document,
+  mask rules, history, Autotile tab, New Autotile Table); in `map`, `TerrainBrush` (Terrain tool
+  `T`) and `Reautotile` (Layers › Re-autotile…, bitmask table or Wang set). The tileset of each
+  table is remembered in the workspace file. `map` now also uses `autotile`; `tools/editor` depends
+  on `kit-procgen` (ARCHITECTURE.md rule 13).
 
 **Gate:** create and edit a representative map, apply autotile rules, reopen it in Tiled, load it
 through Ember2D and verify tile positions, layers, animation and collision.
