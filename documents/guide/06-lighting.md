@@ -120,6 +120,9 @@ Occluders.fromMapObjects(lighting.occluders(), map, "occluders", 1);    // recta
 ```
 The cellar uses the first: its walls and four pillars become six outlines with 24 edges. Tiled objects may set
 `occluderMode` (`BEHIND`/`FULL`) and `occluderLayers` in their properties.
+Shadows from part of a tile (a thin pillar, a rock) come from an object layer read by `fromMapObjects`; see
+`08-tilesets-and-autotile.md` §3.2. Shapes drawn per tile in Tiled with class `occluder` are added by
+`Occluders.fromTileShapes(lighting.occluders(), map.shapes(), 1)` (F-067; §3.1 there).
 
 **Entities.** A `LightOccluder` component, with shape `BOX`, `POLYGON`, `POLYLINE` or `CIRCLE`, relative to the
 entity's position and rotation:

@@ -128,6 +128,7 @@ world.addSystem(new TopDownSystem(world, collision, input, events));
 - **Movement:** AI bodies move through the same `TopDownSystem` as the player, so they slide and take knockback the same way.
 - **Target:** the target is an entity (`target`) or a point. A prefab can't name the player, so the demo gives every enemy without a target the player.
 - **Paths without AI:** `PathPlanner.find(fromX, fromY, toX, toY, waypoints)` gives you paths for your own use.
+- **Half-tile obstacles:** `PathPlanner` takes any `TileGrid`. `new PathPlanner(map.navGrid(2, true))` uses a grid twice as fine as the map, with `nav` and `collision` shapes drawn on tiles in Tiled blocking it (F-067; `08-tilesets-and-autotile.md` §3.1).
 
 ## 6. Bullets and patterns
 ### Bullet types

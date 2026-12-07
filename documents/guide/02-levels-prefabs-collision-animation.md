@@ -97,6 +97,8 @@ camera.bounds = map.bounds(new Rectangle());                                // k
 ### Collision from tiles
 A cell is **solid** when a tile in it has the boolean property `solid` (or sits on a layer named `collision`), and **one-way** when a tile has `oneWay`. Set the properties once in the tileset (level 1: `maps/terrain.tsx`, grass and dirt solid, the thin planks one-way).
 
+Collision is per whole cell. For half blocks and thin walls, see `08-tilesets-and-autotile.md` §3.2 (a finer grid built from an object layer). Shapes drawn per tile in Tiled (§3.1 there) reach Box2D, lighting and path finding, but not this kinematic engine.
+
 ## 4. Components from data
 ### The component registry
 Every component that data can create is registered once, in the game's `ComponentSetup`:

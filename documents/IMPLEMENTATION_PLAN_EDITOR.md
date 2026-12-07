@@ -380,6 +380,12 @@ show no lost fields; invalid component values identify the file and field.
   `T`) and `Reautotile` (Layers › Re-autotile…, bitmask table or Wang set). The tileset of each
   table is remembered in the workspace file. `map` now also uses `autotile`; `tools/editor` depends
   on `kit-procgen` (ARCHITECTURE.md rule 13).
+- **I-1356 (F-067 approved 2026-12-07; runtime slices and `demo-tile-shapes` done 2026-12-07, editor slice pending):** per-tile collision, occluder and nav
+  shapes. Runtime slices first (`ember-core` `TileMap.shapes()`, `Occluders.fromTileShapes`,
+  `TileMap.navGrid(n)`; then `ember-box2d` `Box2dSystem.addTileShapes`); until then shapes are drawn in
+  Tiled's Tile Collision Editor. The editor slice adds a Tile Shapes mode to the Map tab's tileset palette
+  (rectangle, polygon, ellipse, use checkboxes, snapping) and View › Tile Shapes. Proposed order: after
+  I-1361.
 
 **Gate:** create and edit a representative map, apply autotile rules, reopen it in Tiled, load it
 through Ember2D and verify tile positions, layers, animation and collision.

@@ -271,6 +271,9 @@ they do in the game, as in the Scene View.
   as a block.
 - **Tile details.** The selected tile shows:
   - its `solid` and `oneWay` checkboxes, which are the tile properties the game reads (chapter 02);
+    collision is per whole cell. Partial shapes (slopes, half blocks, occluders, nav blockers) are
+    drawn per tile in Tiled's Tile Collision Editor and read by the game (`08-tilesets-and-autotile.md`
+    §3.1). A Tile Shapes mode in this palette is planned (spec F-067, editor slice);
   - its animation frames;
   - its other properties, read-only.
 - **Shared tilesets.** Ticking a flag changes the tileset file, so every map that uses the tileset
@@ -350,6 +353,9 @@ An autotile table (`tiles/<id>.autotile.json`, used by the procgen `autotile` st
 `06-procgen.md`) says which tile to draw for a terrain cell, given which of its neighbours are the
 same terrain. The editor sets these tables up, checks them with the game's own `TerrainPainter`, and
 paints with them.
+
+Which images and autotile layouts work, how they compare with Godot's autotiles and terrains, and
+a worked example for a 47-tile sheet, are in `08-tilesets-and-autotile.md`.
 
 ### The Autotile tab
 **Opening a table.**

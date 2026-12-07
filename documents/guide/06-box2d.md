@@ -38,6 +38,7 @@ physics.dispose();                            // destroys the Box2D world and ev
 ```
 - **Gravity:** units per second²; the Crates scene uses −20 for a snappier fall than Earth's −9.8.
 - **Tiles:** solid tiles become static boxes, one per run of solid cells in a row. One-way tiles become one-way fixtures (since F-033; joints, water, breakables and the body API are in chapter 07).
+- **Slopes and partial tiles:** `physics.addTileShapes(map.shapes())` adds the collision shapes drawn on tiles in Tiled's Tile Collision Editor: slopes, half blocks, round rocks, one-way lines (F-067; `08-tilesets-and-autotile.md` §3.1). Call it after `addTileGrid`.
 
 ## 5. Bodies
 A body is a `RigidBody` component next to a `Transform`. The system makes the Box2D body on the next fixed step, at the entity's position and rotation:

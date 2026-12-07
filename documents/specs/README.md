@@ -71,6 +71,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-064 | Editor audio panel | 7 | `tools/editor` | Draft (awaiting approval; I-1373) |
 | F-065 | Editor localisation tables | 7 | `tools/editor` | Draft (awaiting approval; I-1374) |
 | F-066 | Editor build and release manager | 7 | `tools/editor` | Draft (awaiting approval; I-1381) |
+| F-067 | Per-tile collision, occlusion and navigation shapes | 7 | `ember-core` (`tilemap`, `light`), `ember-box2d`, `tools/editor` | Ready (approved 2026-12-07; runtime slices done, editor slice pending; I-1356) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 
