@@ -42,10 +42,14 @@ implementation.
 - **Phase B shell:** I-1310 complete. The app has a File/View/Help menu, system UI font with
   DPI-aware scaling, and dockable Workspace, Scene, Inspector, Task Output and Problems panels
   that resize with the main viewport. Project and task workflows remain I-1320.
-- **Workspace management:** I-1320 in progress. Versioned recents, repository validation, demo
-  discovery, project creation through `newGame`, and a direct Gradle-wrapper task runner with
+- **Workspace management:** I-1320 complete. Versioned recents, repository validation, generated
+  game discovery, project creation through `newGame`, and a direct Gradle-wrapper task runner with
   bounded output/cancellation are implemented. The repository-root `run-editor.bat` launcher is
-  available on Windows. UI runtime smoke testing remains.
+  available on Windows. UI testing exposed that generated games such as `my-game` were omitted
+  because discovery and run validation only accepted `demo-*` names; both now accept valid game
+  names. After restarting and opening the persisted repository, the editor displayed `my-game`
+  alongside the 10 demos. The user also exercised editor shutdown during an active child task; its
+  final process state was not reported.
 - **Audit:** the editor is isolated in `tools/editor`, and no existing in-game devtools code was
   changed. `:tools:editor:classes`, `:tools:editor:run`, `:demos:demo-platformer:desktop:verifyReleaseClasspath`
   and `:ember-android:assembleRelease` pass. The Android release runtime and desktop demo release
@@ -57,7 +61,12 @@ implementation.
   desktop and build-tool dependencies. The IDE launch task could not resolve its bare
   `gradlew.bat` command; the repository-root `run-editor.bat` successfully launched the current
   build. A visual smoke check confirmed readable Segoe UI text and docked panels filling the
-  maximized work area; active-task shutdown still needs verification.
+  maximized work area. Opening the repository and launching a demo through the editor succeeded;
+  final task state was not observed in the UI. After the generated-game fix, reopening the saved
+  repository displayed `my-game` in the UI. `:tools:editor:test` passes 10 tests, including
+  generated-game discovery and run eligibility; `verifyModuleDependencies` passes for 64 projects.
+  Active-child shutdown was exercised by the user, but the child's final process state was not
+  reported.
 
 ## 2. Existing system
 
@@ -243,9 +252,19 @@ invalid metadata or a failed Gradle task.
 - Provide scene/entity navigation (a tree only where relationships are explicit), selection,
   property inspector, scene preview, play/stop and reload workflow.
 - Support creating/editing parallax layer entries and previewing their relative camera movement.
-- Add the ECS-oriented Scene/World and System Pipeline panels described above, initially
-  read-only for execution order. Show entity components and system-family matches using actual
-  engine data.
+- **I-1330 (implementation complete; manual smoke pending):** offline ECS scene document and
+  editable flat entity/component panels, as specified by F-042. Eight focused tests and the full
+  18-test editor suite pass. Do not imply parent/child relationships.
+- **I-1331 (code and automated checks complete; manual desktop smoke pending):** confirmed
+  close/discard and saved-scene deletion, plus safe deletion of `newGame`-generated projects to
+  the Recycle Bin. Preserve unmarked projects and unrelated `settings.gradle` entries (F-043).
+  The 26-test editor suite, module-dependency check, Android release build and game release
+  classpath check pass.
+- **I-1332 (code and automated checks complete; manual desktop smoke pending):** reorganize the shell to the approved workbench
+  layout (World panel, File/Scene menus and shortcuts, tabbed Task Output/Problems, games table,
+  status bar) and guard every exit path against discarding unsaved scene edits (F-044).
+- **I-1335 (deferred):** define explicit system metadata and add a read-only System Pipeline panel
+  for phase/order/family information.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an
   explicit apply action for the relevant field.
 - Keep custom game behavior in registered components/systems and existing code; do not serialize

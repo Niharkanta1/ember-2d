@@ -1,12 +1,18 @@
 package dev.ember2d.editor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class GradleTaskRunnerTest {
+
+    @TempDir
+    Path tempDirectory;
 
     @Test
     void buildsDirectJavaArgumentsWithoutShellInterpolation() {
@@ -30,5 +36,17 @@ class GradleTaskRunnerTest {
                 "-PgameName=my-game",
                 "-PgameTitle=King & Queen");
         assertThat(command).doesNotContain("cmd.exe");
+    }
+
+    @Test
+    void acceptsGeneratedGameNamesFromProjectInspection() {
+        ProjectInspector.GameProject game = new ProjectInspector.GameProject(
+                "my-game", tempDirectory.resolve("demos/my-game"));
+        ProjectInspector.Inspection project = new ProjectInspector.Inspection(
+                tempDirectory, true, List.of(), List.of(game));
+
+        assertThatThrownBy(() -> new GradleTaskRunner().runDesktop(project, game))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Gradle wrapper jar is missing");
     }
 }

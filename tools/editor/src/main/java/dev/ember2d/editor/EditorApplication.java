@@ -8,11 +8,19 @@ import imgui.ImFont;
 import imgui.ImFontConfig;
 import imgui.ImGui;
 import imgui.ImGuiIO;
+import imgui.ImGuiStyle;
 import imgui.ImGuiViewport;
+import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiConfigFlags;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiDir;
 import imgui.flag.ImGuiDockNodeFlags;
+import imgui.flag.ImGuiFocusedFlags;
+import imgui.flag.ImGuiKey;
+import imgui.flag.ImGuiStyleVar;
+import imgui.flag.ImGuiTableColumnFlags;
+import imgui.flag.ImGuiTableFlags;
+import imgui.flag.ImGuiWindowFlags;
 import imgui.gl3.ImGuiImplGl3;
 import imgui.glfw.ImGuiImplGlfw;
 import imgui.type.ImBoolean;
@@ -22,23 +30,54 @@ import dev.ember2d.tools.newgame.NewGame;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public final class EditorApplication implements ApplicationListener {
+
+    private static final String BASE_TITLE = "Ember2D Editor";
+    private static final String WORKSPACE_WINDOW = "Workspace";
+    private static final String WORLD_WINDOW = "World";
+    private static final String PROBLEMS_WINDOW_ID = "###Problems";
+    private static final int HOST_WINDOW_FLAGS = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoDocking
+            | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
+            | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNavFocus;
+    private static final int STATUS_BAR_FLAGS = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoDocking
+            | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoScrollbar
+            | ImGuiWindowFlags.NoNavFocus;
+    private static final float ACCENT_R = 0xF0 / 255f;
+    private static final float ACCENT_G = 0x7A / 255f;
+    private static final float ACCENT_B = 0x3A / 255f;
+    private static final float WARNING_R = 0xF2 / 255f;
+    private static final float WARNING_G = 0xC1 / 255f;
+    private static final float WARNING_B = 0x4E / 255f;
+    private static final float OK_R = 0x8F / 255f;
+    private static final float OK_G = 0xE0 / 255f;
+    private static final float OK_B = 0xAE / 255f;
 
     private final ImGuiImplGlfw glfw = new ImGuiImplGlfw();
     private final ImGuiImplGl3 gl3 = new ImGuiImplGl3();
     private final WorkspaceStore workspaceStore = new WorkspaceStore(WorkspaceStore.defaultFile());
     private final ProjectInspector projectInspector = new ProjectInspector();
     private final GradleTaskRunner taskRunner = new GradleTaskRunner();
+    private final GeneratedGameProjectManager generatedGameProjectManager = new GeneratedGameProjectManager();
+    private final EcsSceneDocumentStore ecsSceneStore = new EcsSceneDocumentStore();
     private final ImString projectRootInput = new ImString(System.getProperty("user.dir", "."), 2048);
     private final ImString gameNameInput = new ImString("my-game", 64);
     private final ImString gamePackageInput = new ImString("com.example.mygame", 128);
     private final ImString gameTitleInput = new ImString("My Game", 64);
+    private final ImString entityNameInput = new ImString(128);
+    private final ImString entityTagsInput = new ImString(512);
+    private final ImString componentTypeInput = new ImString(128);
+    private final ImString componentJsonInput = new ImString(8192);
     private final ImInt templateIndex = new ImInt();
+    private final ImString entityFilterInput = new ImString(256);
+    private final ExitGuard exitGuard = new ExitGuard();
     private final ImBoolean workspaceOpen = new ImBoolean(true);
+    private final ImBoolean worldOpen = new ImBoolean(true);
     private final ImBoolean sceneOpen = new ImBoolean(true);
     private final ImBoolean inspectorOpen = new ImBoolean(true);
     private final ImBoolean taskOutputOpen = new ImBoolean(true);
@@ -46,6 +85,18 @@ public final class EditorApplication implements ApplicationListener {
     private final ImBoolean aboutOpen = new ImBoolean(false);
     private WorkspaceStore.WorkspaceState workspaceState = WorkspaceStore.WorkspaceState.empty();
     private ProjectInspector.Inspection projectInspection;
+    private ProjectInspector.GameProject selectedEcsGame;
+    private Path activeSceneFile;
+    private EcsSceneDocument sceneDocument = EcsSceneDocument.empty();
+    private ProjectInspector.GameProject gamePendingDelete;
+    private String selectedEntityId;
+    private String selectedComponentType;
+    private String sceneProblem;
+    private String projectManagementProblem;
+    private ConfirmationAction pendingConfirmation = ConfirmationAction.NONE;
+    private boolean sceneDirty;
+    private boolean sceneFileExists;
+    private boolean confirmationPopupOpened;
     private String workspaceProblem;
     private String projectOpenProblem;
     private List<String> gameCreationProblems = List.of();
@@ -54,6 +105,19 @@ public final class EditorApplication implements ApplicationListener {
     private boolean glfwInitialized;
     private boolean gl3Initialized;
     private boolean dockLayoutInitialized;
+    private boolean resetLayoutRequested;
+    private boolean focusWorldRequested;
+    private boolean worldFocused;
+    private ProblemSummary problems = ProblemSummary.collect(List.of());
+    private String windowTitle = BASE_TITLE;
+
+    private enum ConfirmationAction {
+        NONE,
+        DISCARD_SCENE,
+        DELETE_SCENE,
+        DELETE_PROJECT,
+        EXIT
+    }
 
     @Override
     public void create() {
@@ -66,6 +130,7 @@ public final class EditorApplication implements ApplicationListener {
         io.setIniFilename(null);
         io.addConfigFlags(ImGuiConfigFlags.DockingEnable);
         configureFont(io);
+        applyTheme(ImGui.getStyle());
         glfw.init(graphics.getWindow().getWindowHandle(), true);
         glfwInitialized = true;
         gl3.init(null);
@@ -75,41 +140,116 @@ public final class EditorApplication implements ApplicationListener {
 
     @Override
     public void render() {
-        Gdx.gl.glClearColor(0.10f, 0.11f, 0.13f, 1f);
+        Gdx.gl.glClearColor(0.06f, 0.06f, 0.07f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
         gl3.newFrame();
         glfw.newFrame();
         ImGui.newFrame();
         refreshProjectAfterTask();
+        problems = collectProblems();
+        handleShortcuts();
         drawMenuBar();
         drawDockspace();
         drawWorkspace();
+        drawWorld();
         drawScene();
         drawInspector();
         drawTaskOutput();
         drawProblems();
+        drawStatusBar();
         drawAbout();
+        if (focusWorldRequested) {
+            ImGui.setWindowFocus(WORLD_WINDOW);
+            focusWorldRequested = false;
+        }
+        if (exitGuard.isConfirming() && pendingConfirmation == ConfirmationAction.NONE) {
+            openConfirmation(ConfirmationAction.EXIT);
+        }
+        drawActionConfirmation();
+        updateWindowTitle();
         ImGui.render();
         gl3.renderDrawData(ImGui.getDrawData());
+    }
+
+    /**
+     * Called by the window listener when the user closes the window (close button or Alt+F4).
+     * Returns {@code true} when the window may close; otherwise the save/discard/cancel prompt opens
+     * on the next frame (F-044).
+     */
+    boolean closeRequested() {
+        return exitGuard.requestExit(sceneDirty) == ExitGuard.Decision.ALLOW;
+    }
+
+    private void requestApplicationExit() {
+        if (closeRequested()) {
+            Gdx.app.exit();
+        }
+    }
+
+    private void handleShortcuts() {
+        if (pendingConfirmation != ConfirmationAction.NONE) {
+            return;
+        }
+        if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
+            if (selectedEcsGame != null && sceneDirty) {
+                saveEcsWorld();
+            }
+        }
+        if (worldFocused && selectedEntityId != null && !ImGui.getIO().getWantTextInput()
+                && ImGui.isKeyPressed(ImGuiKey.Delete, false)) {
+            removeSelectedEntity();
+        }
     }
 
     private void drawMenuBar() {
         if (!ImGui.beginMainMenuBar()) {
             return;
         }
+        boolean sceneOpenForEditing = selectedEcsGame != null;
         if (ImGui.beginMenu("File")) {
+            if (ImGui.menuItem("Open Repository...", "", false, !taskRunner.isRunning())) {
+                workspaceOpen.set(true);
+                ImGui.setWindowFocus(WORKSPACE_WINDOW);
+            }
+            ImGui.separator();
+            if (ImGui.menuItem("Save Scene", "Ctrl+S", false, sceneOpenForEditing && sceneDirty)) {
+                saveEcsWorld();
+            }
+            if (ImGui.menuItem("Close Scene", "", false, sceneOpenForEditing)) {
+                requestCloseScene();
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Exit", "Alt+F4", false, true)) {
-                Gdx.app.exit();
+                requestApplicationExit();
+            }
+            ImGui.endMenu();
+        }
+        if (ImGui.beginMenu("Scene")) {
+            if (ImGui.menuItem("Add Entity", "", false, sceneOpenForEditing)) {
+                addSceneEntity();
+            }
+            if (ImGui.menuItem("Remove Selected Entity", "Delete", false,
+                    sceneOpenForEditing && selectedEntityId != null)) {
+                removeSelectedEntity();
+            }
+            ImGui.separator();
+            if (ImGui.menuItem("Delete Saved Scene...", "", false, sceneOpenForEditing && sceneFileExists)) {
+                requestDeleteScene();
             }
             ImGui.endMenu();
         }
         if (ImGui.beginMenu("View")) {
             ImGui.menuItem("Workspace", "", workspaceOpen);
+            ImGui.menuItem("World", "", worldOpen);
             ImGui.menuItem("Scene", "", sceneOpen);
             ImGui.menuItem("Inspector", "", inspectorOpen);
             ImGui.menuItem("Task Output", "", taskOutputOpen);
             ImGui.menuItem("Problems", "", problemsOpen);
+            ImGui.separator();
+            if (ImGui.menuItem("Reset Layout")) {
+                resetLayoutRequested = true;
+            }
             ImGui.endMenu();
         }
         if (ImGui.beginMenu("Help")) {
@@ -121,82 +261,205 @@ public final class EditorApplication implements ApplicationListener {
 
     private void drawDockspace() {
         ImGuiViewport viewport = ImGui.getMainViewport();
-        int dockspaceId = ImGui.dockSpaceOverViewport(0, viewport, ImGuiDockNodeFlags.None);
-        if (dockLayoutInitialized) {
+        float statusBarHeight = ImGui.getFrameHeight();
+        float hostX = viewport.getWorkPosX();
+        float hostY = viewport.getWorkPosY();
+        float hostWidth = viewport.getWorkSizeX();
+        float hostHeight = Math.max(1f, viewport.getWorkSizeY() - statusBarHeight);
+
+        ImGui.setNextWindowPos(hostX, hostY);
+        ImGui.setNextWindowSize(hostWidth, hostHeight);
+        ImGui.setNextWindowViewport(viewport.getID());
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0f, 0f);
+        ImGui.begin("##EditorDockHost", HOST_WINDOW_FLAGS);
+        ImGui.popStyleVar(3);
+        int dockspaceId = ImGui.getID("EditorDockspace");
+        ImGui.dockSpace(dockspaceId, 0f, 0f, ImGuiDockNodeFlags.None);
+        ImGui.end();
+
+        if (dockLayoutInitialized && !resetLayoutRequested) {
             return;
         }
-
+        if (resetLayoutRequested) {
+            workspaceOpen.set(true);
+            worldOpen.set(true);
+            sceneOpen.set(true);
+            inspectorOpen.set(true);
+            taskOutputOpen.set(true);
+            problemsOpen.set(true);
+        }
         imgui.internal.ImGui.dockBuilderRemoveNodeChildNodes(dockspaceId);
-        imgui.internal.ImGui.dockBuilderSetNodePos(dockspaceId, viewport.getWorkPosX(), viewport.getWorkPosY());
-        imgui.internal.ImGui.dockBuilderSetNodeSize(dockspaceId, viewport.getWorkSizeX(), viewport.getWorkSizeY());
+        imgui.internal.ImGui.dockBuilderSetNodePos(dockspaceId, hostX, hostY);
+        imgui.internal.ImGui.dockBuilderSetNodeSize(dockspaceId, hostWidth, hostHeight);
 
-        ImInt workspaceNode = new ImInt();
+        ImInt leftNode = new ImInt();
         ImInt mainNode = new ImInt();
         imgui.internal.ImGui.dockBuilderSplitNode(
-                dockspaceId, ImGuiDir.Left, 0.22f, workspaceNode, mainNode);
+                dockspaceId, ImGuiDir.Left, 0.22f, leftNode, mainNode);
 
         ImInt inspectorNode = new ImInt();
         ImInt centerNode = new ImInt();
         imgui.internal.ImGui.dockBuilderSplitNode(
-                mainNode.get(), ImGuiDir.Right, 0.24f, inspectorNode, centerNode);
+                mainNode.get(), ImGuiDir.Right, 0.26f, inspectorNode, centerNode);
 
         ImInt bottomNode = new ImInt();
         ImInt sceneNode = new ImInt();
         imgui.internal.ImGui.dockBuilderSplitNode(
-                centerNode.get(), ImGuiDir.Down, 0.28f, bottomNode, sceneNode);
+                centerNode.get(), ImGuiDir.Down, 0.30f, bottomNode, sceneNode);
 
-        ImInt problemsNode = new ImInt();
-        ImInt taskOutputNode = new ImInt();
-        imgui.internal.ImGui.dockBuilderSplitNode(
-                bottomNode.get(), ImGuiDir.Right, 0.40f, problemsNode, taskOutputNode);
-
-        imgui.internal.ImGui.dockBuilderDockWindow("Workspace", workspaceNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(WORKSPACE_WINDOW, leftNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(WORLD_WINDOW, leftNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Scene", sceneNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Inspector", inspectorNode.get());
-        imgui.internal.ImGui.dockBuilderDockWindow("Task Output", taskOutputNode.get());
-        imgui.internal.ImGui.dockBuilderDockWindow("Problems", problemsNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow("Task Output", bottomNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(PROBLEMS_WINDOW_ID, bottomNode.get());
         imgui.internal.ImGui.dockBuilderFinish(dockspaceId);
         dockLayoutInitialized = true;
+        resetLayoutRequested = false;
+        if (selectedEcsGame != null) {
+            focusWorldRequested = true;
+        }
     }
 
     private void drawWorkspace() {
         if (!workspaceOpen.get()) {
             return;
         }
-        if (ImGui.begin("Workspace", workspaceOpen)) {
+        if (ImGui.begin(WORKSPACE_WINDOW, workspaceOpen)) {
+            ImGui.setNextItemWidth(-1f);
             ImGui.inputTextWithHint("##projectRoot", "Path to Ember2D repository", projectRootInput);
-            if (!taskRunner.isRunning() && ImGui.button("Open Project")) {
+            ImGui.beginDisabled(taskRunner.isRunning());
+            if (ImGui.button("Open Repository")) {
                 openProject(projectRootInput.get());
             }
+            ImGui.endDisabled();
             ImGui.separator();
             ImGui.text("Recent Projects");
             if (workspaceState.recentProjects().isEmpty()) {
                 ImGui.textDisabled("No recent projects.");
-            } else if (!taskRunner.isRunning()) {
+            } else {
+                ImGui.beginDisabled(taskRunner.isRunning());
                 for (WorkspaceStore.RecentProject project : workspaceState.recentProjects()) {
-                    if (ImGui.selectable(project.displayName() + "##" + project.root())) {
+                    if (ImGui.selectable(project.displayName() + "##" + project.root(), false)) {
                         openProject(project.root().toString());
                     }
-                    ImGui.sameLine();
-                    if (ImGui.button("Remove##" + project.root())) {
-                        removeRecentProject(project.root());
+                    ImGui.setItemTooltip(project.root() + "\nRight-click to remove from recents.");
+                    if (ImGui.beginPopupContextItem("recent-actions##" + project.root())) {
+                        if (ImGui.menuItem("Remove from Recents")) {
+                            removeRecentProject(project.root());
+                        }
+                        ImGui.endPopup();
                     }
                 }
+                ImGui.endDisabled();
             }
             if (projectInspection != null && projectInspection.supported()) {
                 ImGui.separator();
-                ImGui.text("Open Repository");
-                ImGui.text(projectInspection.root().toString());
-                ImGui.text("Games: " + projectInspection.games().size());
-                for (ProjectInspector.GameProject game : projectInspection.games()) {
-                    ImGui.text(game.name());
-                    ImGui.sameLine();
-                    if (!taskRunner.isRunning() && ImGui.button("Run##" + game.name())) {
-                        runDesktopGame(game);
-                    }
-                }
+                ImGui.text("Games");
+                ImGui.sameLine();
+                ImGui.textDisabled(projectInspection.games().size() + " in " + projectInspection.root());
+                drawGamesTable();
                 drawCreateGameForm();
             }
+        }
+        ImGui.end();
+    }
+
+    private void drawGamesTable() {
+        // One column so the table stays readable in the narrow left dock: name and kind on the
+        // first line, actions on the second.
+        if (!ImGui.beginTable("##games", 1, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg)) {
+            return;
+        }
+        ImGui.tableSetupColumn("Game", ImGuiTableColumnFlags.WidthStretch);
+        for (ProjectInspector.GameProject game : projectInspection.games()) {
+            ImGui.tableNextRow();
+            ImGui.tableSetColumnIndex(0);
+            boolean open = selectedEcsGame != null && selectedEcsGame.root().equals(game.root());
+            if (open) {
+                ImGui.textColored(ACCENT_R, ACCENT_G, ACCENT_B, 1f, game.name());
+            } else {
+                ImGui.text(game.name());
+            }
+            ImGui.sameLine();
+            ImGui.textDisabled(game.generatedByNewGame() ? "generated" : "built-in demo");
+            ImGui.beginDisabled(taskRunner.isRunning());
+            if (ImGui.button("Run##" + game.name())) {
+                runDesktopGame(game);
+            }
+            ImGui.sameLine();
+            if (ImGui.button("Open ECS World##" + game.name())) {
+                openEcsWorld(game);
+            }
+            if (game.generatedByNewGame()) {
+                ImGui.sameLine();
+                String popupId = "game-actions##" + game.name();
+                if (ImGui.button("...##more-" + game.name())) {
+                    ImGui.openPopup(popupId);
+                }
+                ImGui.setItemTooltip("More actions");
+                if (ImGui.beginPopup(popupId)) {
+                    if (ImGui.menuItem("Move to Recycle Bin...")) {
+                        requestDeleteProject(game);
+                    }
+                    ImGui.endPopup();
+                }
+            }
+            ImGui.endDisabled();
+        }
+        ImGui.endTable();
+    }
+
+    private void drawWorld() {
+        if (!worldOpen.get()) {
+            worldFocused = false;
+            return;
+        }
+        if (ImGui.begin(WORLD_WINDOW, worldOpen)) {
+            worldFocused = ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+            if (selectedEcsGame == null) {
+                ImGui.text("No ECS World open.");
+                ImGui.textDisabled("Choose Open ECS World beside a game in the Workspace panel.");
+            } else {
+                ImGui.setNextItemWidth(-1f);
+                ImGui.inputTextWithHint("##entityFilter", "Filter: name, ID or tag:<text>", entityFilterInput);
+                if (ImGui.button("Add Entity")) {
+                    addSceneEntity();
+                }
+                ImGui.sameLine();
+                ImGui.beginDisabled(selectedEntityId == null);
+                if (ImGui.button("Remove Entity")) {
+                    removeSelectedEntity();
+                }
+                ImGui.endDisabled();
+                ImGui.sameLine();
+                ImGui.textDisabled(sceneDocument.entities().size() + " entities");
+                ImGui.separator();
+                List<EcsSceneDocument.EntityDocument> visible =
+                        EntityFilter.apply(sceneDocument, entityFilterInput.get());
+                if (visible.isEmpty()) {
+                    ImGui.textDisabled(sceneDocument.entities().isEmpty()
+                            ? "No entities yet. Use Add Entity."
+                            : "No matching entities.");
+                }
+                if (ImGui.beginChild("##entities")) {
+                    for (EcsSceneDocument.EntityDocument entity : visible) {
+                        boolean selected = entity.id().equals(selectedEntityId);
+                        int componentCount = entity.components().size();
+                        String label = entity.name() + "   [" + componentCount
+                                + (componentCount == 1 ? " component]" : " components]");
+                        if (ImGui.selectable(label + "##" + entity.id(), selected)) {
+                            selectEntity(entity.id());
+                        }
+                    }
+                }
+                ImGui.endChild();
+                ImGui.textDisabled("Flat ECS list: entities have no parent/child relationship.");
+            }
+        } else {
+            worldFocused = false;
         }
         ImGui.end();
     }
@@ -205,25 +468,83 @@ public final class EditorApplication implements ApplicationListener {
         if (!sceneOpen.get()) {
             return;
         }
-        if (ImGui.begin("Scene")) {
+        if (ImGui.begin("Scene", sceneOpen)) {
             if (projectInspection == null || !projectInspection.supported()) {
                 ImGui.text("No project open.");
-                ImGui.textDisabled("Open an Ember2D repository to browse its projects.");
+                ImGui.textDisabled("Open an Ember2D repository in the Workspace panel.");
+            } else if (selectedEcsGame == null) {
+                ImGui.text("No ECS World open.");
+                ImGui.textDisabled("Choose Open ECS World beside a game in the Workspace panel.");
             } else {
-                ImGui.text("Scene and entity editing is not available yet.");
-                ImGui.textDisabled("The repository is open; scene workflows are scheduled for a later task.");
+                ImGui.text("ECS World: " + selectedEcsGame.name());
+                ImGui.textDisabled(activeSceneFile.toString());
+                ImGui.text(sceneDocument.entities().size() + " entities");
+                ImGui.sameLine(0f, 24f);
+                drawSceneState();
+                ImGui.separator();
+                ImGui.textWrapped("The scene preview will appear here in a later task (I-1340). "
+                        + "Edit entities in the World panel and components in the Inspector. "
+                        + "Save, close and delete are in the File and Scene menus.");
             }
         }
         ImGui.end();
+    }
+
+    private void drawSceneState() {
+        if (selectedEcsGame == null) {
+            ImGui.textDisabled("No scene open");
+        } else if (sceneDirty) {
+            ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Unsaved changes (Ctrl+S to save)");
+        } else if (sceneFileExists) {
+            ImGui.textColored(OK_R, OK_G, OK_B, 1f, "Saved");
+        } else {
+            ImGui.textDisabled("Not saved yet");
+        }
     }
 
     private void drawInspector() {
         if (!inspectorOpen.get()) {
             return;
         }
-        if (ImGui.begin("Inspector")) {
-            ImGui.text("No entity selected.");
-            ImGui.textDisabled("Select an entity to inspect its components.");
+        if (ImGui.begin("Inspector", inspectorOpen)) {
+            EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
+            if (selectedEcsGame == null) {
+                ImGui.text("No ECS World open.");
+            } else if (entity == null) {
+                ImGui.text("No entity selected.");
+                ImGui.textDisabled("Select an entity in the World panel.");
+            } else {
+                ImGui.text("Entity");
+                if (ImGui.inputText("Name", entityNameInput)) {
+                    updateSelectedEntityMetadata();
+                }
+                if (ImGui.inputText("Tags (comma-separated)", entityTagsInput)) {
+                    updateSelectedEntityMetadata();
+                }
+                ImGui.separator();
+                ImGui.text("Components");
+                for (String componentType : entity.components().keySet()) {
+                    if (ImGui.selectable(componentType + "##component-" + componentType,
+                            componentType.equals(selectedComponentType))) {
+                        selectComponent(componentType);
+                    }
+                }
+                ImGui.inputTextWithHint("##newComponentType", "Component identifier", componentTypeInput);
+                ImGui.sameLine();
+                if (ImGui.button("Add Component")) {
+                    addSelectedComponent();
+                }
+                if (selectedComponentType != null && entity.components().containsKey(selectedComponentType)) {
+                    ImGui.separator();
+                    ImGui.text(selectedComponentType + " JSON");
+                    if (ImGui.inputTextMultiline("##componentJson", componentJsonInput, -1f, 220f)) {
+                        updateSelectedComponentJson();
+                    }
+                    if (ImGui.button("Remove Component")) {
+                        removeSelectedComponent();
+                    }
+                }
+            }
         }
         ImGui.end();
     }
@@ -232,7 +553,7 @@ public final class EditorApplication implements ApplicationListener {
         if (!taskOutputOpen.get()) {
             return;
         }
-        if (ImGui.begin("Task Output")) {
+        if (ImGui.begin("Task Output", taskOutputOpen)) {
             ImGui.text(taskRunner.status());
             if (taskRunner.isRunning() && ImGui.button("Cancel Task")) {
                 taskRunner.cancel();
@@ -248,35 +569,326 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.end();
     }
 
+    private ProblemSummary collectProblems() {
+        List<String> candidates = new ArrayList<>();
+        if (workspaceProblem != null) {
+            candidates.add("Workspace state error (" + workspaceStore.file() + "): " + workspaceProblem);
+        }
+        if (projectOpenProblem != null) {
+            candidates.add("Project: " + projectOpenProblem);
+        }
+        if (sceneProblem != null) {
+            candidates.add("ECS World: " + sceneProblem);
+        }
+        if (projectManagementProblem != null) {
+            candidates.add("Project management: " + projectManagementProblem);
+        }
+        candidates.addAll(gameCreationProblems);
+        if (projectInspection != null && !projectInspection.supported()) {
+            candidates.addAll(projectInspection.problems());
+        }
+        return ProblemSummary.collect(candidates);
+    }
+
     private void drawProblems() {
         if (!problemsOpen.get()) {
             return;
         }
-        if (ImGui.begin("Problems")) {
-            if (workspaceProblem != null) {
-                ImGui.text("Workspace state has an error.");
-                ImGui.text(workspaceStore.file().toString());
-                ImGui.textDisabled(workspaceProblem);
+        if (ImGui.begin("Problems (" + problems.count() + ")" + PROBLEMS_WINDOW_ID, problemsOpen)) {
+            for (String problem : problems.messages()) {
+                ImGui.bullet();
+                ImGui.sameLine();
+                ImGui.textWrapped(problem);
             }
-            if (projectOpenProblem != null) {
-                ImGui.text("Project open failed.");
-                ImGui.textDisabled(projectOpenProblem);
-            }
-            for (String problem : gameCreationProblems) {
-                ImGui.bulletText(problem);
-            }
-            if (projectInspection != null && !projectInspection.supported()) {
-                for (String problem : projectInspection.problems()) {
-                    ImGui.bulletText(problem);
+            if (problems.count() == 0) {
+                if (projectInspection == null) {
+                    ImGui.text("No project open.");
+                    ImGui.textDisabled("Project validation is unavailable.");
+                } else {
+                    ImGui.text("No problems. Project root validated.");
                 }
-            } else if (projectInspection == null && workspaceProblem == null && projectOpenProblem == null) {
-                ImGui.text("No project open.");
-                ImGui.textDisabled("Project validation is unavailable.");
-            } else if (projectInspection != null && projectInspection.supported() && projectOpenProblem == null) {
-                ImGui.text("Project root validated.");
             }
         }
         ImGui.end();
+    }
+
+    private void drawStatusBar() {
+        ImGuiViewport viewport = ImGui.getMainViewport();
+        float height = ImGui.getFrameHeight();
+        ImGui.setNextWindowPos(viewport.getWorkPosX(), viewport.getWorkPosY() + viewport.getWorkSizeY() - height);
+        ImGui.setNextWindowSize(viewport.getWorkSizeX(), height);
+        ImGui.setNextWindowViewport(viewport.getID());
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 10f, ImGui.getStyle().getFramePaddingY());
+        if (ImGui.begin("##EditorStatusBar", STATUS_BAR_FLAGS)) {
+            drawSceneState();
+            ImGui.sameLine(0f, 24f);
+            int count = problems.count();
+            if (count == 0) {
+                ImGui.textDisabled("0 problems");
+            } else {
+                ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f,
+                        count == 1 ? "1 problem" : count + " problems");
+            }
+            ImGui.sameLine(0f, 24f);
+            ImGui.textDisabled("Task: " + taskRunner.status());
+        }
+        ImGui.end();
+        ImGui.popStyleVar(3);
+    }
+
+    private void updateWindowTitle() {
+        String title = selectedEcsGame == null || activeSceneFile == null
+                ? BASE_TITLE
+                : BASE_TITLE + " - " + selectedEcsGame.name() + "/" + activeSceneFile.getFileName()
+                        + (sceneDirty ? " *" : "");
+        if (!title.equals(windowTitle)) {
+            Gdx.graphics.setTitle(title);
+            windowTitle = title;
+        }
+    }
+
+    private void drawActionConfirmation() {
+        if (pendingConfirmation == ConfirmationAction.NONE) {
+            return;
+        }
+        if (!confirmationPopupOpened) {
+            ImGui.openPopup("Confirm Editor Action");
+            confirmationPopupOpened = true;
+        }
+        if (!ImGui.beginPopupModal("Confirm Editor Action")) {
+            return;
+        }
+
+        switch (pendingConfirmation) {
+            case DISCARD_SCENE -> {
+                ImGui.text("Discard unsaved ECS World changes?");
+                ImGui.text("The last saved scene file will remain unchanged.");
+                if (ImGui.button("Discard Changes")) {
+                    clearEcsWorld();
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Keep Open")) {
+                    finishConfirmation();
+                }
+            }
+            case DELETE_SCENE -> {
+                ImGui.text("Delete the saved ECS scene file? This cannot be undone.");
+                ImGui.text(activeSceneFile == null ? "" : activeSceneFile.toString());
+                if (sceneDirty) {
+                    ImGui.text("Unsaved in-memory edits will also be discarded.");
+                }
+                if (ImGui.button("Delete Scene")) {
+                    deleteActiveScene();
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
+            case DELETE_PROJECT -> {
+                ImGui.text("Move this generated project to the Recycle Bin?");
+                ImGui.text("Its generated entries will be removed from settings.gradle.");
+                ImGui.text(gamePendingDelete == null ? "" : gamePendingDelete.root().toString());
+                if (ImGui.button("Move to Recycle Bin")) {
+                    deletePendingProject();
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
+            case EXIT -> {
+                ImGui.text("The ECS World has unsaved changes.");
+                ImGui.text(activeSceneFile == null ? "" : activeSceneFile.toString());
+                if (ImGui.button("Save and Exit")) {
+                    saveEcsWorld();
+                    finishConfirmation();
+                    if (sceneDirty) {
+                        exitGuard.saveFailed();
+                    } else {
+                        exitGuard.saveSucceeded();
+                        Gdx.app.exit();
+                    }
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Exit")) {
+                    exitGuard.discardConfirmed();
+                    finishConfirmation();
+                    Gdx.app.exit();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    exitGuard.cancel();
+                    finishConfirmation();
+                }
+            }
+            case NONE -> finishConfirmation();
+        }
+        ImGui.endPopup();
+    }
+
+    private static void applyTheme(ImGuiStyle style) {
+        style.setWindowRounding(6f);
+        style.setChildRounding(6f);
+        style.setPopupRounding(6f);
+        style.setFrameRounding(5f);
+        style.setGrabRounding(5f);
+        style.setScrollbarRounding(6f);
+        style.setTabRounding(5f);
+        style.setWindowBorderSize(1f);
+        style.setFrameBorderSize(1f);
+        style.setTabBorderSize(0f);
+        style.setWindowPadding(10f, 10f);
+        style.setFramePadding(8f, 5f);
+        style.setItemSpacing(8f, 6f);
+
+        setColor(style, ImGuiCol.Text, 0xE6E7EA, 1f);
+        setColor(style, ImGuiCol.TextDisabled, 0xA3A8B0, 1f);
+        setColor(style, ImGuiCol.WindowBg, 0x17191D, 1f);
+        setColor(style, ImGuiCol.ChildBg, 0x17191D, 0f);
+        setColor(style, ImGuiCol.PopupBg, 0x1A1C20, 0.98f);
+        setColor(style, ImGuiCol.Border, 0x262930, 1f);
+        setColor(style, ImGuiCol.BorderShadow, 0x000000, 0f);
+        setColor(style, ImGuiCol.FrameBg, 0x0F1013, 1f);
+        setColor(style, ImGuiCol.FrameBgHovered, 0x1F2227, 1f);
+        setColor(style, ImGuiCol.FrameBgActive, 0x22252B, 1f);
+        setColor(style, ImGuiCol.TitleBg, 0x131417, 1f);
+        setColor(style, ImGuiCol.TitleBgActive, 0x131417, 1f);
+        setColor(style, ImGuiCol.TitleBgCollapsed, 0x131417, 1f);
+        setColor(style, ImGuiCol.MenuBarBg, 0x0B0C0E, 1f);
+        setColor(style, ImGuiCol.ScrollbarBg, 0x131417, 1f);
+        setColor(style, ImGuiCol.ScrollbarGrab, 0x30343B, 1f);
+        setColor(style, ImGuiCol.ScrollbarGrabHovered, 0x3A3F47, 1f);
+        setColor(style, ImGuiCol.ScrollbarGrabActive, 0x5A3520, 1f);
+        setColor(style, ImGuiCol.CheckMark, 0xF07A3A, 1f);
+        setColor(style, ImGuiCol.SliderGrab, 0xF07A3A, 1f);
+        setColor(style, ImGuiCol.SliderGrabActive, 0xFFB089, 1f);
+        setColor(style, ImGuiCol.Button, 0x22252B, 1f);
+        setColor(style, ImGuiCol.ButtonHovered, 0x2C3037, 1f);
+        setColor(style, ImGuiCol.ButtonActive, 0x5A3520, 1f);
+        setColor(style, ImGuiCol.Header, 0x2A1C14, 1f);
+        setColor(style, ImGuiCol.HeaderHovered, 0x1F2227, 1f);
+        setColor(style, ImGuiCol.HeaderActive, 0x3A2418, 1f);
+        setColor(style, ImGuiCol.Separator, 0x262930, 1f);
+        setColor(style, ImGuiCol.SeparatorHovered, 0xF07A3A, 0.6f);
+        setColor(style, ImGuiCol.SeparatorActive, 0xF07A3A, 1f);
+        setColor(style, ImGuiCol.ResizeGrip, 0x30343B, 0.5f);
+        setColor(style, ImGuiCol.ResizeGripHovered, 0xF07A3A, 0.6f);
+        setColor(style, ImGuiCol.ResizeGripActive, 0xF07A3A, 1f);
+        setColor(style, ImGuiCol.Tab, 0x131417, 1f);
+        setColor(style, ImGuiCol.TabHovered, 0x2A1C14, 1f);
+        setColor(style, ImGuiCol.TabSelected, 0x17191D, 1f);
+        setColor(style, ImGuiCol.TabSelectedOverline, 0xF07A3A, 1f);
+        setColor(style, ImGuiCol.TabDimmed, 0x131417, 1f);
+        setColor(style, ImGuiCol.TabDimmedSelected, 0x17191D, 1f);
+        setColor(style, ImGuiCol.TabDimmedSelectedOverline, 0x5A3520, 1f);
+        setColor(style, ImGuiCol.DockingPreview, 0xF07A3A, 0.5f);
+        setColor(style, ImGuiCol.DockingEmptyBg, 0x0F1013, 1f);
+        setColor(style, ImGuiCol.TableHeaderBg, 0x1F2227, 1f);
+        setColor(style, ImGuiCol.TableBorderStrong, 0x30343B, 1f);
+        setColor(style, ImGuiCol.TableBorderLight, 0x22252B, 1f);
+        setColor(style, ImGuiCol.TableRowBg, 0x000000, 0f);
+        setColor(style, ImGuiCol.TableRowBgAlt, 0x1B1D22, 1f);
+        setColor(style, ImGuiCol.TextSelectedBg, 0xF07A3A, 0.35f);
+        setColor(style, ImGuiCol.ModalWindowDimBg, 0x000000, 0.55f);
+    }
+
+    private static void setColor(ImGuiStyle style, int color, int rgb, float alpha) {
+        style.setColor(color, ((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
+    }
+
+    private void requestCloseScene() {
+        if (selectedEcsGame == null) {
+            return;
+        }
+        if (sceneDirty) {
+            openConfirmation(ConfirmationAction.DISCARD_SCENE);
+        } else {
+            clearEcsWorld();
+        }
+    }
+
+    private void requestDeleteScene() {
+        if (activeSceneFile == null || !sceneFileExists) {
+            return;
+        }
+        openConfirmation(ConfirmationAction.DELETE_SCENE);
+    }
+
+    private void requestDeleteProject(ProjectInspector.GameProject game) {
+        projectManagementProblem = null;
+        if (taskRunner.isRunning()) {
+            projectManagementProblem = "Stop the active Gradle task before deleting a project.";
+            return;
+        }
+        if (selectedEcsGame != null && selectedEcsGame.root().equals(game.root())) {
+            projectManagementProblem = sceneDirty
+                    ? "Close or save the dirty ECS World before deleting this project."
+                    : "Close the ECS World before deleting this project.";
+            return;
+        }
+        gamePendingDelete = game;
+        openConfirmation(ConfirmationAction.DELETE_PROJECT);
+    }
+
+    private void openConfirmation(ConfirmationAction action) {
+        pendingConfirmation = action;
+        confirmationPopupOpened = false;
+    }
+
+    private void finishConfirmation() {
+        ImGui.closeCurrentPopup();
+        pendingConfirmation = ConfirmationAction.NONE;
+        gamePendingDelete = null;
+        confirmationPopupOpened = false;
+    }
+
+    private void deleteActiveScene() {
+        if (activeSceneFile == null) {
+            return;
+        }
+        try {
+            ecsSceneStore.delete(activeSceneFile);
+            clearEcsWorld();
+        } catch (IOException e) {
+            sceneProblem = "Could not delete " + activeSceneFile + ": " + e.getMessage();
+        }
+    }
+
+    private void deletePendingProject() {
+        if (gamePendingDelete == null || projectInspection == null) {
+            return;
+        }
+        ProjectInspector.GameProject game = gamePendingDelete;
+        Path repositoryRoot = projectInspection.root();
+        try {
+            generatedGameProjectManager.delete(projectInspection, game);
+        } catch (IOException | IllegalArgumentException e) {
+            projectManagementProblem = describeProjectFailure(e);
+            return;
+        }
+        if (selectedEcsGame != null && selectedEcsGame.root().equals(game.root())) {
+            clearEcsWorld();
+        }
+        try {
+            projectInspection = projectInspector.inspect(repositoryRoot);
+        } catch (IOException e) {
+            projectManagementProblem = "Project moved to the Recycle Bin, but game discovery failed: "
+                    + e.getMessage();
+        }
+    }
+
+    private String describeProjectFailure(Exception failure) {
+        StringBuilder message = new StringBuilder(failure.getMessage());
+        for (Throwable suppressed : failure.getSuppressed()) {
+            message.append(" Settings rollback also failed: ").append(suppressed.getMessage());
+        }
+        return message.toString();
     }
 
     private void drawCreateGameForm() {
@@ -289,6 +901,173 @@ public final class EditorApplication implements ApplicationListener {
         if (!taskRunner.isRunning() && ImGui.button("Create Game")) {
             createGame();
         }
+    }
+
+    private void openEcsWorld(ProjectInspector.GameProject game) {
+        Path sceneFile = EcsSceneDocumentStore.fileFor(game);
+        if (sceneDirty) {
+            sceneProblem = sceneFile.equals(activeSceneFile)
+                    ? "Save the current ECS World before reloading it."
+                    : "Save the current ECS World before switching games.";
+            return;
+        }
+        try {
+            EcsSceneDocument loaded = ecsSceneStore.load(sceneFile);
+            selectedEcsGame = game;
+            activeSceneFile = sceneFile;
+            sceneDocument = loaded;
+            sceneFileExists = Files.isRegularFile(sceneFile, LinkOption.NOFOLLOW_LINKS);
+            selectedEntityId = null;
+            selectedComponentType = null;
+            sceneDirty = false;
+            sceneProblem = null;
+            entityFilterInput.set("");
+            worldOpen.set(true);
+            focusWorldRequested = true;
+        } catch (IOException e) {
+            if (sceneFile.equals(activeSceneFile)) {
+                clearEcsWorld();
+            }
+            sceneProblem = "Could not open " + sceneFile + ": " + e.getMessage();
+        }
+    }
+
+    private void saveEcsWorld() {
+        if (activeSceneFile == null) {
+            return;
+        }
+        try {
+            ecsSceneStore.save(activeSceneFile, sceneDocument);
+            sceneDirty = false;
+            sceneFileExists = true;
+            sceneProblem = null;
+        } catch (IOException e) {
+            sceneProblem = "Could not save " + activeSceneFile + ": " + e.getMessage();
+        }
+    }
+
+    private void addSceneEntity() {
+        sceneDocument = sceneDocument.addEntity();
+        selectedEntityId = sceneDocument.entities().get(sceneDocument.entities().size() - 1).id();
+        selectedComponentType = null;
+        entityNameInput.set("Entity");
+        entityTagsInput.set("");
+        componentTypeInput.set("");
+        componentJsonInput.set("");
+        sceneDirty = true;
+        sceneProblem = null;
+    }
+
+    private void clearEcsWorld() {
+        selectedEcsGame = null;
+        activeSceneFile = null;
+        sceneDocument = EcsSceneDocument.empty();
+        selectedEntityId = null;
+        selectedComponentType = null;
+        sceneDirty = false;
+        sceneFileExists = false;
+        sceneProblem = null;
+    }
+
+    private void removeSelectedEntity() {
+        if (selectedEntityId == null) {
+            return;
+        }
+        sceneDocument = sceneDocument.removeEntity(selectedEntityId);
+        selectedEntityId = null;
+        selectedComponentType = null;
+        sceneDirty = true;
+        sceneProblem = null;
+    }
+
+    private void selectEntity(String entityId) {
+        selectedEntityId = entityId;
+        EcsSceneDocument.EntityDocument entity = sceneDocument.entity(entityId);
+        entityNameInput.set(entity.name());
+        entityTagsInput.set(String.join(", ", entity.tags()));
+        selectedComponentType = entity.components().keySet().stream().findFirst().orElse(null);
+        componentJsonInput.set(selectedComponentType == null
+                ? ""
+                : entity.components().get(selectedComponentType));
+        sceneProblem = null;
+    }
+
+    private void selectComponent(String componentType) {
+        selectedComponentType = componentType;
+        EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
+        componentJsonInput.set(entity.components().get(componentType));
+        sceneProblem = null;
+    }
+
+    private void updateSelectedEntityMetadata() {
+        if (selectedEntityId == null) {
+            return;
+        }
+        List<String> tags = List.of(entityTagsInput.get().split(",", -1)).stream()
+                .map(String::trim)
+                .filter(tag -> !tag.isEmpty())
+                .toList();
+        try {
+            EcsSceneDocument updated = sceneDocument.updateEntity(selectedEntityId, entityNameInput.get(), tags);
+            setSceneDocument(updated);
+        } catch (IllegalArgumentException e) {
+            sceneProblem = e.getMessage();
+        }
+    }
+
+    private void addSelectedComponent() {
+        if (selectedEntityId == null) {
+            return;
+        }
+        try {
+            sceneDocument = sceneDocument.addComponent(selectedEntityId, componentTypeInput.get());
+            selectedComponentType = componentTypeInput.get().trim();
+            componentJsonInput.set("{}");
+            componentTypeInput.set("");
+            sceneDirty = true;
+            sceneProblem = null;
+        } catch (IllegalArgumentException e) {
+            sceneProblem = e.getMessage();
+        }
+    }
+
+    private void updateSelectedComponentJson() {
+        if (selectedEntityId == null || selectedComponentType == null) {
+            return;
+        }
+        try {
+            EcsSceneDocument updated = sceneDocument.updateComponent(
+                    selectedEntityId, selectedComponentType, componentJsonInput.get());
+            setSceneDocument(updated);
+        } catch (IllegalArgumentException e) {
+            sceneProblem = e.getMessage();
+        }
+    }
+
+    private void removeSelectedComponent() {
+        if (selectedEntityId == null || selectedComponentType == null) {
+            return;
+        }
+        try {
+            sceneDocument = sceneDocument.removeComponent(selectedEntityId, selectedComponentType);
+            EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
+            selectedComponentType = entity.components().keySet().stream().findFirst().orElse(null);
+            componentJsonInput.set(selectedComponentType == null
+                    ? ""
+                    : entity.components().get(selectedComponentType));
+            sceneDirty = true;
+            sceneProblem = null;
+        } catch (IllegalArgumentException e) {
+            sceneProblem = e.getMessage();
+        }
+    }
+
+    private void setSceneDocument(EcsSceneDocument updated) {
+        if (!updated.equals(sceneDocument)) {
+            sceneDocument = updated;
+            sceneDirty = true;
+        }
+        sceneProblem = null;
     }
 
     private void runDesktopGame(ProjectInspector.GameProject game) {
@@ -343,7 +1122,6 @@ public final class EditorApplication implements ApplicationListener {
 
     private void openProject(String rootText) {
         projectOpenProblem = null;
-        projectInspection = null;
         if (rootText == null || rootText.isBlank()) {
             projectOpenProblem = "Enter a project root path.";
             return;
@@ -356,7 +1134,16 @@ public final class EditorApplication implements ApplicationListener {
             projectOpenProblem = "Invalid project root path: " + e.getMessage();
             return;
         }
+        root = root.toAbsolutePath().normalize();
+        if (sceneDirty && selectedEcsGame != null
+                && !root.equals(selectedEcsGame.root().getParent().getParent())) {
+            sceneProblem = "Save the current ECS World before switching projects.";
+            projectOpenProblem = "The open project was not changed because the ECS World has unsaved edits.";
+            return;
+        }
 
+        boolean switchingRepository = projectInspection == null || !root.equals(projectInspection.root());
+        projectInspection = null;
         try {
             projectInspection = projectInspector.inspect(root);
         } catch (IOException | SecurityException e) {
@@ -365,6 +1152,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (!projectInspection.supported()) {
             return;
+        }
+        if (switchingRepository) {
+            clearEcsWorld();
         }
         if (workspaceProblem != null) {
             projectOpenProblem = "Opened for this session only; recent projects were not saved because "

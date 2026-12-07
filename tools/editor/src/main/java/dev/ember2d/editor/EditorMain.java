@@ -2,6 +2,7 @@ package dev.ember2d.editor;
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import dev.ember2d.desktop.StartupHelper;
 
 public final class EditorMain {
@@ -17,9 +18,19 @@ public final class EditorMain {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Ember2D Editor");
         config.setWindowedMode(1280, 800);
+        // Start maximized so the default dock layout (F-044) is split at full size; dock nodes keep
+        // their pixel sizes when the window is maximized later.
+        config.setMaximized(true);
         config.setResizable(true);
         config.useVsync(true);
         config.setForegroundFPS(60);
-        new Lwjgl3Application(new EditorApplication(), config);
+        EditorApplication application = new EditorApplication();
+        config.setWindowListener(new Lwjgl3WindowAdapter() {
+            @Override
+            public boolean closeRequested() {
+                return application.closeRequested();
+            }
+        });
+        new Lwjgl3Application(application, config);
     }
 }

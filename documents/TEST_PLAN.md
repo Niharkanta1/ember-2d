@@ -119,10 +119,20 @@
 - Gradle process arguments, output, exit code, cancellation and cleanup are verified.
 - The editor can launch a dev game; the game's existing F1 devtools remain available and their
   behavior and release exclusions are unchanged.
-- ECS views display actual entities/components and registered system phases/order/families; they
-  do not imply unsupported parent-child or dependency semantics.
+- I-1330's offline ECS World displays authored flat entities/components and saves/reopens validated
+  documents without loading game classes; it does not imply parent-child semantics.
+- I-1331's close/discard and scene-delete confirmations preserve files when canceled; generated
+  project deletion excludes built-in `demo-*` games, updates only the marked `settings.gradle`
+  block and uses the Recycle Bin, with safe rollback when the move fails.
+- I-1332 (F-044): `ExitGuardTest` covers clean exit, dirty-exit confirmation, cancel, discard,
+  save success/failure and repeated close requests; `EntityFilterTest` covers name/ID/tag and
+  `tag:` filtering; `ProblemSummaryTest` covers problem counting. Manual smoke: default layout and
+  View › Reset Layout, World filter, `Ctrl+S` and `Delete`, every exit path (File › Exit, window
+  close button, `Alt+F4`) with clean and dirty scenes, and Save and Exit with a read-only scene file.
+- The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
+  requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and
-  close the editor cleanly.
+  close the editor cleanly; also edit, save and reopen an ECS World.
 
 ### Kits (F-015, F-016, F-017, F-021, F-023, F-024)
 - Platformer: grounded detection, jump, variable height, buffer, coyote, optional mechanics toggled by flags; animation parameters written to the state machine.

@@ -18,6 +18,7 @@ class ProjectInspectorTest {
         createRepositoryRoot();
         createGame("demo-one");
         createGame("demo-two");
+        createGame("my-game");
         Files.createDirectories(tempDirectory.resolve("demos/not-a-game/desktop"));
         Files.writeString(tempDirectory.resolve("demos/not-a-game/desktop/build.gradle"), "");
 
@@ -26,7 +27,7 @@ class ProjectInspectorTest {
         assertThat(inspection.supported()).isTrue();
         assertThat(inspection.problems()).isEmpty();
         assertThat(inspection.games()).extracting(ProjectInspector.GameProject::name)
-                .containsExactly("demo-one", "demo-two");
+                .containsExactly("demo-one", "demo-two", "my-game");
     }
 
     @Test
@@ -39,6 +40,24 @@ class ProjectInspectorTest {
         assertThat(inspection.supported()).isFalse();
         assertThat(inspection.problems()).anyMatch(problem -> problem.contains("Gradle settings file"));
         assertThat(inspection.problems()).anyMatch(problem -> problem.contains("Ember2D core module"));
+    }
+
+    @Test
+    void marksOnlyGamesWithTheExactNewGameMarkerAsGenerated() throws IOException {
+        createRepositoryRoot();
+        createGame("my-game");
+        createGame("demo-user-game");
+        Files.writeString(tempDirectory.resolve("settings.gradle"),
+                "// my-game (created by newGame, F-027)\n"
+                        + "include 'demos:my-game:core'\n"
+                        + "// demo-user-game (created by newGame, F-027)\n"
+                        + "include 'demos:demo-user-game:core'\n");
+
+        ProjectInspector.Inspection inspection = new ProjectInspector().inspect(tempDirectory);
+
+        assertThat(inspection.games()).filteredOn(ProjectInspector.GameProject::generatedByNewGame)
+                .extracting(ProjectInspector.GameProject::name)
+                .containsExactly("my-game");
     }
 
     private void createRepositoryRoot() throws IOException {

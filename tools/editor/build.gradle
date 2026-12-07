@@ -17,3 +17,7 @@ dependencies {
 application {
     mainClass = 'dev.ember2d.editor.EditorMain'
 }
+
+tasks.named('run', JavaExec) {
+    workingDir = rootProject.projectDir
+}

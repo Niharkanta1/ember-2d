@@ -1,7 +1,9 @@
 package dev.ember2d.editor;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -12,7 +14,7 @@ import java.util.stream.Stream;
 
 final class ProjectInspector {
 
-    private static final Pattern DEMO_DIRECTORY = Pattern.compile("demo-[a-z0-9]+(?:-[a-z0-9]+)*");
+    private static final Pattern GAME_DIRECTORY = Pattern.compile("[a-z][a-z0-9]*(?:-[a-z0-9]+)*");
 
     Inspection inspect(Path projectRoot) throws IOException {
         Path root = Objects.requireNonNull(projectRoot, "projectRoot").toAbsolutePath().normalize();
@@ -49,20 +51,33 @@ final class ProjectInspector {
 
     private List<GameProject> discoverGames(Path demosRoot) throws IOException {
         List<GameProject> games = new ArrayList<>();
+        Path settingsFile = demosRoot.getParent().resolve("settings.gradle");
+        String settings = Files.isRegularFile(settingsFile)
+                ? Files.readString(settingsFile, StandardCharsets.UTF_8)
+                : "";
         try (Stream<Path> entries = Files.list(demosRoot)) {
-            for (Path entry : entries.filter(Files::isDirectory).sorted(Comparator.comparing(Path::toString)).toList()) {
-                if (!DEMO_DIRECTORY.matcher(entry.getFileName().toString()).matches()
+            for (Path entry : entries.filter(path -> Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))
+                    .sorted(Comparator.comparing(Path::toString)).toList()) {
+                if (!GAME_DIRECTORY.matcher(entry.getFileName().toString()).matches()
                         || !Files.isRegularFile(entry.resolve("core/build.gradle"))
                         || !Files.isRegularFile(entry.resolve("desktop/build.gradle"))) {
                     continue;
                 }
-                games.add(new GameProject(entry.getFileName().toString(), entry));
+                String name = entry.getFileName().toString();
+                boolean generatedByNewGame = !name.startsWith("demo-") && !Files.isSymbolicLink(entry)
+                        && settings.lines()
+                        .anyMatch(line -> line.equals("// " + name + " (created by newGame, F-027)"));
+                games.add(new GameProject(name, entry, generatedByNewGame));
             }
         }
         return List.copyOf(games);
     }
 
-    record GameProject(String name, Path root) {
+    record GameProject(String name, Path root, boolean generatedByNewGame) {
+        GameProject(String name, Path root) {
+            this(name, root, false);
+        }
+
         GameProject {
             Objects.requireNonNull(name, "name");
             root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();

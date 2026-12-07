@@ -14,13 +14,11 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 final class GradleTaskRunner implements AutoCloseable {
 
     private static final int MAX_OUTPUT_LINES = 1000;
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(5);
-    private static final Pattern DEMO_NAME = Pattern.compile("demo-[a-z0-9]+(?:-[a-z0-9]+)*");
 
     private final Deque<String> output = new ArrayDeque<>();
     private Process process;
@@ -33,7 +31,7 @@ final class GradleTaskRunner implements AutoCloseable {
             throws IOException {
         requireSupportedProject(project);
         Objects.requireNonNull(game, "game");
-        if (!project.games().contains(game) || !DEMO_NAME.matcher(game.name()).matches()) {
+        if (!project.games().contains(game)) {
             throw new IllegalArgumentException("The selected game is not a supported project in this repository.");
         }
         start(project.root(), List.of(":demos:" + game.name() + ":desktop:run"));
