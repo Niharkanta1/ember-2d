@@ -12,7 +12,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 final class WorkspaceStore {
@@ -77,7 +80,24 @@ final class WorkspaceStore {
                 throw new IOException("Invalid project path in workspace file " + file, e);
             }
         }
-        return new WorkspaceState(SCHEMA_VERSION, recentProjects);
+        return new WorkspaceState(SCHEMA_VERSION, recentProjects, previewResolutions(root.get("previewResolutions")));
+    }
+
+    /** Optional (F-050): the Scene View resolution per game root; an unreadable entry is skipped, not an error. */
+    private static Map<String, PreviewResolution> previewResolutions(JsonValue value) {
+        Map<String, PreviewResolution> result = new LinkedHashMap<>();
+        if (value == null || !value.isObject()) {
+            return result;
+        }
+        for (JsonValue game = value.child; game != null; game = game.next) {
+            try {
+                result.put(game.name, new PreviewResolution(game.getInt("virtualWidth"), game.getInt("virtualHeight"),
+                        game.getFloat("pixelsPerUnit")));
+            } catch (RuntimeException e) {
+                // a hand-edited or partial entry: the game falls back to its sources' values
+            }
+        }
+        return result;
     }
 
     void save(WorkspaceState state) throws IOException {
@@ -116,6 +136,17 @@ final class WorkspaceStore {
             projects.addChild(project);
         }
         root.addChild("recentProjects", projects);
+        if (!state.previewResolutions().isEmpty()) {
+            JsonValue previews = new JsonValue(JsonValue.ValueType.object);
+            for (Map.Entry<String, PreviewResolution> e : state.previewResolutions().entrySet()) {
+                JsonValue preview = new JsonValue(JsonValue.ValueType.object);
+                preview.addChild("virtualWidth", new JsonValue(e.getValue().virtualWidth()));
+                preview.addChild("virtualHeight", new JsonValue(e.getValue().virtualHeight()));
+                preview.addChild("pixelsPerUnit", new JsonValue(e.getValue().pixelsPerUnit()));
+                previews.addChild(e.getKey(), preview);
+            }
+            root.addChild("previewResolutions", previews);
+        }
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
     }
 
@@ -126,9 +157,26 @@ final class WorkspaceStore {
         }
     }
 
-    record WorkspaceState(int schemaVersion, List<RecentProject> recentProjects) {
+    /** {@code previewResolutions}: the Scene View resolution per game root path (F-050). */
+    record WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
+                          Map<String, PreviewResolution> previewResolutions) {
         WorkspaceState {
             recentProjects = List.copyOf(recentProjects);
+            previewResolutions = Collections.unmodifiableMap(new LinkedHashMap<>(previewResolutions));
+        }
+
+        WorkspaceState(int schemaVersion, List<RecentProject> recentProjects) {
+            this(schemaVersion, recentProjects, Map.of());
+        }
+
+        WorkspaceState withPreviewResolution(Path gameRoot, PreviewResolution resolution) {
+            Map<String, PreviewResolution> updated = new LinkedHashMap<>(previewResolutions);
+            updated.put(gameRoot.toAbsolutePath().normalize().toString(), resolution);
+            return new WorkspaceState(schemaVersion, recentProjects, updated);
+        }
+
+        PreviewResolution previewResolution(Path gameRoot) {
+            return previewResolutions.get(gameRoot.toAbsolutePath().normalize().toString());
         }
 
         static WorkspaceState empty() {
@@ -146,13 +194,14 @@ final class WorkspaceStore {
             Path fileName = normalizedRoot.getFileName();
             String displayName = fileName == null ? normalizedRoot.toString() : fileName.toString();
             updated.add(0, new RecentProject(normalizedRoot, displayName));
-            return new WorkspaceState(SCHEMA_VERSION, updated);
+            return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions);
         }
 
         WorkspaceState removeRecent(Path root) {
             Path normalizedRoot = root.toAbsolutePath().normalize();
             return new WorkspaceState(SCHEMA_VERSION,
-                    recentProjects.stream().filter(project -> !project.root().equals(normalizedRoot)).toList());
+                    recentProjects.stream().filter(project -> !project.root().equals(normalizedRoot)).toList(),
+                    previewResolutions);
         }
     }
 }

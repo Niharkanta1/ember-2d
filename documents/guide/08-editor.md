@@ -9,13 +9,14 @@ This chapter covers what the editor does today:
 - a scene's entities and components, with typed fields;
 - the scene file the game loads;
 - scene settings (map, camera, music);
+- the Scene View: the scene drawn as the game draws it, with click to select and drag to move;
 - playing the game with live reload;
 - undo and redo.
 
 Prefab, tilemap and other content tools and the release manager come in later Phase 7 tasks.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
-> I-1344 (F-042 to F-049).
+> I-1345 (F-042 to F-050).
 
 ## 1. Start the editor
 ```sh
@@ -28,7 +29,7 @@ repository from Recent Projects only edits that file.
 | Place | Panel | What it is for |
 | --- | --- | --- |
 | Left | **Workspace** / **World** tabs | Repositories and games; the open scene's entities |
-| Centre | **Scene** | The open scene: file, state, Play/Stop, Scene Settings |
+| Centre | **Scene** / **Scene View** tabs | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it |
 | Right | **Inspector** | The selected entity: name, tags, prefab, position, components |
 | Bottom | **Task Output** / **Problems** tabs | Gradle output (and the running game's log); everything that needs fixing |
 | Bottom edge | Status bar | Saved/unsaved, problem count, task status |
@@ -187,7 +188,41 @@ Scene Settings is a section of the Scene panel. Its fields:
 a camera that follows the player and stops at the map's edges, and music. Run it with
 `./gradlew :demos:demo-scene-settings:desktop:run`.
 
-## 8. Play from the editor
+## 8. The Scene View
+The **Scene View** tab, beside Scene, draws the open scene with the engine's own map renderer: the
+map's tile and image layers in Tiled order, then each entity's `Sprite` and `Text`. A prefab entity
+shows the prefab's sprite or text with the scene's fields on top (this uses the component schema,
+§4). An entity with nothing to draw is a green cross with its name.
+
+| To | Do |
+| --- | --- |
+| Pan | Middle-drag, or hold `Space` and drag |
+| Zoom | Mouse wheel (around the cursor) |
+| Select an entity | Click it; clicking empty space clears the selection |
+| Move the selected entity | Drag it; hold `Ctrl` to snap to the map's tile size (1 unit without a map) |
+| Frame the selection | `F` |
+| Back to the scene camera start | `Home`, or the **Home** button |
+
+- **Moving is a normal edit.** One drag is one undo step, *Undo Move Entity*, and the Inspector shows
+  the new position while you drag. Built-in demos can be viewed and selected, not moved.
+- **Parallax matches the game.** Each layer sits where the game camera, centred where the view is
+  centred, would draw it. Pan sideways and a layer at parallax 0.5 moves at half the speed of the
+  ground.
+- **Overlays** (toolbar checkboxes): **Frame** is the game camera's view at the scene camera start
+  (virtual resolution x zoom); **Bounds** is the camera bounds (`map` or custom); **Grid** is the
+  map's tiles; **Markers** shows the crosses.
+- **Resolution.** The editor does not run your game's code, so it reads the virtual size and pixels
+  per unit from the first plain `config.virtualWidth = 480;`-style lines in your sources, or uses
+  320 x 180 at 16. Change them in the toolbar if your game computes them; the editor remembers them
+  per game in `~/.ember2d/editor/workspace.json`.
+- **Missing assets** draw a magenta box. Problems lists the entity and the asset ID the manifest does
+  not have.
+- **Refresh** reloads the map, textures and fonts from disk after you change them in another tool.
+- **What it does not show:** systems, animation playback, particles, lights, post-processing and the
+  camera code of your game (for example a camera that follows the player). It is a still picture of
+  what the scene file says. Play (`F5`) shows the real game.
+
+## 9. Play from the editor
 | Action | Shortcut | What happens |
 | --- | --- | --- |
 | Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
@@ -215,7 +250,7 @@ manifest …* or *Stopped (exit code N)*.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
-## 9. Undo and redo
+## 10. Undo and redo
 Every edit of the open scene can be taken back. This covers adding or removing entities and
 components, every Inspector field and every Scene Settings field.
 
@@ -243,13 +278,15 @@ components, every Inspector field and every Scene Settings field.
 fields no game uses. A scene file with a key the format does not know (for example from a newer
 editor) does not open: Problems shows why, and the file is left untouched.
 
-## 10. Shortcuts
+## 11. Shortcuts
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+S` | Save the scene |
 | `Ctrl+Z` | Undo (outside text fields) |
 | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |
+| `F`, `Home` | Scene View: frame the selection; back to the camera start |
+| `Ctrl` while dragging | Scene View: snap to the grid |
 | `F5` | Play |
 | `Shift+F5` | Stop |
 | `F1` (in the game) | In-game dev tools |
@@ -257,7 +294,7 @@ editor) does not open: Problems shows why, and the file is left untouched.
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.
 
-## 11. Common mistakes
+## 12. Common mistakes
 - **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
   The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
   line shown in Scene Settings into your scene class.
@@ -270,6 +307,8 @@ File › Exit, the window's close button and `Alt+F4`.
   not match a registered component. Check the spelling and the game's `…Components` class.
 - **A new field does not appear in the Inspector.** The schema is older than your change. Press
   **Refresh schema**; Task Output shows any compile error that stops it.
+- **The Scene View's frame is a different size from the game window's view.** The game sets its
+  resolution in code that the editor could not read. Type the values in the Scene View toolbar.
 - **A `Text` entity shows nothing in the game.** Its `font` is unset, or its position is outside the
   camera's view (the camera starts at 0, 0). Set `font` to a font ID from the manifest, such as
   `font.pixel`.
@@ -280,9 +319,10 @@ File › Exit, the window's close button and `Alt+F4`.
 - **`Ctrl+Z` only removes a letter.** A text field still has focus, so the shortcut undoes typing in
   that field. Click an empty spot, or use Edit › Undo.
 
-## 12. When something breaks
+## 13. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
-  without a map), component schema failures, wrong or unknown component fields, and Play failures.
+  without a map), component schema failures, wrong or unknown component fields, Scene View asset
+  problems, and Play failures.
 - **Task Output:** the Gradle output and the running game's log (`[hotreload]`, `[assets]`,
   `[scene]` lines and exceptions).
 - **In the game:** F1 opens the dev tools (entity inspector, logs), as in chapter 02.

@@ -186,7 +186,7 @@ until the developer starts it.** Order: F-039 first, then F-038 (its schedules n
 - **I-1342 Play from editor** — done 2026-12-07 (F-047): Scene › Play (`F5`) saves and runs the open game's dev launcher, Stop (`Shift+F5`); hot reload restarts the current scene when its scene file changes; the blank template loads `scene.main`.
 - **I-1343 Undo/redo** — done 2026-12-07 (F-048): bounded (100-step) undo/redo of every scene edit with merged typing and a saved marker; Edit menu, `Ctrl+Z` / `Ctrl+Y`; round-trip guarantee tested.
 - **I-1344 Typed component fields** — done 2026-12-07 (F-049): `ComponentSchema` dev tool and per-game `componentSchema` task; typed Inspector widgets with greyed defaults (prefab values for prefab entities), per-field undo, unknown fields in Problems, raw JSON fallback.
-- **I-1345 Scene preview with parallax** — spec F-050 Ready (approved 2026-12-07): Scene View rendering map and engine components with the runtime renderer; pan/zoom, select, drag to move.
+- **I-1345 Scene preview with parallax** — done 2026-12-07 (F-050): Scene View drawing the map (runtime `TileMapRenderer`, parallax matched to the game camera), sprites and texts; pan/zoom, overlays, click to select, drag to move (one undo step); new public `FolderAssets` for tools.
 - **I-1346 Editor–game link** — spec F-051 Ready (approved 2026-12-07): loopback link from the dev tools; pause/step/time scale, live entity view, explicit Apply to scene.
 - **I-1350 Tilemap, autotile and asset pipeline** — split into the tasks below (editor Phases D and E).
   - **I-1351 Prefab editor** — spec F-053 Draft (awaiting approval).

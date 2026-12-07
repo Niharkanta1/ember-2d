@@ -168,6 +168,14 @@
   and field); `GradleTaskRunnerTest` schema task path. Manual: on a generated game the schema builds
   on open, typed edits undo per field, unknown fields are listed and removable, saved values show in
   the running game; a built-in demo shows prefab values greyed and refuses edits.
+- I-1345 (F-050): `FolderAssetsTest` (open a folder, groups and types by ID, load and dispose, missing
+  folder or manifest); `SceneViewCameraTest` (screen/world round trip, pan, zoom around the cursor,
+  frame, snap, libGDX camera); `ScenePickerTest` (top-most wins, markers by screen size, empty space);
+  `PreviewSceneBuilderTest` (inline and prefab entities with overrides, markers, unlisted assets
+  reported); `ParallaxMatchTest` (a wider view draws parallax tile layers where the game does);
+  `PreviewResolutionTest` (literal values from sources, defaults, remembered per game). Manual: a map
+  demo matches the running game; click selects; drag moves, undoes in one step and the game shows the
+  saved position; an atlas region and a missing texture; switching games, resizing the panel.
 - The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
   requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and

@@ -1,8 +1,8 @@
 # F-050 — Editor Scene Preview with Parallax
 
-- Status: Ready (approved 2026-12-07; I-1345)
+- Status: Implemented (approved 2026-12-07; I-1345 done 2026-12-07)
 - Phase: 7
-- Module / package: `tools/editor`
+- Module / package: `tools/editor`; `ember-core` (`ember.assets`: `FolderAssets`, approved 2026-12-07)
 - Depends on: ADR-027, F-004 (rendering, camera, parallax), F-009 (TileMap, TileMapRenderer), F-045,
   F-046, F-048, F-049 (optional: prefab defaults)
 - Tasks: I-1345 (sixth Phase C slice)
@@ -191,3 +191,72 @@ None new: libGDX and ember-core are already on the editor classpath through `emb
   does not load. Recommendation: the simple path now; revisit if drift shows up.
 - **Lighting and post effects** are not in the preview; F-059 and F-060 add their own previews.
 
+## Decisions during implementation (developer, 2026-12-07)
+- **Asset loading:** the runtime's loader (`GdxAssets`) is in `ember.assets.internal`. The developer approved a
+  small public factory rather than an editor copy of the loading code: `FolderAssets` (see notes).
+- **Resolution:** virtual size and pixels per unit are set in game code, which the editor does not run. They
+  start from the first literal `config.virtualWidth/virtualHeight/pixelsPerUnit = N;` in the game's sources
+  (else 320 x 180 at 16), are editable in the Scene View toolbar and are remembered per game in
+  `~/.ember2d/editor/workspace.json`.
+
+## Implementation notes (I-1345)
+- **ember-core, new `@PublicApi` `dev.ember2d.assets.FolderAssets`** (implements `Assets`, `Disposable`):
+  - `open(assetsDir)` reads `manifest.json` from an absolute folder through `GdxAssets` (same loaders, IDs,
+    FreeType fonts and fallbacks as the game);
+  - adds `groupsOf(id)` and `typeOf(id)`; everything else delegates.
+  - It is for tools; games keep using `context.assets()`.
+- **Editor classes:**
+  - `PreviewSceneBuilder`: document + schema to one `PreviewItem` per entity. It merges prefab payloads under
+    the scene's fields, reads `Sprite` (region, flip, origin, tint, layer, z, visible), `Text` (font, text,
+    colour, scale, align, wrap, offset, layer) and a prefab `Transform` (rotation, scale). Entities with nothing
+    drawable (no `regionId`, or a `Text` without font or text) are markers. Asset IDs the manifest does not list
+    are reported as "Entity X: Sprite.regionId 'id' is not in the manifest".
+  - `SceneViewCamera`: centre plus world units per pixel; pan, zoom around the cursor, screen/world, frame,
+    grid snap.
+  - `ScenePicker`: top-most target wins; markers use a 14-pixel box.
+  - `ParallaxMatch`: libGDX places a parallax layer from the view's left/bottom edge, and the Scene View is
+    wider than the game view. For each draw, every parallax layer is shifted by
+    `(sceneViewEdge - gameViewEdge) * (parallax - 1)`, so it sits where the game camera centred at the same
+    point puts it; offsets are restored after the draw.
+  - `PreviewRenderer`: the part of `Renderer` that `TileMapRenderer` uses (batch, camera, layers, pixels per
+    unit, material library). Game camera, viewport, passes and post-processing throw.
+  - `SceneViewPanel`: frame buffer, sprite batch and assets; draws per render layer the map layers
+    (`TileMapRenderer.drawLayer`), then that layer's sprites by z, then its texts, with the drawing rules of
+    `SpriteRenderSystem` (atlas strip offsets, origin, pixel rounding) and `TextRenderer`. Overlays, markers and
+    the selection box are drawn by ImGui over the image. The image is redrawn only when the view, the panel
+    size, the items or the assets change.
+  - `EditorApplication`: a "Scene View" window docked beside Scene (View menu, Reset Layout);
+    `Host.move` applies `updatePlacement` with label "Move Entity" and key `position:<id>`; Problems lists the
+    panel's problems; the panel opens with the game and closes on scene close, game switch and exit.
+  - `WorkspaceStore`: optional `previewResolutions` object (per game root); a bad entry is skipped.
+- **Tests:** `FolderAssetsTest` (2), `SceneViewCameraTest` (6), `ScenePickerTest` (3),
+  `PreviewSceneBuilderTest` (5), `ParallaxMatchTest` (1), `PreviewResolutionTest` (3).
+- **Manual run** (editor log free of exceptions, GL errors and warnings):
+  - `demo-scene-settings` (read-only): map with sky image layer, hills and ground, the sign's text and the
+    player prefab's sprite; bounds and camera-start frame match the scene (camera 10, 7; map 64 x 14).
+    Compared with the running demo: same layers, text and sprite; the game camera sits lower because the
+    demo's camera follows the player, which the preview does not run. Clicking the sign selected it in
+    World and Inspector. Dragging is disabled.
+  - A generated game `view-smoke` (then moved to the Recycle Bin, `settings.gradle` restored and its
+    workspace entry removed): a FreeType text and a marker; dragging the text moved it with live Inspector
+    values; one `Ctrl+Z` restored it and showed *Saved*; after a drag, save and F5 showed the text at the same
+    place in the game window. With demo-ai's atlas copied in, an atlas region drew correctly and an unlisted
+    texture drew a magenta box with one Problems entry.
+  - Switching games twice, resizing the panel, and changing the resolution (written to `workspace.json`).
+
+### Deviations
+- **New public API `FolderAssets`** in `ember.assets` (approved during implementation; see Decisions).
+- **`Ctrl` snapping was not driven by hand:** the automation could not hold `Ctrl` during a drag. The snap
+  rule is unit tested (`SceneViewCamera.snap`).
+- **Image-layer parallax** follows the same rule as tile layers but is not unit tested: an image layer
+  needs a GL texture to construct. It was checked by eye on `demo-scene-settings` (sky layer).
+- **Render layer order** comes from the map's layers (Tiled order), then `world`, then layers only sprites
+  use. Games set their real order in code (`renderer.setLayers`), which the editor does not run.
+- **Still picture:** game time is 0, so animated tiles show their first frame and materials get time 0.
+- **The view is redrawn on change**, but overlays (ImGui) are drawn every frame; the selection box updates
+  without a redraw.
+- **Missing assets** draw a one-unit magenta box (not the runtime's 16-pixel fallback texture), so a missing
+  sprite is easy to see at any zoom.
+- **Clicking empty space clears the selection.**
+- **No GL debug log** was enabled; leaks were checked by the absence of errors and by `FolderAssets.dispose`
+  (unit tested), not with a GL leak tracker.

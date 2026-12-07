@@ -287,9 +287,11 @@ invalid metadata or a failed Gradle task.
   `tiledTypes` task, else the one `ComponentSetup` in its sources); typed Inspector widgets with
   greyed defaults (prefab values for prefab entities), per-field undo, unknown fields in Problems,
   raw JSON fallback; the schema rebuilds on open when missing or stale, and on Refresh schema.
-- **I-1345 (spec F-050 Ready, approved 2026-12-07):** Scene View — map (real `TileMapRenderer`, so
-  parallax matches the game) and engine-component sprites/texts in a FrameBuffer; pan/zoom, camera
-  and bounds overlays, click to select, drag to move (undoable).
+- **I-1345 (done 2026-12-07; F-050):** Scene View — map (real `TileMapRenderer`; parallax layers
+  shifted to where the game camera puts them) and engine-component sprites/texts in a FrameBuffer;
+  pan/zoom, frame/bounds/grid/marker overlays, click to select, drag to move (one undo step, `Ctrl`
+  snaps); assets through the new public `FolderAssets`; resolution from the game's sources, editable
+  and remembered per game.
 - **I-1346 (spec F-051 Ready, approved 2026-12-07):** editor–game link — loopback socket with a token,
   started by `DevTools.wrap` from `EMBER_EDITOR_LINK`; pause/resume/step/time scale; read-only Live
   entities; explicit "Apply to scene" as an undoable edit.

@@ -54,7 +54,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-047 | Play from editor (Play/Stop, live scene reload on save), blank template loads `scene.main` | 7 | `tools/editor`, `ember-core` (`ember.app` hot reload), `tools/new-game` | Implemented (I-1342, 2026-12-07) |
 | F-048 | Editor undo/redo for scene edits (bounded history, merged typing, saved marker), round-trip guarantee | 7 | `tools/editor` | Implemented (I-1343, 2026-12-07) |
 | F-049 | Editor typed component fields (`ComponentSchema` export, typed Inspector) | 7 | `ember-core` (`ember.data`), root build, `tools/editor` | Implemented (I-1344, 2026-12-07) |
-| F-050 | Editor scene preview with parallax (Scene View, select and drag) | 7 | `tools/editor` | Ready (approved 2026-12-07; I-1345) |
+| F-050 | Editor scene preview with parallax (Scene View, select and drag) | 7 | `tools/editor`, `ember-core` (`ember.assets`) | Implemented (I-1345, 2026-12-07) |
 | F-051 | Editor–game link (pause, step, time scale, live inspection, Apply to scene) | 7 | `ember-devtools`, `tools/editor` | Ready (approved 2026-12-07; I-1346) |
 | F-052 | System Pipeline panel (read-only system metadata) | 7 | `ember-core` (`ember.ecs`), `ember-devtools`, `tools/editor` | Ready (approved 2026-12-07; I-1335) |
 | F-053 | Editor prefab editor | 7 | `tools/editor` | Draft (awaiting approval; I-1351) |

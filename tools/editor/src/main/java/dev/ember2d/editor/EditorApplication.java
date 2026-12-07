@@ -45,6 +45,7 @@ public final class EditorApplication implements ApplicationListener {
     private static final String BASE_TITLE = "Ember2D Editor";
     private static final String WORKSPACE_WINDOW = "Workspace";
     private static final String WORLD_WINDOW = "World";
+    private static final String SCENE_VIEW_WINDOW = "Scene View";
     private static final String PROBLEMS_WINDOW_ID = "###Problems";
     private static final int HOST_WINDOW_FLAGS = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoDocking
             | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
@@ -85,6 +86,55 @@ public final class EditorApplication implements ApplicationListener {
     private final ImBoolean workspaceOpen = new ImBoolean(true);
     private final ImBoolean worldOpen = new ImBoolean(true);
     private final ImBoolean sceneOpen = new ImBoolean(true);
+    private final ImBoolean sceneViewOpen = new ImBoolean(true);
+    private final SceneViewPanel sceneView = new SceneViewPanel();
+    private final SceneViewPanel.Host sceneViewHost = new SceneViewPanel.Host() {
+        @Override
+        public void select(String entityId) {
+            if (entityId == null) {
+                selectedEntityId = null;
+                selectedComponentType = null;
+                componentJsonInput.set("");
+                history.select(SceneHistory.Selection.NONE);
+            } else if (!entityId.equals(selectedEntityId)) {
+                selectEntity(entityId);
+            }
+        }
+
+        @Override
+        public void move(String entityId, float x, float y) {
+            EcsSceneDocument.EntityDocument entity = sceneDocument.entity(entityId);
+            if (entity == null || sceneReadOnly()) {
+                return;
+            }
+            if (!entityId.equals(selectedEntityId)) {
+                selectEntity(entityId);
+            }
+            entityPosition[0] = x;
+            entityPosition[1] = y;
+            try {
+                applyEdit(sceneDocument.updatePlacement(entityId, entity.prefab(), x, y), "Move Entity",
+                        "position:" + entityId);
+            } catch (IllegalArgumentException e) {
+                sceneProblem = e.getMessage();
+            }
+        }
+
+        @Override
+        public void resolutionChanged(PreviewResolution resolution) {
+            if (selectedEcsGame == null || workspaceProblem != null) {
+                return;   // kept for this session; the workspace file has an error
+            }
+            WorkspaceStore.WorkspaceState updated = workspaceState.withPreviewResolution(selectedEcsGame.root(),
+                    resolution);
+            try {
+                workspaceStore.save(updated);
+                workspaceState = updated;
+            } catch (IOException | SecurityException e) {
+                workspaceProblem = "Could not save the Scene View resolution: " + e.getMessage();
+            }
+        }
+    };
     private final ImBoolean inspectorOpen = new ImBoolean(true);
     private final ImBoolean taskOutputOpen = new ImBoolean(true);
     private final ImBoolean problemsOpen = new ImBoolean(true);
@@ -216,6 +266,7 @@ public final class EditorApplication implements ApplicationListener {
         drawWorkspace();
         drawWorld();
         drawScene();
+        drawSceneView();
         drawInspector();
         drawTaskOutput();
         drawProblems();
@@ -341,6 +392,7 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.menuItem("Workspace", "", workspaceOpen);
             ImGui.menuItem("World", "", worldOpen);
             ImGui.menuItem("Scene", "", sceneOpen);
+            ImGui.menuItem("Scene View", "", sceneViewOpen);
             ImGui.menuItem("Inspector", "", inspectorOpen);
             ImGui.menuItem("Task Output", "", taskOutputOpen);
             ImGui.menuItem("Problems", "", problemsOpen);
@@ -384,6 +436,7 @@ public final class EditorApplication implements ApplicationListener {
             workspaceOpen.set(true);
             worldOpen.set(true);
             sceneOpen.set(true);
+            sceneViewOpen.set(true);
             inspectorOpen.set(true);
             taskOutputOpen.set(true);
             problemsOpen.set(true);
@@ -410,6 +463,7 @@ public final class EditorApplication implements ApplicationListener {
         imgui.internal.ImGui.dockBuilderDockWindow(WORKSPACE_WINDOW, leftNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(WORLD_WINDOW, leftNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Scene", sceneNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(SCENE_VIEW_WINDOW, sceneNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Inspector", inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Task Output", bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PROBLEMS_WINDOW_ID, bottomNode.get());
@@ -598,6 +652,30 @@ public final class EditorApplication implements ApplicationListener {
             }
         }
         ImGui.end();
+    }
+
+    // ---- Scene View (F-050) ----
+
+    private void drawSceneView() {
+        if (!sceneViewOpen.get()) {
+            return;
+        }
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+        boolean visible = ImGui.begin(SCENE_VIEW_WINDOW, sceneViewOpen);
+        ImGui.popStyleVar();
+        if (visible) {
+            if (selectedEcsGame == null) {
+                ImGui.textDisabled("Open an ECS World to see its scene here.");
+            } else {
+                sceneView.draw(sceneDocument, componentSchema, selectedEntityId, sceneReadOnly(), sceneViewHost);
+            }
+        }
+        ImGui.end();
+    }
+
+    private PreviewResolution previewResolutionFor(ProjectInspector.GameProject game) {
+        PreviewResolution saved = workspaceState.previewResolution(game.root());
+        return saved != null ? saved : PreviewResolution.fromSources(game.root());
     }
 
     // ---- Play from editor (F-047) ----
@@ -1102,6 +1180,9 @@ public final class EditorApplication implements ApplicationListener {
         for (String fieldProblem : fieldProblems()) {
             candidates.add("Component fields: " + fieldProblem);
         }
+        if (selectedEcsGame != null) {
+            candidates.addAll(sceneView.problems());
+        }
         candidates.addAll(gameCreationProblems);
         if (projectInspection != null && !projectInspection.supported()) {
             candidates.addAll(projectInspection.problems());
@@ -1436,6 +1517,7 @@ public final class EditorApplication implements ApplicationListener {
             activeSceneFile = sceneFile;
             loadSceneManifest(game);
             loadComponentSchema(game, true);
+            sceneView.open(GameManifest.assetsDirFor(game), previewResolutionFor(game));
             sceneDocument = loaded;
             history = new SceneHistory(loaded, SceneHistory.Selection.NONE);
             sceneFileExists = Files.isRegularFile(sceneFile, LinkOption.NOFOLLOW_LINKS);
@@ -1521,6 +1603,7 @@ public final class EditorApplication implements ApplicationListener {
         componentSchema = null;
         componentSchemaProblem = null;
         componentSchemaStale = false;
+        sceneView.close();
     }
 
     private void removeSelectedEntity() {
@@ -1893,6 +1976,7 @@ public final class EditorApplication implements ApplicationListener {
     @Override
     public void dispose() {
         try {
+            sceneView.dispose();
             taskRunner.close();
         } finally {
             if (gl3Initialized) {
