@@ -7,6 +7,8 @@ description = 'Standalone Ember2D editor workbench (desktop only).'
 dependencies {
     implementation project(':ember-desktop')
     implementation project(':tools:new-game')
+    // F-057: autotile tables are checked and painted by the runtime's own TerrainPainter (ARCHITECTURE.md rule 13).
+    implementation project(':kits:kit-procgen')
     implementation libs.imgui.binding
     implementation libs.imgui.lwjgl3
     runtimeOnly libs.imgui.natives.windows

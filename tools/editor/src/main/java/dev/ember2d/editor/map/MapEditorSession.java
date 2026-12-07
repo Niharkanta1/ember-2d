@@ -21,7 +21,8 @@ final class MapEditorSession {
         RECTANGLE("Rectangle", "R", imgui.flag.ImGuiKey.R),
         BUCKET("Bucket", "G", imgui.flag.ImGuiKey.G),
         PICKER("Picker", "I", imgui.flag.ImGuiKey.I),
-        SELECT("Select", "M", imgui.flag.ImGuiKey.M);
+        SELECT("Select", "M", imgui.flag.ImGuiKey.M),
+        TERRAIN("Terrain", "T", imgui.flag.ImGuiKey.T);
 
         final String label;
         final String key;
@@ -77,6 +78,7 @@ final class MapEditorSession {
     private int[][] clipboard;
     private int stroke;
     private boolean strokeOpen;
+    private TerrainBrush terrainBrush;
 
     private MapEditorSession(MapDocument doc, List<String> readOnlyReasons) {
         this.doc = doc;
@@ -303,6 +305,33 @@ final class MapEditorSession {
             return false;
         }
         MapDocument.TileChange change = doc.setTiles(ref, indices, gids, label);
+        history.record(change, strokeKey());
+        return change.indices().length > 0;
+    }
+
+    /**
+     * The terrain brush's table (F-057) for the current layer; null clears it. The brush and its terrain grid are kept
+     * while the layer and table stay the same.
+     *
+     * @throws IllegalArgumentException when the runtime parser rejects the table
+     */
+    void terrainTable(dev.ember2d.editor.autotile.AutotileTableDocument table, int firstGid) {
+        MapDocument.TileLayerRef ref = tileLayer();
+        terrainBrush = table == null || ref == null ? null : new TerrainBrush(doc, ref, table, firstGid);
+    }
+
+    TerrainBrush terrainBrush() {
+        MapDocument.TileLayerRef ref = tileLayer();
+        return terrainBrush != null && ref != null && terrainBrush.layer().equals(ref) ? terrainBrush : null;
+    }
+
+    /** Turns terrain on or off at a cell with the terrain brush; part of the open stroke. */
+    boolean terrainAt(int x, int y, boolean on) {
+        TerrainBrush tb = terrainBrush();
+        if (tb == null || paintBlocked() != null) {
+            return false;
+        }
+        MapDocument.TileChange change = tb.paint(x, y, on, on ? "Paint terrain" : "Erase terrain");
         history.record(change, strokeKey());
         return change.indices().length > 0;
     }

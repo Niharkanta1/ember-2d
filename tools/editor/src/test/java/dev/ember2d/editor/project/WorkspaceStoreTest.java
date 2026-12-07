@@ -48,6 +48,26 @@ class WorkspaceStoreTest {
     }
 
     @Test
+    void autotileTilesetsRoundTripAndAreKeptByOtherChanges() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        Path table = tempDirectory.resolve("game/assets/tiles/cave.autotile.json");
+        Path tsx = tempDirectory.resolve("game/assets/maps/cave.tsx");
+        WorkspaceStore.WorkspaceState state = WorkspaceStore.WorkspaceState.empty()
+                .withAutotileTileset(table, tsx)
+                .withTiledPath("tiled")
+                .addRecent(tempDirectory.resolve("game"));
+        assertThat(state.autotileTileset(table)).isEqualTo(tsx.toAbsolutePath().normalize());
+
+        store.save(state);
+
+        WorkspaceStore.WorkspaceState loaded = store.load();
+        assertThat(loaded).isEqualTo(state);
+        assertThat(loaded.autotileTileset(table)).isEqualTo(tsx.toAbsolutePath().normalize());
+        assertThat(loaded.withAutotileTileset(table, null).autotileTileset(table)).isNull();
+        assertThat(WorkspaceStore.WorkspaceState.empty().autotileTilesets()).isEmpty();
+    }
+
+    @Test
     void addingAProjectMovesItToTheFrontWithoutDuplicates() {
         Path first = tempDirectory.resolve("first");
         Path second = tempDirectory.resolve("second");

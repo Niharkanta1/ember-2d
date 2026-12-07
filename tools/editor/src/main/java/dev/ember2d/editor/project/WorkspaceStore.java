@@ -83,7 +83,21 @@ public final class WorkspaceStore {
         JsonValue tiled = root.get("tiledPath");
         String tiledPath = tiled != null && tiled.isString() && !tiled.asString().isBlank() ? tiled.asString() : null;
         return new WorkspaceState(SCHEMA_VERSION, recentProjects, previewResolutions(root.get("previewResolutions")),
-                tiledPath);
+                tiledPath, stringMap(root.get("autotileTilesets")));
+    }
+
+    /** Optional (F-057): table path → tileset path; entries that are not strings are skipped. */
+    private static Map<String, String> stringMap(JsonValue value) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (value == null || !value.isObject()) {
+            return result;
+        }
+        for (JsonValue e = value.child; e != null; e = e.next) {
+            if (e.isString() && !e.asString().isBlank()) {
+                result.put(e.name, e.asString());
+            }
+        }
+        return result;
     }
 
     /** Optional (F-050): the Scene View resolution per game root; an unreadable entry is skipped, not an error. */
@@ -153,6 +167,13 @@ public final class WorkspaceStore {
         if (state.tiledPath() != null) {
             root.addChild("tiledPath", new JsonValue(state.tiledPath()));
         }
+        if (!state.autotileTilesets().isEmpty()) {
+            JsonValue tables = new JsonValue(JsonValue.ValueType.object);
+            for (Map.Entry<String, String> e : state.autotileTilesets().entrySet()) {
+                tables.addChild(e.getKey(), new JsonValue(e.getValue()));
+            }
+            root.addChild("autotileTilesets", tables);
+        }
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
     }
 
@@ -166,13 +187,23 @@ public final class WorkspaceStore {
     /**
      * {@code previewResolutions}: the Scene View resolution per game root path (F-050). {@code tiledPath}: the Tiled
      * executable for "Open in Tiled" (F-056), or null to look for {@code tiled} on the PATH.
+     * {@code autotileTilesets}: the tileset each bitmask table's ids refer to (F-057), absolute table path → absolute
+     * TSX path.
      */
     public record WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
-                          Map<String, PreviewResolution> previewResolutions, String tiledPath) {
+                          Map<String, PreviewResolution> previewResolutions, String tiledPath,
+                          Map<String, String> autotileTilesets) {
         public WorkspaceState {
             recentProjects = List.copyOf(recentProjects);
             previewResolutions = Collections.unmodifiableMap(new LinkedHashMap<>(previewResolutions));
             tiledPath = tiledPath == null || tiledPath.isBlank() ? null : tiledPath.strip();
+            autotileTilesets = Collections.unmodifiableMap(new LinkedHashMap<>(
+                    autotileTilesets == null ? Map.of() : autotileTilesets));
+        }
+
+        public WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
+                Map<String, PreviewResolution> previewResolutions, String tiledPath) {
+            this(schemaVersion, recentProjects, previewResolutions, tiledPath, Map.of());
         }
 
         public WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
@@ -185,13 +216,35 @@ public final class WorkspaceStore {
         }
 
         public WorkspaceState withTiledPath(String path) {
-            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, path);
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, path, autotileTilesets);
+        }
+
+        /** Remembers the tileset of a bitmask table; null forgets it. */
+        public WorkspaceState withAutotileTileset(Path table, Path tileset) {
+            Map<String, String> updated = new LinkedHashMap<>(autotileTilesets);
+            String key = table.toAbsolutePath().normalize().toString();
+            if (tileset == null) {
+                updated.remove(key);
+            } else {
+                updated.put(key, tileset.toAbsolutePath().normalize().toString());
+            }
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, updated);
+        }
+
+        /** The remembered tileset of a bitmask table, or null. */
+        public Path autotileTileset(Path table) {
+            String s = autotileTilesets.get(table.toAbsolutePath().normalize().toString());
+            try {
+                return s == null ? null : Path.of(s);
+            } catch (InvalidPathException e) {
+                return null;
+            }
         }
 
         public WorkspaceState withPreviewResolution(Path gameRoot, PreviewResolution resolution) {
             Map<String, PreviewResolution> updated = new LinkedHashMap<>(previewResolutions);
             updated.put(gameRoot.toAbsolutePath().normalize().toString(), resolution);
-            return new WorkspaceState(schemaVersion, recentProjects, updated, tiledPath);
+            return new WorkspaceState(schemaVersion, recentProjects, updated, tiledPath, autotileTilesets);
         }
 
         public PreviewResolution previewResolution(Path gameRoot) {
@@ -213,14 +266,14 @@ public final class WorkspaceStore {
             Path fileName = normalizedRoot.getFileName();
             String displayName = fileName == null ? normalizedRoot.toString() : fileName.toString();
             updated.add(0, new RecentProject(normalizedRoot, displayName));
-            return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions, tiledPath);
+            return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions, tiledPath, autotileTilesets);
         }
 
         public WorkspaceState removeRecent(Path root) {
             Path normalizedRoot = root.toAbsolutePath().normalize();
             return new WorkspaceState(SCHEMA_VERSION,
                     recentProjects.stream().filter(project -> !project.root().equals(normalizedRoot)).toList(),
-                    previewResolutions, tiledPath);
+                    previewResolutions, tiledPath, autotileTilesets);
         }
     }
 }
