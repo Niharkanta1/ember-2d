@@ -50,6 +50,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-043 | Scene and generated-project lifecycle actions in the editor | 7 | `tools/editor` | Implemented (I-1331; manual desktop smoke pending) |
 | F-044 | Editor shell layout (World panel, menus, tabbed diagnostics) and unsaved-change exit guard | 7 | `tools/editor` | Ready (approved 2026-12-06; I-1332) |
 | F-045 | Runtime scene data (`scene` assets, `SceneSpawner`) and editor scene files in game assets | 7 | `ember-core` (`ember.data`), `tools/asset-tools`, `tools/editor` | Implemented (I-1340, 2026-12-07) |
+| F-046 | Scene settings in scene files (map, camera, music), `ember.scene.SceneLoader`, editor Scene Settings | 7 | `ember-core` (`ember.data`, `ember.scene`), `tools/editor` | Implemented (I-1341, 2026-12-07) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

@@ -1,5 +1,7 @@
 package dev.ember2d.data;
 
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -35,6 +37,10 @@ import java.util.Set;
  * </ul>
  * {@code name} and {@code tags} are set on the world. {@link EntitySpawned} is published for prefab-based entities
  * after all entities exist, as {@link MapSpawner} does.
+ *
+ * <p>An optional top-level {@code settings} object (F-046) names the map, the camera's start, zoom and bounds, and the
+ * music; it is validated with the entities and returned by {@link #settings}. {@code SceneSpawner} does not apply it:
+ * {@code ember.scene.SceneLoader} does.
  */
 @PublicApi
 public final class SceneSpawner {
@@ -42,8 +48,14 @@ public final class SceneSpawner {
     /** The only scene data version so far; migrations come with version 2. */
     public static final int VERSION = 1;
 
-    private static final Set<String> TOP_LEVEL = Set.of("version", "entities");
+    private static final Set<String> TOP_LEVEL = Set.of("version", "settings", "entities");
+    private static final Set<String> SETTINGS_KEYS = Set.of("map", "camera", "music");
+    private static final Set<String> CAMERA_KEYS = Set.of("position", "zoom", "bounds");
+    private static final Set<String> MUSIC_KEYS = Set.of("id", "fade", "loop");
     private static final Set<String> ENTITY_KEYS = Set.of("id", "name", "tags", "prefab", "position", "components");
+
+    private record Parsed(SceneSettings settings, List<EntityData> entities) {
+    }
 
     private record EntityData(String name, List<String> tags, String prefab, float x, float y,
                               List<PrefabLibrary.ComponentData> components) {
@@ -66,18 +78,7 @@ public final class SceneSpawner {
      */
     public IntArray spawn(World world, String sceneId) {
         Objects.requireNonNull(world, "world");
-        if (!assets.contains(sceneId)) {
-            throw new IllegalArgumentException("Unknown scene \"" + sceneId + "\": not in the asset manifest");
-        }
-        String file = assets.path(sceneId);
-        JsonValue loaded = assets.get(sceneId, JsonValue.class);
-        // Work on a copy so the loaded asset is never changed.
-        JsonValue root = loaded == null ? null : new JsonReader().parse(loaded.toJson(JsonWriter.OutputType.json));
-        List<String> problems = new ArrayList<>();
-        List<EntityData> entities = parse(file, root, problems);
-        if (!problems.isEmpty()) {
-            throw new SceneDataException("Invalid scene \"" + sceneId + "\"", problems);
-        }
+        List<EntityData> entities = read(sceneId).entities();
 
         IntArray spawned = new IntArray(entities.size());
         List<PrefabLibrary.Instance> fromPrefabs = new ArrayList<>();
@@ -95,6 +96,33 @@ public final class SceneSpawner {
             prefabs.finish(world, instance);
         }
         return spawned;
+    }
+
+    /**
+     * Validates the whole scene file (settings and entities, F-046) and returns its settings; spawns nothing.
+     * A file without {@code settings} returns settings with nothing set.
+     *
+     * @throws SceneDataException if the file has any problem
+     * @throws IllegalArgumentException if the manifest does not list the scene
+     */
+    public SceneSettings settings(String sceneId) {
+        return read(sceneId).settings();
+    }
+
+    private Parsed read(String sceneId) {
+        if (!assets.contains(sceneId)) {
+            throw new IllegalArgumentException("Unknown scene \"" + sceneId + "\": not in the asset manifest");
+        }
+        String file = assets.path(sceneId);
+        JsonValue loaded = assets.get(sceneId, JsonValue.class);
+        // Work on a copy so the loaded asset is never changed.
+        JsonValue root = loaded == null ? null : new JsonReader().parse(loaded.toJson(JsonWriter.OutputType.json));
+        List<String> problems = new ArrayList<>();
+        Parsed parsed = parse(file, root, problems);
+        if (!problems.isEmpty()) {
+            throw new SceneDataException("Invalid scene \"" + sceneId + "\"", problems);
+        }
+        return parsed;
     }
 
     private int spawnFromPrefab(World world, EntityData data, List<PrefabLibrary.Instance> fromPrefabs) {
@@ -127,15 +155,15 @@ public final class SceneSpawner {
 
     // ---- validation ----
 
-    private List<EntityData> parse(String file, JsonValue root, List<String> problems) {
+    private Parsed parse(String file, JsonValue root, List<String> problems) {
         List<EntityData> entities = new ArrayList<>();
         if (root == null || !root.isObject()) {
             problems.add(file + ": must be a JSON object with \"version\" and \"entities\"");
-            return entities;
+            return new Parsed(SceneSettings.NONE, entities);
         }
         for (JsonValue key = root.child; key != null; key = key.next) {
             if (!TOP_LEVEL.contains(key.name)) {
-                problems.add(file + ": unknown field \"" + key.name + "\" (expected version, entities)");
+                problems.add(file + ": unknown field \"" + key.name + "\" (expected version, settings, entities)");
             }
         }
         JsonValue version = root.get("version");
@@ -145,10 +173,11 @@ public final class SceneSpawner {
             problems.add(file + ": unsupported version " + version.asLong() + " (this Ember2D reads version "
                     + VERSION + ")");
         }
+        SceneSettings settings = settings(file, root.get("settings"), problems);
         JsonValue list = root.get("entities");
         if (list == null || !list.isArray()) {
             problems.add(file + ": \"entities\" is required (an array)");
-            return entities;
+            return new Parsed(settings, entities);
         }
         Set<String> ids = new HashSet<>();
         int index = 0;
@@ -158,7 +187,140 @@ public final class SceneSpawner {
                 entities.add(data);
             }
         }
-        return entities;
+        return new Parsed(settings, entities);
+    }
+
+    private SceneSettings settings(String file, JsonValue s, List<String> problems) {
+        if (s == null || s.isNull()) {
+            return SceneSettings.NONE;
+        }
+        String where = file + ": settings";
+        if (!s.isObject()) {
+            problems.add(where + ": must be an object with map, camera, music");
+            return SceneSettings.NONE;
+        }
+        unknownKeys(where, s, SETTINGS_KEYS, problems);
+
+        String map = null;
+        JsonValue mapValue = s.get("map");
+        if (mapValue != null && !mapValue.isNull()) {
+            map = manifestId(where + ".map", mapValue, "map", problems);
+        }
+
+        Vector2 position = null;
+        Float zoom = null;
+        boolean boundsFromMap = false;
+        Rectangle bounds = null;
+        JsonValue camera = s.get("camera");
+        if (camera != null && !camera.isNull()) {
+            String cam = where + ".camera";
+            if (!camera.isObject()) {
+                problems.add(cam + ": must be an object with position, zoom, bounds");
+            } else {
+                unknownKeys(cam, camera, CAMERA_KEYS, problems);
+                JsonValue p = camera.get("position");
+                if (p != null && !p.isNull()) {
+                    float[] xy = position(p);
+                    if (xy == null) {
+                        problems.add(cam + ".position: must be [x, y] or {\"x\": x, \"y\": y} with numbers");
+                    } else {
+                        position = new Vector2(xy[0], xy[1]);
+                    }
+                }
+                JsonValue z = camera.get("zoom");
+                if (z != null && !z.isNull()) {
+                    if (!z.isNumber() || !(z.asFloat() > 0f) || Float.isInfinite(z.asFloat())) {
+                        problems.add(cam + ".zoom: must be a number > 0");
+                    } else {
+                        zoom = z.asFloat();
+                    }
+                }
+                JsonValue b = camera.get("bounds");
+                if (b != null && !b.isNull()) {
+                    if (b.isString() && b.asString().equals("map")) {
+                        boundsFromMap = true;
+                        if (mapValue == null || mapValue.isNull()) {
+                            problems.add(cam + ".bounds: \"map\" needs settings.map");
+                        }
+                    } else if (b.isArray() && b.size == 4 && allNumbers(b)) {
+                        float[] r = b.asFloatArray();
+                        if (!(r[2] > 0f) || !(r[3] > 0f)) {
+                            problems.add(cam + ".bounds: width and height must be > 0");
+                        } else {
+                            bounds = new Rectangle(r[0], r[1], r[2], r[3]);
+                        }
+                    } else {
+                        problems.add(cam + ".bounds: must be \"map\" or [x, y, width, height]");
+                    }
+                }
+            }
+        }
+
+        String music = null;
+        float fade = 0f;
+        boolean loop = true;
+        JsonValue m = s.get("music");
+        if (m != null && !m.isNull()) {
+            String mus = where + ".music";
+            if (!m.isObject()) {
+                problems.add(mus + ": must be an object with id, fade, loop");
+            } else {
+                unknownKeys(mus, m, MUSIC_KEYS, problems);
+                JsonValue id = m.get("id");
+                if (id == null || id.isNull()) {
+                    problems.add(mus + ".id: is required (a music manifest ID)");
+                } else {
+                    music = manifestId(mus + ".id", id, "music", problems);
+                }
+                JsonValue f = m.get("fade");
+                if (f != null && !f.isNull()) {
+                    if (!f.isNumber() || !(f.asFloat() >= 0f) || Float.isInfinite(f.asFloat())) {
+                        problems.add(mus + ".fade: must be a number of seconds >= 0");
+                    } else {
+                        fade = f.asFloat();
+                    }
+                }
+                JsonValue l = m.get("loop");
+                if (l != null && !l.isNull()) {
+                    if (!l.isBoolean()) {
+                        problems.add(mus + ".loop: must be true or false");
+                    } else {
+                        loop = l.asBoolean();
+                    }
+                }
+            }
+        }
+        return new SceneSettings(map, position, zoom, boundsFromMap, bounds, music, fade, loop);
+    }
+
+    private String manifestId(String where, JsonValue value, String kind, List<String> problems) {
+        if (!value.isString() || value.asString().isBlank()) {
+            problems.add(where + ": must be a " + kind + " manifest ID (a non-blank string)");
+            return null;
+        }
+        String id = value.asString();
+        if (!assets.contains(id)) {
+            problems.add(where + ": unknown " + kind + " \"" + id + "\" (not in the asset manifest)");
+            return null;
+        }
+        return id;
+    }
+
+    private static void unknownKeys(String where, JsonValue object, Set<String> allowed, List<String> problems) {
+        for (JsonValue key = object.child; key != null; key = key.next) {
+            if (!allowed.contains(key.name)) {
+                problems.add(where + ": unknown field \"" + key.name + "\" (expected " + allowed + ")");
+            }
+        }
+    }
+
+    private static boolean allNumbers(JsonValue array) {
+        for (JsonValue v = array.child; v != null; v = v.next) {
+            if (!v.isNumber()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private EntityData entity(String file, int index, JsonValue e, Set<String> ids, List<String> problems) {

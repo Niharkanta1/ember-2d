@@ -1,0 +1,9 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "map.level1", "path": "maps/level1.tmx", "type": "map", "group": "level1"},
+  {"id": "music.theme", "path": "music/theme.wav", "type": "music", "group": "global"},
+  {"id": "flag", "path": "prefabs/flag.json", "type": "prefab", "group": "global"},
+  {"id": "player", "path": "prefabs/player.json", "type": "prefab", "group": "global"},
+  {"id": "scene.main", "path": "scenes/main.scene.json", "type": "scene", "group": "global"}
+] }

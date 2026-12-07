@@ -137,6 +137,15 @@
   scene file. Manual: the demo on desktop and the Android emulator (minified release); in the editor,
   a built-in demo is read-only, and a generated game's first save writes
   `core/assets/scenes/main.scene.json` and adds `scene.main` to its manifest.
+- I-1341 (F-046): `SceneSpawnerTest` settings cases (every form and default, settings and entity
+  problems reported together, `settings()` spawns nothing); `SceneLoaderTest` headless with the real
+  test map (map + map objects + entities, camera position/zoom, bounds `"map"` and custom applied
+  only to `CameraFollow`s without bounds, music id/fade/loop, no settings, unloaded map group, invalid
+  file applies nothing); `SceneSettingsEditorTest` (store round-trip in the runtime shape, defaults
+  and empty block omitted, invalid settings, manifest reader, TMX/TMJ layer reader with group
+  parallax); `demo-scene-settings`'s `SceneSettingsSmokeTest`. Manual: the demo on desktop (camera
+  follows and stops at the map edge, parallax, music, Esc) and the Android emulator (minified
+  release, joystick, Back); the editor shows the demo's Scene Settings read-only.
 - The System Pipeline view for registered system phases/order/families is deferred to I-1335 and
   requires its own explicit metadata contract.
 - Manual desktop smoke test: open/create project, launch game, exercise F1 tools, stop task and

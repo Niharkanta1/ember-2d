@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "components": {
+    "Text": { "font": "font.pixel", "text": "@", "align": "CENTER", "color": "#7FDBFF" },
+    "Walker": { "speed": 6 }
+  }
+}

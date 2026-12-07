@@ -267,6 +267,10 @@ invalid metadata or a failed Gradle task.
   editor saves (`scene` manifest type, `ember.data.SceneSpawner`); scene files live in the game's
   assets; built-in demos are read-only in the editor (F-045). Decided 2026-12-07: runtime loading
   first; scene files in game assets for generated games only.
+- **I-1341 (done 2026-12-07; F-046):** scene settings — map, camera start/zoom/
+  bounds and music in the scene file, applied by `ember.scene.SceneLoader`; editor Scene Settings
+  with manifest-driven combos and a read-only map-layer/parallax view (parallax stays in Tiled).
+  Chosen 2026-12-07 over undo/redo, play-from-editor and typed component fields.
 - **I-1335 (deferred):** define explicit system metadata and add a read-only System Pipeline panel
   for phase/order/family information.
 - Add play/pause/step/stop and make runtime edits visibly temporary unless the editor offers an

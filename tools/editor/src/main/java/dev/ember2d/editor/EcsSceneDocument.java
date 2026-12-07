@@ -14,12 +14,13 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-record EcsSceneDocument(List<EntityDocument> entities) {
+record EcsSceneDocument(List<EntityDocument> entities, SceneSettingsDocument settings) {
 
     private static final String TRANSFORM = "Transform";
 
     EcsSceneDocument {
         entities = List.copyOf(Objects.requireNonNull(entities, "entities"));
+        settings = settings == null ? SceneSettingsDocument.NONE : settings;
         Set<String> ids = new HashSet<>();
         for (EntityDocument entity : entities) {
             if (!ids.add(entity.id())) {
@@ -28,8 +29,21 @@ record EcsSceneDocument(List<EntityDocument> entities) {
         }
     }
 
+    EcsSceneDocument(List<EntityDocument> entities) {
+        this(entities, SceneSettingsDocument.NONE);
+    }
+
     static EcsSceneDocument empty() {
         return new EcsSceneDocument(List.of());
+    }
+
+    /** The same document with new scene settings (F-046). */
+    EcsSceneDocument withSettings(SceneSettingsDocument updated) {
+        return new EcsSceneDocument(entities, updated);
+    }
+
+    private EcsSceneDocument withEntities(List<EntityDocument> updated) {
+        return new EcsSceneDocument(updated, settings);
     }
 
     EntityDocument entity(String id) {
@@ -39,7 +53,7 @@ record EcsSceneDocument(List<EntityDocument> entities) {
     EcsSceneDocument addEntity() {
         List<EntityDocument> updated = new ArrayList<>(entities);
         updated.add(new EntityDocument(UUID.randomUUID().toString(), "Entity", List.of(), null, 0f, 0f, Map.of()));
-        return new EcsSceneDocument(updated);
+        return withEntities(updated);
     }
 
     EcsSceneDocument removeEntity(String id) {
@@ -47,8 +61,7 @@ record EcsSceneDocument(List<EntityDocument> entities) {
         if (entity(id) == null) {
             throw new IllegalArgumentException("Entity does not exist: " + id);
         }
-        return new EcsSceneDocument(
-                entities.stream().filter(entity -> !entity.id().equals(id)).toList());
+        return withEntities(entities.stream().filter(entity -> !entity.id().equals(id)).toList());
     }
 
     EcsSceneDocument updateEntity(String id, String name, List<String> tags) {
@@ -135,7 +148,7 @@ record EcsSceneDocument(List<EntityDocument> entities) {
         if (!found) {
             throw new IllegalArgumentException("Entity does not exist: " + id);
         }
-        return new EcsSceneDocument(updated);
+        return withEntities(updated);
     }
 
     private static String requireText(String value, String description) {

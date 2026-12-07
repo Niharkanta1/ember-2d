@@ -1,0 +1,25 @@
+{
+"version": 1,
+"settings": {
+	"map": "map.level1",
+	"camera": { "position": [ 10, 7 ], "bounds": "map" },
+	"music": { "id": "music.theme", "fade": 1.5 }
+},
+"entities": [
+	{
+		"id": "5a1f0c2e-7b3d-4e8a-9c61-2d4b8f0e1a01",
+		"name": "Player",
+		"tags": [ "player" ],
+		"prefab": "player",
+		"position": [ 6, 2.6 ]
+	},
+	{
+		"id": "9e3b7d14-0c5a-4f2e-8b97-6a1c3d5e7f02",
+		"name": "Sign",
+		"position": [ 10, 7.5 ],
+		"components": {
+			"Text": { "font": "font.pixel", "text": "Walk right: parallax", "align": "CENTER" }
+		}
+	}
+]
+}

@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "components": {
+    "Text": { "font": "font.pixel", "text": "FLAG", "align": "CENTER", "color": "#FF8A7A" }
+  }
+}

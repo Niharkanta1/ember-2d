@@ -166,4 +166,82 @@ class SceneSpawnerTest {
                 .toJson(JsonWriter.OutputType.json)).isEqualTo(before);
         assertThat(spawned).hasSize(2);
     }
+
+    // ---- settings (F-046) ----
+
+    @Test
+    void settingsAreReadWithDefaultsAndSpawnNothing() {
+        assets.put("map.level", "{}");
+        assets.put("music.theme", "{}");
+        assets.put("scene.full", """
+                { "version": 1,
+                  "settings": { "map": "map.level",
+                                "camera": { "position": { "x": 10, "y": 6 }, "zoom": 2, "bounds": "map" },
+                                "music": { "id": "music.theme", "fade": 1.5, "loop": false } },
+                  "entities": [ { "id": "a", "name": "A" } ] }
+                """);
+        assets.put("scene.rect", """
+                { "version": 1, "settings": { "camera": { "position": [1, 2], "bounds": [0, 0, 40, 20] },
+                                              "music": { "id": "music.theme" } },
+                  "entities": [] }
+                """);
+        assets.put("scene.plain", "{ \"version\": 1, \"entities\": [] }");
+
+        SceneSettings full = spawner.settings("scene.full");
+        assertThat(full.map()).isEqualTo("map.level");
+        assertThat(full.cameraPosition()).isEqualTo(new com.badlogic.gdx.math.Vector2(10, 6));
+        assertThat(full.cameraZoom()).isEqualTo(2f);
+        assertThat(full.cameraBoundsFromMap()).isTrue();
+        assertThat(full.cameraBounds()).isNull();
+        assertThat(full.music()).isEqualTo("music.theme");
+        assertThat(full.musicFade()).isEqualTo(1.5f);
+        assertThat(full.musicLoop()).isFalse();
+        assertThat(world.entityCount()).isZero();
+
+        SceneSettings rect = spawner.settings("scene.rect");
+        assertThat(rect.map()).isNull();
+        assertThat(rect.cameraZoom()).isNull();
+        assertThat(rect.cameraBoundsFromMap()).isFalse();
+        assertThat(rect.cameraBounds()).isEqualTo(new com.badlogic.gdx.math.Rectangle(0, 0, 40, 20));
+        assertThat(rect.musicFade()).isZero();
+        assertThat(rect.musicLoop()).isTrue();
+
+        SceneSettings plain = spawner.settings("scene.plain");
+        assertThat(plain.map()).isNull();
+        assertThat(plain.cameraPosition()).isNull();
+        assertThat(plain.music()).isNull();
+    }
+
+    @Test
+    void settingsProblemsAreReportedWithEntityProblems() {
+        assets.put("scene.bad", """
+                { "version": 1,
+                  "settings": { "map": "map.gone", "extra": 1,
+                                "camera": { "position": [1], "zoom": 0, "bounds": [0, 0, -1, 5], "tilt": 3 },
+                                "music": { "fade": -1, "loop": "yes" } },
+                  "entities": [ { "name": "NoId" } ] }
+                """);
+        assets.put("scene.mapless", """
+                { "version": 1, "settings": { "camera": { "bounds": "map" }, "music": { "id": "music.gone" } },
+                  "entities": [] }
+                """);
+
+        SceneDataException e = catchThrowableOfType(SceneDataException.class, () -> spawner.spawn(world, "scene.bad"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("settings.map").contains("unknown map"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("settings").contains("\"extra\""));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("camera.position"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("camera.zoom"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("camera.bounds").contains("width and height"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("camera").contains("\"tilt\""));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("music.id").contains("required"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("music.fade"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("music.loop"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("\"id\" is required"));
+        assertThat(world.entityCount()).isZero();
+
+        SceneDataException mapless = catchThrowableOfType(SceneDataException.class,
+                () -> spawner.settings("scene.mapless"));
+        assertThat(mapless.problems()).anySatisfy(p -> assertThat(p).contains("\"map\" needs settings.map"));
+        assertThat(mapless.problems()).anySatisfy(p -> assertThat(p).contains("unknown music \"music.gone\""));
+    }
 }

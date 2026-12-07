@@ -91,3 +91,8 @@ include 'demos:demo-scene-data:core'
 include 'demos:demo-scene-data:desktop'
 include 'demos:demo-scene-data:android'
 
+
+// demo-scene-settings (created by newGame, F-027)
+include 'demos:demo-scene-settings:core'
+include 'demos:demo-scene-settings:desktop'
+include 'demos:demo-scene-settings:android'

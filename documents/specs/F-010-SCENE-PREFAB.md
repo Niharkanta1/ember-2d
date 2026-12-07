@@ -17,7 +17,7 @@ A clear runtime scene model, data-driven level composition, and reusable entity 
 
 **Scene data (authored)**
 - A level scene = Tiled map (F-009) + optional sidecar `level1.scene.json` (music, camera bounds, systems to enable, asset group).
-- Entity composition files saved by the standalone editor (`scenes/<name>.scene.json`, manifest type `scene`) are specified and implemented in F-045 (`SceneSpawner`, I-1340). The sidecar above stays Draft.
+- Entity composition files saved by the standalone editor (`scenes/<name>.scene.json`, manifest type `scene`) are specified and implemented in F-045 (`SceneSpawner`, I-1340). Map, camera (start, zoom, bounds) and music from the sidecar idea are now an optional `settings` block in the scene file itself (F-046, I-1341); systems and asset group stay Draft.
 - Menu/UI and novel scenes are code- or Ink-defined.
 
 **Component registry**

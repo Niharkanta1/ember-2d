@@ -24,6 +24,7 @@ import imgui.flag.ImGuiWindowFlags;
 import imgui.gl3.ImGuiImplGl3;
 import imgui.glfw.ImGuiImplGlfw;
 import imgui.type.ImBoolean;
+import imgui.type.ImFloat;
 import imgui.type.ImInt;
 import imgui.type.ImString;
 import dev.ember2d.tools.newgame.NewGame;
@@ -104,6 +105,11 @@ public final class EditorApplication implements ApplicationListener {
     private List<String> gameCreationProblems = List.of();
     private long refreshedTaskVersion;
     private long manifestTaskVersion = -1;
+    private GameManifest sceneManifest;
+    private String sceneManifestProblem;
+    private String mapLayersFor;
+    private List<MapLayers.Layer> mapLayers = List.of();
+    private String mapLayersProblem;
     private String manifestProblem;
     private boolean contextCreated;
     private boolean glfwInitialized;
@@ -499,9 +505,207 @@ public final class EditorApplication implements ApplicationListener {
                             + "in a later task. Edit entities in the World panel and components in the Inspector. "
                             + "Save, close and delete are in the File and Scene menus.");
                 }
+                drawSceneSettings();
             }
         }
         ImGui.end();
+    }
+
+    // ---- Scene Settings (F-046) ----
+
+    private void drawSceneSettings() {
+        SceneSettingsDocument settings = sceneDocument.settings();
+        ImGui.separator();
+        ImGui.text("Scene Settings");
+        ImGui.sameLine();
+        ImGui.textDisabled("(map, camera and music; applied by SceneLoader)");
+        if (sceneManifestProblem != null) {
+            ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, sceneManifestProblem);
+        }
+        ImGui.beginDisabled(sceneReadOnly());
+        ImGui.pushItemWidth(260f);
+
+        String map = manifestCombo("Map", "map", settings.map());
+        if (!java.util.Objects.equals(map, settings.map())) {
+            updateSettings(settings.withMap(map));
+        }
+        drawMapInfo(settings.map());
+
+        ImGui.spacing();
+        ImGui.text("Camera");
+        ImBoolean positionSet = new ImBoolean(settings.cameraPositionSet());
+        if (ImGui.checkbox("Start position", positionSet)) {
+            updateSettings(settings.withCameraPosition(positionSet.get(), settings.cameraX(), settings.cameraY()));
+        }
+        if (settings.cameraPositionSet()) {
+            ImGui.sameLine();
+            float[] xy = {settings.cameraX(), settings.cameraY()};
+            if (ImGui.inputFloat2("##cameraPosition", xy)) {
+                updateSettings(settings.withCameraPosition(true, xy[0], xy[1]));
+            }
+        }
+        ImBoolean zoomSet = new ImBoolean(settings.zoom() != null);
+        if (ImGui.checkbox("Zoom", zoomSet)) {
+            updateSettings(settings.withZoom(zoomSet.get() ? 1f : null));
+        }
+        if (settings.zoom() != null) {
+            ImGui.sameLine();
+            ImFloat zoom = new ImFloat(settings.zoom());
+            if (ImGui.inputFloat("##cameraZoom", zoom, 0.25f, 1f, "%.2f") && zoom.get() > 0f) {
+                updateSettings(settings.withZoom(zoom.get()));
+            }
+        }
+        SceneSettingsDocument.BoundsMode mode = settings.bounds();
+        if (ImGui.beginCombo("Bounds", boundsLabel(mode))) {
+            for (SceneSettingsDocument.BoundsMode option : SceneSettingsDocument.BoundsMode.values()) {
+                if (ImGui.selectable(boundsLabel(option), option == mode) && option != mode) {
+                    boolean custom = option == SceneSettingsDocument.BoundsMode.CUSTOM;
+                    float w = custom && settings.boundsWidth() <= 0f ? 20f : settings.boundsWidth();
+                    float h = custom && settings.boundsHeight() <= 0f ? 12f : settings.boundsHeight();
+                    updateSettings(settings.withBounds(option, settings.boundsX(), settings.boundsY(), w, h));
+                }
+            }
+            ImGui.endCombo();
+        }
+        if (mode == SceneSettingsDocument.BoundsMode.CUSTOM) {
+            float[] rect = {settings.boundsX(), settings.boundsY(), settings.boundsWidth(), settings.boundsHeight()};
+            ImGui.setNextItemWidth(360f);
+            if (ImGui.inputFloat4("x, y, width, height", rect)) {
+                updateSettings(settings.withBounds(mode, rect[0], rect[1], rect[2], rect[3]));
+            }
+        }
+        if (settings.problem() != null) {
+            ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, settings.problem());
+        }
+
+        ImGui.spacing();
+        ImGui.text("Music");
+        String music = manifestCombo("Track", "music", settings.music());
+        if (!java.util.Objects.equals(music, settings.music())) {
+            updateSettings(settings.withMusic(music, settings.musicFade(), settings.musicLoop()));
+        }
+        if (settings.music() != null) {
+            ImFloat fade = new ImFloat(settings.musicFade());
+            if (ImGui.inputFloat("Fade (s)", fade, 0.5f, 1f, "%.2f") && fade.get() >= 0f) {
+                updateSettings(settings.withMusic(settings.music(), fade.get(), settings.musicLoop()));
+            }
+            ImBoolean loop = new ImBoolean(settings.musicLoop());
+            if (ImGui.checkbox("Loop", loop)) {
+                updateSettings(settings.withMusic(settings.music(), settings.musicFade(), loop.get()));
+            }
+        }
+        ImGui.popItemWidth();
+        ImGui.endDisabled();
+    }
+
+    /** A combo of "(none)" and the manifest IDs of one type; an ID missing from the manifest is shown and kept. */
+    private String manifestCombo(String label, String type, String current) {
+        List<String> ids = sceneManifest == null ? List.of() : sceneManifest.ids(type);
+        boolean missing = current != null && !ids.contains(current);
+        String preview = current == null ? "(none)" : missing ? "missing: " + current : current;
+        String chosen = current;
+        if (ImGui.beginCombo(label, preview)) {
+            if (ImGui.selectable("(none)", current == null)) {
+                chosen = null;
+            }
+            for (String id : ids) {
+                if (ImGui.selectable(id, id.equals(current))) {
+                    chosen = id;
+                }
+            }
+            if (ids.isEmpty()) {
+                ImGui.textDisabled("No " + type + " entries in the manifest.");
+            }
+            ImGui.endCombo();
+        }
+        return chosen;
+    }
+
+    private void drawMapInfo(String mapId) {
+        if (mapId == null) {
+            return;
+        }
+        GameManifest.Entry entry = sceneManifest == null ? null : sceneManifest.entry(mapId);
+        if (entry == null) {
+            ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Map " + mapId + " is not in the manifest.");
+            return;
+        }
+        ImGui.textDisabled("Asset group: " + entry.group());
+        if (!entry.group().equals("global")) {
+            ImGui.sameLine();
+            ImGui.textWrapped("- return \"" + entry.group() + "\" from the scene's assetGroup().");
+        }
+        if (!mapId.equals(mapLayersFor)) {
+            mapLayersFor = mapId;
+            mapLayersProblem = null;
+            try {
+                mapLayers = MapLayers.read(sceneManifest.assetsDir().resolve(entry.path()));
+            } catch (IOException | RuntimeException e) {
+                mapLayers = List.of();
+                mapLayersProblem = e.getMessage();
+            }
+        }
+        if (mapLayersProblem != null) {
+            ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Cannot read map layers: " + mapLayersProblem);
+            return;
+        }
+        ImGui.textDisabled("Layers (read-only; parallax and offsets are edited in Tiled):");
+        int flags = ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp;
+        if (ImGui.beginTable("##mapLayers", 4, flags)) {
+            ImGui.tableSetupColumn("Layer");
+            ImGui.tableSetupColumn("Kind");
+            ImGui.tableSetupColumn("Parallax (effective)");
+            ImGui.tableSetupColumn("Offset");
+            ImGui.tableHeadersRow();
+            for (MapLayers.Layer layer : mapLayers) {
+                ImGui.tableNextRow();
+                ImGui.tableSetColumnIndex(0);
+                ImGui.text("  ".repeat(layer.depth()) + layer.name());
+                ImGui.tableSetColumnIndex(1);
+                ImGui.textDisabled(layer.kind());
+                ImGui.tableSetColumnIndex(2);
+                String parallax = fmt(layer.parallaxX()) + ", " + fmt(layer.parallaxY());
+                if (layer.effectiveParallaxX() != layer.parallaxX() || layer.effectiveParallaxY() != layer.parallaxY()) {
+                    parallax += "  (" + fmt(layer.effectiveParallaxX()) + ", " + fmt(layer.effectiveParallaxY()) + ")";
+                }
+                ImGui.text(parallax);
+                ImGui.tableSetColumnIndex(3);
+                ImGui.text(fmt(layer.offsetX()) + ", " + fmt(layer.offsetY()));
+            }
+            ImGui.endTable();
+        }
+    }
+
+    private static String fmt(float value) {
+        return value == (int) value ? Integer.toString((int) value) : String.format(Locale.ROOT, "%.2f", value);
+    }
+
+    private static String boundsLabel(SceneSettingsDocument.BoundsMode mode) {
+        return switch (mode) {
+            case NONE -> "none";
+            case MAP -> "map";
+            case CUSTOM -> "custom";
+        };
+    }
+
+    private void updateSettings(SceneSettingsDocument updated) {
+        try {
+            setSceneDocument(sceneDocument.withSettings(updated));
+        } catch (IllegalArgumentException e) {
+            sceneProblem = e.getMessage();
+        }
+    }
+
+    private void loadSceneManifest(ProjectInspector.GameProject game) {
+        sceneManifest = null;
+        sceneManifestProblem = null;
+        mapLayersFor = null;
+        mapLayers = List.of();
+        try {
+            sceneManifest = GameManifest.read(game);
+        } catch (IOException e) {
+            sceneManifestProblem = "Map and music lists unavailable: " + e.getMessage();
+        }
     }
 
     private void drawSceneState() {
@@ -610,6 +814,12 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (manifestProblem != null) {
             candidates.add("Asset manifest: " + manifestProblem);
+        }
+        if (selectedEcsGame != null && sceneManifestProblem != null) {
+            candidates.add("Scene Settings: " + sceneManifestProblem);
+        }
+        if (selectedEcsGame != null && sceneDocument.settings().problem() != null) {
+            candidates.add("Scene Settings: " + sceneDocument.settings().problem());
         }
         candidates.addAll(gameCreationProblems);
         if (projectInspection != null && !projectInspection.supported()) {
@@ -943,6 +1153,7 @@ public final class EditorApplication implements ApplicationListener {
             EcsSceneDocument loaded = ecsSceneStore.load(sceneFile);
             selectedEcsGame = game;
             activeSceneFile = sceneFile;
+            loadSceneManifest(game);
             sceneDocument = loaded;
             sceneFileExists = Files.isRegularFile(sceneFile, LinkOption.NOFOLLOW_LINKS);
             selectedEntityId = null;
@@ -1178,6 +1389,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (exitCode != 0 || projectInspection == null || !projectInspection.supported()) {
             return;
+        }
+        if (selectedEcsGame != null) {
+            loadSceneManifest(selectedEcsGame);   // a task may have added manifest entries (F-046 combos)
         }
         try {
             projectInspection = projectInspector.inspect(projectInspection.root());

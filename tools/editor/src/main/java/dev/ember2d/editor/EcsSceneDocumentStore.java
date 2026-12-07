@@ -26,7 +26,10 @@ import java.util.Set;
 final class EcsSceneDocumentStore {
 
     private static final int VERSION = 1;
-    private static final Set<String> ROOT_FIELDS = Set.of("version", "entities");
+    private static final Set<String> ROOT_FIELDS = Set.of("version", "settings", "entities");
+    private static final Set<String> SETTINGS_FIELDS = Set.of("map", "camera", "music");
+    private static final Set<String> CAMERA_FIELDS = Set.of("position", "zoom", "bounds");
+    private static final Set<String> MUSIC_FIELDS = Set.of("id", "fade", "loop");
     private static final Set<String> ENTITY_FIELDS = Set.of("id", "name", "tags", "prefab", "position", "components");
 
     /** The game's scene file, inside its assets so the manifest can list it as {@code scene.main}. */
@@ -72,8 +75,9 @@ final class EcsSceneDocumentStore {
         for (JsonValue entityValue : entitiesValue) {
             entities.add(readEntity(entityValue, normalizedFile));
         }
+        SceneSettingsDocument settings = readSettings(root.get("settings"), normalizedFile);
         try {
-            return new EcsSceneDocument(entities);
+            return new EcsSceneDocument(entities, settings);
         } catch (IllegalArgumentException e) {
             throw new IOException("Invalid ECS scene data in " + normalizedFile + ": " + e.getMessage(), e);
         }
@@ -186,6 +190,150 @@ final class EcsSceneDocumentStore {
         }
     }
 
+    private SceneSettingsDocument readSettings(JsonValue value, Path file) throws IOException {
+        if (value == null || value.isNull()) {
+            return SceneSettingsDocument.NONE;
+        }
+        if (!value.isObject()) {
+            throw new IOException("Scene settings must be an object: " + file);
+        }
+        validateFields(value, SETTINGS_FIELDS, "settings", file);
+        String map = optionalString(value.get("map"), "settings map", file);
+
+        boolean positionSet = false;
+        float[] position = {0f, 0f};
+        Float zoom = null;
+        SceneSettingsDocument.BoundsMode bounds = SceneSettingsDocument.BoundsMode.NONE;
+        float[] rect = {0f, 0f, 0f, 0f};
+        JsonValue camera = value.get("camera");
+        if (camera != null && !camera.isNull()) {
+            if (!camera.isObject()) {
+                throw new IOException("Scene camera settings must be an object: " + file);
+            }
+            validateFields(camera, CAMERA_FIELDS, "camera", file);
+            JsonValue p = camera.get("position");
+            if (p != null && !p.isNull()) {
+                position = readPosition(p);
+                if (position == null) {
+                    throw new IOException("Scene camera position must be [x, y] or {\"x\": x, \"y\": y}: " + file);
+                }
+                positionSet = true;
+            }
+            JsonValue z = camera.get("zoom");
+            if (z != null && !z.isNull()) {
+                if (!z.isNumber()) {
+                    throw new IOException("Scene camera zoom must be a number: " + file);
+                }
+                zoom = z.asFloat();
+            }
+            JsonValue b = camera.get("bounds");
+            if (b != null && !b.isNull()) {
+                if (b.isString() && b.asString().equals("map")) {
+                    bounds = SceneSettingsDocument.BoundsMode.MAP;
+                } else if (b.isArray() && b.size == 4 && allNumbers(b)) {
+                    bounds = SceneSettingsDocument.BoundsMode.CUSTOM;
+                    rect = b.asFloatArray();
+                } else {
+                    throw new IOException("Scene camera bounds must be \"map\" or [x, y, width, height]: " + file);
+                }
+            }
+        }
+
+        String music = null;
+        float fade = 0f;
+        boolean loop = true;
+        JsonValue m = value.get("music");
+        if (m != null && !m.isNull()) {
+            if (!m.isObject()) {
+                throw new IOException("Scene music settings must be an object: " + file);
+            }
+            validateFields(m, MUSIC_FIELDS, "music", file);
+            music = optionalString(m.get("id"), "music id", file);
+            JsonValue f = m.get("fade");
+            if (f != null && !f.isNull()) {
+                if (!f.isNumber()) {
+                    throw new IOException("Scene music fade must be a number: " + file);
+                }
+                fade = f.asFloat();
+            }
+            JsonValue l = m.get("loop");
+            if (l != null && !l.isNull()) {
+                if (!l.isBoolean()) {
+                    throw new IOException("Scene music loop must be true or false: " + file);
+                }
+                loop = l.asBoolean();
+            }
+        }
+        try {
+            return new SceneSettingsDocument(map, positionSet, position[0], position[1], zoom, bounds, rect[0],
+                    rect[1], rect[2], rect[3], music, fade, loop);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid scene settings in " + file + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static String optionalString(JsonValue value, String description, Path file) throws IOException {
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isString()) {
+            throw new IOException("Scene " + description + " must be a string: " + file);
+        }
+        return value.asString();
+    }
+
+    private static boolean allNumbers(JsonValue array) {
+        for (JsonValue v = array.child; v != null; v = v.next) {
+            if (!v.isNumber()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static JsonValue encodeSettings(SceneSettingsDocument settings) {
+        JsonValue root = new JsonValue(JsonValue.ValueType.object);
+        if (settings.map() != null) {
+            root.addChild("map", new JsonValue(settings.map()));
+        }
+        JsonValue camera = new JsonValue(JsonValue.ValueType.object);
+        if (settings.cameraPositionSet()) {
+            camera.addChild("position", numbers(settings.cameraX(), settings.cameraY()));
+        }
+        if (settings.zoom() != null) {
+            camera.addChild("zoom", number(settings.zoom()));
+        }
+        if (settings.bounds() == SceneSettingsDocument.BoundsMode.MAP) {
+            camera.addChild("bounds", new JsonValue("map"));
+        } else if (settings.bounds() == SceneSettingsDocument.BoundsMode.CUSTOM) {
+            camera.addChild("bounds", numbers(settings.boundsX(), settings.boundsY(), settings.boundsWidth(),
+                    settings.boundsHeight()));
+        }
+        if (camera.child != null) {
+            root.addChild("camera", camera);
+        }
+        if (settings.music() != null) {
+            JsonValue music = new JsonValue(JsonValue.ValueType.object);
+            music.addChild("id", new JsonValue(settings.music()));
+            if (settings.musicFade() != 0f) {
+                music.addChild("fade", number(settings.musicFade()));
+            }
+            if (!settings.musicLoop()) {
+                music.addChild("loop", new JsonValue(false));
+            }
+            root.addChild("music", music);
+        }
+        return root;
+    }
+
+    private static JsonValue numbers(float... values) {
+        JsonValue array = new JsonValue(JsonValue.ValueType.array);
+        for (float value : values) {
+            array.addChild(number(value));
+        }
+        return array;
+    }
+
     private static float[] readPosition(JsonValue p) {
         if (p.isArray() && p.size == 2 && p.child.isNumber() && p.child.next.isNumber()) {
             return new float[] {p.child.asFloat(), p.child.next.asFloat()};
@@ -209,6 +357,9 @@ final class EcsSceneDocumentStore {
     private String encode(EcsSceneDocument document) throws IOException {
         JsonValue root = new JsonValue(JsonValue.ValueType.object);
         root.addChild("version", new JsonValue(VERSION));
+        if (!document.settings().isEmpty()) {
+            root.addChild("settings", encodeSettings(document.settings()));
+        }
         JsonValue entities = new JsonValue(JsonValue.ValueType.array);
         for (EcsSceneDocument.EntityDocument entity : document.entities()) {
             JsonValue entityValue = new JsonValue(JsonValue.ValueType.object);
