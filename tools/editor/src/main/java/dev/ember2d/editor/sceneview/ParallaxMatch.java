@@ -11,14 +11,14 @@ import java.util.List;
  * {@code (sceneViewLeft - gameViewLeft) * (p - 1)}, which equals the game's result for a game camera centred where
  * the Scene View is. {@link #restore()} puts every offset back.
  */
-final class ParallaxMatch {
+public final class ParallaxMatch {
 
     private final List<MapLayer> layers;
     private final float[] savedX;
     private final float[] savedY;
     private boolean applied;
 
-    ParallaxMatch(List<MapLayer> leafLayers) {
+    public ParallaxMatch(List<MapLayer> leafLayers) {
         this.layers = List.copyOf(leafLayers);
         this.savedX = new float[layers.size()];
         this.savedY = new float[layers.size()];
@@ -30,7 +30,7 @@ final class ParallaxMatch {
      * @param leftDelta   scene view left edge minus game view left edge, world units
      * @param bottomDelta scene view bottom edge minus game view bottom edge, world units
      */
-    void apply(float leftDelta, float bottomDelta, float pixelsPerUnit) {
+    public void apply(float leftDelta, float bottomDelta, float pixelsPerUnit) {
         if (applied) {
             restore();
         }
@@ -53,7 +53,7 @@ final class ParallaxMatch {
         applied = true;
     }
 
-    void restore() {
+    public void restore() {
         if (!applied) {
             return;
         }

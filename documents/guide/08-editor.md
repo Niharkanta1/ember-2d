@@ -10,14 +10,16 @@ This chapter covers what the editor does today:
 - the scene file the game loads;
 - scene settings (map, camera, music);
 - the Scene View: the scene drawn as the game draws it, with click to select and drag to move;
+- maps: painting tiles, tileset collision flags, layer order, render layers and parallax, new maps
+  and tilesets, with Tiled still able to open every file;
 - playing the game with live reload;
 - pausing, stepping and inspecting the running game, and applying a live value to the scene;
 - undo and redo.
 
-Prefab, tilemap and other content tools and the release manager come in later Phase 7 tasks.
+Prefab, autotile and other content tools and the release manager come in later Phase 7 tasks.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
-> I-1346 (F-042 to F-051).
+> I-1346 (F-042 to F-051) and I-1354 (F-056, maps).
 
 ## 1. Start the editor
 ```sh
@@ -30,7 +32,7 @@ repository from Recent Projects only edits that file.
 | Place | Panel | What it is for |
 | --- | --- | --- |
 | Left | **Workspace** / **World** tabs | Repositories and games; the open scene's entities |
-| Centre | **Scene** / **Scene View** tabs | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it |
+| Centre | **Scene** / **Scene View** / **Map** tabs | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it; one tab per open map (§9) |
 | Right | **Inspector** | The selected entity: name, tags, prefab, position, components |
 | Bottom | **Task Output** / **Problems** tabs | Gradle output (and the running game's log); everything that needs fixing |
 | Bottom edge | Status bar | Saved/unsaved, problem count, task status |
@@ -178,9 +180,9 @@ Scene Settings is a section of the Scene panel. Its fields:
         return "level1";   // asset tools put each map in a group named after it
     }
     ```
-  - a read-only table of the map's layers: name, kind (tiles, image, objects, group), effective
-    parallax and offset. Parallax is edited in Tiled (layer properties › Parallax Factor); the table
-    lets you check it without opening Tiled.
+  - an **Edit map** button, which opens the map in a Map tab (§9);
+  - a table of the map's layers: name, kind (tiles, image, objects, group), effective parallax and
+    offset. Change them in the Map tab, or in Tiled.
 - **Camera**: start position and zoom (each with its own checkbox), and **Bounds**: none, `map` or
   custom `x, y, width, height`.
 - **Music**: the game's `music` IDs, with fade-in seconds and loop.
@@ -223,7 +225,126 @@ shows the prefab's sprite or text with the scene's fields on top (this uses the 
   camera code of your game (for example a camera that follows the player). It is a still picture of
   what the scene file says. Play (`F5`) shows the real game.
 
-## 9. Play from the editor
+## 9. Maps
+The editor edits Tiled maps (TMX and TMJ) and their tilesets in place. Tiled can open every file
+the editor writes, and the editor writes back everything it does not edit unchanged.
+
+**Opening a map.** `File › Open Map` lists every map in the game's assets; Scene Settings has
+**Edit map** for the scene's map. Each map opens in its own **Map** tab beside Scene View. The tab
+title shows `*` while the map has unsaved changes.
+
+**Read-only maps.** When a map is opened, the editor writes it in memory without changes and
+compares the result with the file. If anything other than formatting differs, the map opens
+read-only. The banner names the feature, for example an infinite map, an isometric map or zstd
+compression. **Open in Tiled** edits it there. Built-in demo maps are always read-only.
+
+### The canvas
+The canvas draws the map with the game's own map renderer. Parallax, offsets and opacity look as
+they do in the game, as in the Scene View.
+
+| To | Do |
+| --- | --- |
+| Pan | Middle-drag, or hold `Space` and drag |
+| Zoom | Mouse wheel |
+| Paint | **Brush** (`B`): click or drag; one drag is one undo step |
+| Erase | **Eraser** (`E`): clears the cells the brush covers |
+| Fill a rectangle | **Rectangle** (`R`): drag; the brush repeats across it |
+| Fill an area | **Bucket** (`G`): fills the connected cells that hold the same tile |
+| Pick a tile from the map | **Picker** (`I`), or `Alt`+click with any tool |
+| Select | **Select** (`M`): drag; `Esc` clears |
+| Copy, cut, paste, delete | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` (the clipboard becomes the brush), `Delete` |
+| Flip or rotate the brush | `X`, `Y`, `Z` |
+| Back to the whole map | `Home` |
+
+- **Painting goes to the selected layer** in the Layers panel. Hidden, locked and non-tile layers
+  are not painted. The line under the canvas tells you why.
+- **Parallax and painting.** A layer at parallax 0.5 is drawn where the game would draw it, and the
+  brush paints the cell drawn under the cursor. **Parallax off** draws every layer at factor 1 while
+  you paint. The file is not changed.
+- **Overlays:** **Grid** shows the selected layer's cells. **Collision** tints the cells the game
+  makes solid (red) or one-way (yellow), from the `collision` layer and the tile flags. **Animate**
+  plays animated tiles.
+
+### Tileset palette
+- **Choosing tiles.** Pick a tileset, then click a tile, or drag over several tiles to paint them
+  as a block.
+- **Tile details.** The selected tile shows:
+  - its `solid` and `oneWay` checkboxes, which are the tile properties the game reads (chapter 02);
+  - its animation frames;
+  - its other properties, read-only.
+- **Shared tilesets.** Ticking a flag changes the tileset file, so every map that uses the tileset
+  is affected. If other maps use it, saving first asks *This tileset is used by N maps*.
+
+### Layers panel
+- **The list.** The top of the list is drawn last, as in Tiled.
+- **Eye and lock.** These hide or lock a layer in the editor only. Neither is saved.
+- **Changing the order.**
+  - Drag a layer onto another layer to put it just in front of that layer.
+  - Drag a layer onto a group to put it in the group.
+  - The arrow buttons move a layer up or down; **Out** moves it out of its group.
+- **Adding and removing.** **+ Tiles**, **+ Group**, **Duplicate** and **Remove** work on the selected
+  layer.
+- **Settings of the selected layer:**
+  - **Name.**
+  - **Render layer.** This is the `renderLayer` property: the layer is drawn just before the sprites
+    of that render layer. The list holds the names already used in the map and the open scene, plus
+    `world`; you can also type a name. A group's value is inherited and shown as *(inherited)*.
+  - **Parallax**, with the presets 1, 0.5, 0.25 and 0. 1 moves with the camera; 0 stays fixed.
+  - **Offset, opacity and tint.**
+
+  Values equal to Tiled's defaults are removed from the file, as Tiled does.
+
+### Draw Order
+The **Draw Order** section lists the order the game draws in: each render layer, the map layers
+drawn on it (with their parallax), then *(sprites)*.
+
+It is the *assumed order*: the map's render layers in Tiled order, then `world`, then the ones only
+the scene's sprites use. A game that calls `renderer.setLayers(...)` with another order draws in that
+order instead.
+
+### Map properties
+- **Size.** Set the width and height in tiles and choose an anchor. The anchor is the part of the
+  map that stays in place, for example the top-left corner or the centre.
+- **Objects.** Objects move with the tiles.
+- **Tile size.** Shown only; it cannot be changed here.
+- **Custom properties.** These are a table: add, edit or remove string, bool, int and float
+  properties. Other types are kept and shown read-only.
+
+### New maps and tilesets
+- **`File › New Map…`** asks for:
+  - a name (lower case);
+  - the size in tiles and the tile size;
+  - one of the game's TSX tilesets;
+  - a layer preset:
+    - *Empty*: `ground`.
+    - *Side view*: `sky` (parallax 0.25), `far` (0.5) on `background`, `ground` on `world`,
+      `front` on `foreground`, and `collision`.
+    - *Top down*: `floor`, `walls`, `above`, `collision`.
+
+  It writes `assets/maps/<name>.tmx`, runs the `assetManifest` task so the map gets its
+  `map.<name>` ID, and opens it.
+- **`File › New Tileset from Image…`** (also a button in New Map) works like this:
+  1. Pick a PNG in the game's assets, or copy one in.
+  2. Set the tile size, margin and spacing.
+  3. The grid is drawn over the image, with the tile count. An image that does not divide evenly
+     gives a warning.
+
+  It writes `<name>.tsx` beside the image. Set collision flags in the palette afterwards.
+
+### Saving, undo and Tiled
+- **Saving.** `Ctrl+S` or **Save** saves the map that has focus, with every tileset you changed. Each
+  file is written to a temporary file first. If any write fails, no file is replaced.
+- **Live reload.** A running game reloads the map, as it does after a save in Tiled.
+- **Undo.** `Ctrl+Z` and `Ctrl+Y` undo and redo in the focused Map tab. The editor keeps 100 steps
+  per map. One stroke, one fill or one layer change is one step.
+- **Unsaved changes.** Closing a Map tab, or the editor, with unsaved changes asks you to save,
+  discard or cancel.
+- **Open in Tiled.** This starts `tiled` from your `PATH`. If Tiled is not found, type its path in
+  the Map tab. The editor remembers it in `~/.ember2d/editor/workspace.json`.
+- **Not in the editor.** Placing and editing Tiled objects, Wang sets and infinite maps stay in
+  Tiled.
+
+## 10. Play from the editor
 | Action | Shortcut | What happens |
 | --- | --- | --- |
 | Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
@@ -251,7 +372,7 @@ manifest …* or *Stopped (exit code N)*.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
-## 10. The running game: pause, step and live values
+## 11. The running game: pause, step and live values
 When Play starts the game, the game's dev tools connect back to the editor. The connection is local
 to your machine and protected by a random token. The status bar then shows **Linked · running ×1.0**.
 Games started any other way (a terminal, the Workspace panel's Run button) are not linked.
@@ -305,7 +426,7 @@ If the values already match, Apply says *Nothing applied: the scene already has 
 
 Task Output shows why.
 
-## 11. Undo and redo
+## 12. Undo and redo
 Every edit of the open scene can be taken back. This covers adding or removing entities and
 components, every Inspector field and every Scene Settings field.
 
@@ -333,14 +454,18 @@ components, every Inspector field and every Scene Settings field.
 fields no game uses. A scene file with a key the format does not know (for example from a newer
 editor) does not open: Problems shows why, and the file is left untouched.
 
-## 12. Shortcuts
+## 13. Shortcuts
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+S` | Save the scene |
+| `Ctrl+S` | Save the scene, or the focused map |
 | `Ctrl+Z` | Undo (outside text fields) |
 | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |
 | `F`, `Home` | Scene View: frame the selection; back to the camera start |
+| `B` `E` `R` `G` `I` `M` | Map tab: brush, eraser, rectangle, bucket, picker, select |
+| `X`, `Y`, `Z` | Map tab: flip the brush horizontally, vertically; rotate it |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V`, `Delete` | Map tab: copy, cut, paste, delete the selection |
+| `Alt`+click | Map tab: pick the tile under the cursor |
 | `Ctrl` while dragging | Scene View: snap to the grid |
 | `F5` | Play |
 | `Shift+F5` | Stop |
@@ -351,7 +476,7 @@ editor) does not open: Problems shows why, and the file is left untouched.
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.
 
-## 13. Common mistakes
+## 14. Common mistakes
 - **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
   The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
   line shown in Scene Settings into your scene class.
@@ -378,13 +503,19 @@ File › Exit, the window's close button and `Alt+F4`.
   did not match.
 - **Apply to scene does nothing for an entity spawned by code.** Only entities placed in the scene
   have a scene entity to apply to; match them by giving them a unique name.
+- **A map opens read-only.** The banner names the reason. Edit it in Tiled, or save it from Tiled
+  without the feature the editor cannot write (for example, uncheck *Infinite*).
+- **Painting does nothing.** The selected layer is locked, hidden or not a tile layer; the line
+  under the canvas says which. Select a tile layer in the Layers panel.
+- **A new map is not in the Scene Settings list.** The `assetManifest` task has not finished or
+  failed; see Task Output, or run `./gradlew assetManifest -Pgame=<game>`.
 - **`Ctrl+Z` only removes a letter.** A text field still has focus, so the shortcut undoes typing in
   that field. Click an empty spot, or use Edit › Undo.
 
-## 14. When something breaks
+## 15. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
   without a map), component schema failures, wrong or unknown component fields, Scene View asset
-  problems, and Play failures.
+  problems, maps that could not be opened or saved, and Play failures.
 - **Task Output:** the Gradle output and the running game's log (`[hotreload]`, `[assets]`,
   `[scene]` lines and exceptions).
 - **In the game:** F1 opens the dev tools (entity inspector, logs), as in chapter 02.

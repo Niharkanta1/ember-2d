@@ -356,7 +356,7 @@ show no lost fields; invalid component values identify the file and field.
   and rule completeness before save/export.
 - If direct Tiled-compatible writing cannot preserve the supported format safely, keep Tiled as
   the editor of record and provide a guided integration instead of a lossy partial writer.
-- **I-1354 (spec F-056 Ready, amended and approved 2026-12-07; first in the delivery order):**
+- **I-1354 (done 2026-12-07; F-056, amended and approved 2026-12-07; first in the delivery order):**
   New Map with layer presets, New Tileset from Image, layer order / render layer / parallax with a
   Draw Order view, and the map canvas — lossless TMX/TMJ document, a
   round-trip gate (maps that cannot be written back unchanged open read-only with "Open in Tiled"),
@@ -364,7 +364,15 @@ show no lost fields; invalid component values identify the file and field.
   **Slice 1 done 2026-12-07 (model, no UI), go/no-go: GO** — every demo and fixture map passes
   the gate except `infinite.tmx` and `iso.tmx` (read-only with the right reason); CSV, base64,
   zlib and gzip round-trip. Package `dev.ember2d.editor.map` (with `io` for the lossless XML/JSON
-  trees). Slice 2 (Map tab, tools, panels, New Map/Tileset dialogs, save, Open in Tiled) next.
+  trees). **Slice 2 done 2026-12-07:** Map tabs (`File › Open Map`, Scene Settings "Edit map")
+  drawn with the runtime `TileMapRenderer` (parallax as in the Scene View, "Parallax off" toggle),
+  tools B/E/R/G/I/M with X/Y/Z brush transforms and copy/cut/paste/delete, tileset palette with
+  `solid`/`oneWay`, Layers panel (editor-only eye and lock, drag to reorder, render layer combo,
+  parallax presets), Draw Order view ("assumed order"), map properties with resize and anchor,
+  New Map and New Tileset from Image (runs `assetManifest`), atomic save with the shared-tileset
+  warning, Open in Tiled (`tiled` on PATH or a path kept in the workspace file), exit and tab-close
+  guards. Built-in demo maps are read-only. `map` now also uses `sceneview` (camera, preview
+  renderer, parallax match) and `project` (preview resolution).
 - **I-1355 (spec F-057 Draft, awaiting approval; second in the delivery order):** autotile rule editor for F-040
   `*.autotile.json` (validated by `TerrainPainter`), test pad, terrain brush with the runtime
   painter.

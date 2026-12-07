@@ -4,6 +4,10 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.GL20;
+import dev.ember2d.editor.map.MapEditorPanel;
+import dev.ember2d.editor.map.MapFiles;
+import dev.ember2d.editor.map.NewMapDialog;
+import dev.ember2d.editor.map.NewTilesetDialog;
 import dev.ember2d.editor.play.GameLink;
 import dev.ember2d.editor.play.LinkMessage;
 import dev.ember2d.editor.play.LinkProtocol;
@@ -162,6 +166,19 @@ public final class EditorApplication implements ApplicationListener {
             }
         }
     };
+    // ---- F-056: Map tabs ----
+    private record OpenMap(MapEditorPanel panel, ProjectInspector.GameProject game, MapEditorPanel.Host host) {
+    }
+
+    private final List<OpenMap> openMaps = new ArrayList<>();
+    private final NewMapDialog newMapDialog = new NewMapDialog();
+    private final NewTilesetDialog newTilesetDialog = new NewTilesetDialog();
+    private OpenMap activeMap;
+    private OpenMap pendingCloseMap;
+    private ProjectInspector.GameProject newMapGame;
+    private boolean tilesetForNewMap;
+    private int sceneDockId;
+    private String mapProblem;
     private final ImBoolean inspectorOpen = new ImBoolean(true);
     private final ImBoolean taskOutputOpen = new ImBoolean(true);
     private final ImBoolean problemsOpen = new ImBoolean(true);
@@ -279,6 +296,7 @@ public final class EditorApplication implements ApplicationListener {
         DISCARD_SCENE,
         DELETE_SCENE,
         DELETE_PROJECT,
+        CLOSE_MAP,
         EXIT
     }
 
@@ -323,11 +341,13 @@ public final class EditorApplication implements ApplicationListener {
         drawWorld();
         drawScene();
         drawSceneView();
+        drawMaps();
         drawInspector();
         drawTaskOutput();
         drawProblems();
         drawStatusBar();
         drawAbout();
+        drawMapDialogs();
         if (focusWorldRequested) {
             ImGui.setWindowFocus(WORLD_WINDOW);
             focusWorldRequested = false;
@@ -347,7 +367,7 @@ public final class EditorApplication implements ApplicationListener {
      * on the next frame (F-044).
      */
     public boolean closeRequested() {
-        return exitGuard.requestExit(sceneDirty) == ExitGuard.Decision.ALLOW;
+        return exitGuard.requestExit(sceneDirty || mapsDirty()) == ExitGuard.Decision.ALLOW;
     }
 
     private void requestApplicationExit() {
@@ -361,11 +381,23 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (selectedEcsGame != null && sceneDirty && !sceneReadOnly()) {
+            if (activeMap != null) {
+                activeMap.panel().requestSave(activeMap.host());
+            } else if (selectedEcsGame != null && sceneDirty && !sceneReadOnly()) {
                 saveEcsWorld();
             }
         }
-        if (selectedEcsGame != null && !ImGui.getIO().getWantTextInput()) {
+        if (activeMap != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeMap.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeMap.panel().redo();
+                }
+            }
+        } else if (selectedEcsGame != null && !ImGui.getIO().getWantTextInput()) {
             if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                 undo();
             }
@@ -410,12 +442,52 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseScene();
             }
             ImGui.separator();
+            if (ImGui.beginMenu("Open Map", selectedEcsGame != null)) {
+                Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> maps = MapFiles.maps(assets);
+                for (Path map : maps) {
+                    if (ImGui.menuItem(MapFiles.relative(assets, map))) {
+                        openMap(selectedEcsGame, map);
+                    }
+                }
+                if (maps.isEmpty()) {
+                    ImGui.textDisabled("No TMX or TMJ maps in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            boolean canCreateMaps = selectedEcsGame != null && !sceneReadOnly();
+            if (ImGui.menuItem("New Map...", "", false, canCreateMaps)) {
+                startNewMap(null);
+            }
+            if (ImGui.menuItem("New Tileset from Image...", "", false, canCreateMaps)) {
+                tilesetForNewMap = false;
+                startNewTileset();
+            }
+            boolean mapSavable = activeMap != null && activeMap.panel().dirty() && !activeMap.panel().readOnly();
+            if (ImGui.menuItem("Save Map", "Ctrl+S", false, mapSavable)) {
+                activeMap.panel().requestSave(activeMap.host());
+            }
+            if (ImGui.menuItem("Close Map", "", false, activeMap != null)) {
+                requestCloseMap(activeMap);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Exit", "Alt+F4", false, true)) {
                 requestApplicationExit();
             }
             ImGui.endMenu();
         }
-        if (ImGui.beginMenu("Edit")) {
+        if (activeMap != null && ImGui.beginMenu("Edit")) {
+            MapEditorPanel map = activeMap.panel();
+            String undoLabel = map.undoLabel();
+            String redoLabel = map.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false, map.canUndo())) {
+                map.undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false, map.canRedo())) {
+                map.redo();
+            }
+            ImGui.endMenu();
+        } else if (activeMap == null && ImGui.beginMenu("Edit")) {
             boolean editable = selectedEcsGame != null && !sceneReadOnly();
             String undoLabel = history.undoLabel();
             String redoLabel = history.redoLabel();
@@ -526,6 +598,10 @@ public final class EditorApplication implements ApplicationListener {
         imgui.internal.ImGui.dockBuilderDockWindow(WORLD_WINDOW, leftNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Scene", sceneNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(SCENE_VIEW_WINDOW, sceneNode.get());
+        sceneDockId = sceneNode.get();
+        for (OpenMap map : openMaps) {
+            imgui.internal.ImGui.dockBuilderDockWindow(mapWindowId(map.panel()), sceneNode.get());
+        }
         imgui.internal.ImGui.dockBuilderDockWindow("Inspector", inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow("Task Output", bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PROBLEMS_WINDOW_ID, bottomNode.get());
@@ -632,6 +708,9 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         if (ImGui.begin(WORLD_WINDOW, worldOpen)) {
+            if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
+                activeMap = null;   // F-056: shortcuts go to the scene again
+            }
             worldFocused = ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
             if (selectedEcsGame == null) {
                 ImGui.text("No ECS World open.");
@@ -689,6 +768,9 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         if (ImGui.begin("Scene", sceneOpen)) {
+            if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
+                activeMap = null;   // F-056: shortcuts go to the scene again
+            }
             if (projectInspection == null || !projectInspection.supported()) {
                 ImGui.text("No project open.");
                 ImGui.textDisabled("Open an Ember2D repository in the Workspace panel.");
@@ -729,6 +811,9 @@ public final class EditorApplication implements ApplicationListener {
         boolean visible = ImGui.begin(SCENE_VIEW_WINDOW, sceneViewOpen);
         ImGui.popStyleVar();
         if (visible) {
+            if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
+                activeMap = null;
+            }
             if (selectedEcsGame == null) {
                 ImGui.textDisabled("Open an ECS World to see its scene here.");
             } else {
@@ -736,6 +821,180 @@ public final class EditorApplication implements ApplicationListener {
             }
         }
         ImGui.end();
+    }
+
+    // ---- Map tabs (F-056) ----
+
+    private static String mapWindowId(MapEditorPanel panel) {
+        return "###map:" + panel.file();
+    }
+
+    private void drawMaps() {
+        OpenMap close = null;
+        for (OpenMap map : List.copyOf(openMaps)) {
+            MapEditorPanel panel = map.panel();
+            String title = "Map: " + panel.file().getFileName() + (panel.dirty() ? " *" : "")
+                    + (panel.readOnly() ? " (read-only)" : "") + mapWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                panel.draw(map.host());
+                if (panel.focused()) {
+                    activeMap = map;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = map;
+            }
+        }
+        if (close != null) {
+            requestCloseMap(close);
+        }
+    }
+
+    private boolean mapsDirty() {
+        for (OpenMap map : openMaps) {
+            if (map.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void openMap(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenMap map : openMaps) {
+            if (map.panel().file().toAbsolutePath().normalize().equals(normalized)) {
+                ImGui.setWindowFocus(mapWindowId(map.panel()));
+                activeMap = map;
+                return;
+            }
+        }
+        try {
+            MapEditorPanel panel = MapEditorPanel.open(normalized, previewResolutionFor(game),
+                    game.builtInDemo() ? "Built-in demo maps are read-only" : null);
+            OpenMap map = new OpenMap(panel, game, mapHost(game));
+            openMaps.add(map);
+            activeMap = map;
+            mapProblem = null;
+        } catch (IOException | RuntimeException e) {
+            mapProblem = "Could not open " + normalized + ": " + e.getMessage();
+        }
+    }
+
+    private MapEditorPanel.Host mapHost(ProjectInspector.GameProject game) {
+        return new MapEditorPanel.Host() {
+            @Override
+            public List<Path> gameMaps() {
+                return MapFiles.maps(GameManifest.assetsDirFor(game));
+            }
+
+            @Override
+            public List<String> sceneRenderLayers() {
+                return selectedEcsGame != null && selectedEcsGame.root().equals(game.root())
+                        ? sceneView.sceneRenderLayers() : List.of();
+            }
+
+            @Override
+            public String tiledPath() {
+                return workspaceState.tiledPath();
+            }
+
+            @Override
+            public void tiledPathChanged(String path) {
+                if (workspaceProblem != null) {
+                    workspaceState = workspaceState.withTiledPath(path);   // kept for this session only
+                    return;
+                }
+                WorkspaceStore.WorkspaceState updated = workspaceState.withTiledPath(path);
+                try {
+                    workspaceStore.save(updated);
+                    workspaceState = updated;
+                } catch (IOException | SecurityException e) {
+                    workspaceProblem = "Could not save the Tiled path: " + e.getMessage();
+                }
+            }
+        };
+    }
+
+    private void requestCloseMap(OpenMap map) {
+        if (map.panel().dirty()) {
+            pendingCloseMap = map;
+            openConfirmation(ConfirmationAction.CLOSE_MAP);
+        } else {
+            closeMap(map);
+        }
+    }
+
+    private void closeMap(OpenMap map) {
+        map.panel().dispose();
+        openMaps.remove(map);
+        if (activeMap == map) {
+            activeMap = null;
+        }
+    }
+
+    /** A deleted game's maps close without saving: their files are gone. */
+    private void closeMapsOf(ProjectInspector.GameProject game) {
+        for (OpenMap map : List.copyOf(openMaps)) {
+            if (map.game().root().equals(game.root())) {
+                closeMap(map);
+            }
+        }
+    }
+
+    private void startNewMap(Path tileset) {
+        newMapGame = selectedEcsGame;
+        newMapDialog.open(GameManifest.assetsDirFor(newMapGame), tileset);
+    }
+
+    private void startNewTileset() {
+        newMapGame = selectedEcsGame;
+        newTilesetDialog.open(GameManifest.assetsDirFor(newMapGame));
+    }
+
+    private void drawMapDialogs() {
+        if (newMapGame == null) {
+            return;
+        }
+        ProjectInspector.GameProject game = newMapGame;
+        newMapDialog.draw(new NewMapDialog.Host() {
+            @Override
+            public void created(Path mapFile) {
+                updateManifestForMap(game);
+                openMap(game, mapFile);
+            }
+
+            @Override
+            public void newTileset() {
+                tilesetForNewMap = true;
+                newTilesetDialog.open(GameManifest.assetsDirFor(game));
+            }
+        });
+        newTilesetDialog.draw(tilesetFile -> {
+            if (tilesetForNewMap) {
+                newMapDialog.open(GameManifest.assetsDirFor(game), tilesetFile);
+            }
+            tilesetForNewMap = false;
+        });
+    }
+
+    /** A new map needs a manifest entry ({@code map.<name>}) before a scene can use it (as for scenes, F-045). */
+    private void updateManifestForMap(ProjectInspector.GameProject game) {
+        manifestProblem = null;
+        try {
+            taskRunner.updateManifest(projectInspection, game);
+            manifestTaskVersion = taskRunner.taskVersion();
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            manifestProblem = "The map was created, but the manifest was not updated (" + e.getMessage()
+                    + "). Run: gradlew assetManifest -Pgame=" + game.name();
+        }
     }
 
     private PreviewResolution previewResolutionFor(ProjectInspector.GameProject game) {
@@ -1135,6 +1394,11 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         ImGui.textDisabled("Asset group: " + entry.group());
+        ImGui.sameLine();
+        if (ImGui.smallButton("Edit map")) {
+            openMap(selectedEcsGame, sceneManifest.assetsDir().resolve(entry.path()));
+        }
+        ImGui.setItemTooltip("Open the map in a Map tab (F-056)");
         if (!entry.group().equals("global")) {
             ImGui.sameLine();
             ImGui.textWrapped("- return \"" + entry.group() + "\" from the scene's assetGroup().");
@@ -1153,7 +1417,7 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.textColored(WARNING_R, WARNING_G, WARNING_B, 1f, "Cannot read map layers: " + mapLayersProblem);
             return;
         }
-        ImGui.textDisabled("Layers (read-only; parallax and offsets are edited in Tiled):");
+        ImGui.textDisabled("Layers (edit them with Edit map):");
         int flags = ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp;
         if (ImGui.beginTable("##mapLayers", 4, flags)) {
             ImGui.tableSetupColumn("Layer");
@@ -1231,6 +1495,9 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         if (ImGui.begin("Inspector", inspectorOpen)) {
+            if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
+                activeMap = null;   // F-056: shortcuts go to the scene again
+            }
             EcsSceneDocument.EntityDocument entity = sceneDocument.entity(selectedEntityId);
             if (inspectLive && gameLink != null) {
                 drawLiveInspector();
@@ -1489,6 +1756,12 @@ public final class EditorApplication implements ApplicationListener {
         if (selectedEcsGame != null) {
             candidates.addAll(sceneView.problems());
         }
+        if (mapProblem != null) {
+            candidates.add("Map: " + mapProblem);
+        }
+        for (OpenMap map : openMaps) {
+            candidates.addAll(map.panel().problems());
+        }
         candidates.addAll(gameCreationProblems);
         if (projectInspection != null && !projectInspection.supported()) {
             candidates.addAll(projectInspection.problems());
@@ -1617,13 +1890,57 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
-            case EXIT -> {
-                ImGui.text("The ECS World has unsaved changes.");
-                ImGui.text(activeSceneFile == null ? "" : activeSceneFile.toString());
-                if (ImGui.button("Save and Exit")) {
-                    saveEcsWorld();
+            case CLOSE_MAP -> {
+                MapEditorPanel panel = pendingCloseMap == null ? null : pendingCloseMap.panel();
+                ImGui.text("The map has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (panel != null) {
+                    for (String warning : panel.saveWarnings(pendingCloseMap.host().gameMaps())) {
+                        ImGui.bulletText(warning);
+                    }
+                }
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save() == null) {
+                        closeMap(pendingCloseMap);
+                    }
                     finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseMap != null) {
+                        closeMap(pendingCloseMap);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
+            case EXIT -> {
+                if (sceneDirty) {
+                    ImGui.text("The ECS World has unsaved changes.");
+                    ImGui.text(activeSceneFile == null ? "" : activeSceneFile.toString());
+                }
+                for (OpenMap map : openMaps) {
+                    if (map.panel().dirty()) {
+                        ImGui.text("Unsaved map: " + map.panel().file());
+                        for (String warning : map.panel().saveWarnings(map.host().gameMaps())) {
+                            ImGui.bulletText(warning);
+                        }
+                    }
+                }
+                if (ImGui.button("Save and Exit")) {
                     if (sceneDirty) {
+                        saveEcsWorld();
+                    }
+                    for (OpenMap map : openMaps) {
+                        if (map.panel().dirty() && !map.panel().readOnly()) {
+                            map.panel().save();
+                        }
+                    }
+                    finishConfirmation();
+                    if (sceneDirty || mapsDirty()) {
                         exitGuard.saveFailed();
                     } else {
                         exitGuard.saveSucceeded();
@@ -1760,6 +2077,7 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.closeCurrentPopup();
         pendingConfirmation = ConfirmationAction.NONE;
         gamePendingDelete = null;
+        pendingCloseMap = null;
         confirmationPopupOpened = false;
     }
 
@@ -1787,6 +2105,7 @@ public final class EditorApplication implements ApplicationListener {
             projectManagementProblem = describeProjectFailure(e);
             return;
         }
+        closeMapsOf(game);
         if (selectedEcsGame != null && selectedEcsGame.root().equals(game.root())) {
             clearEcsWorld();
         }
@@ -2292,6 +2611,11 @@ public final class EditorApplication implements ApplicationListener {
     public void dispose() {
         try {
             sceneView.dispose();
+            for (OpenMap map : openMaps) {
+                map.panel().dispose();
+            }
+            openMaps.clear();
+            newTilesetDialog.dispose();
             closeLink();
             taskRunner.close();
         } finally {

@@ -88,6 +88,7 @@ final class MapDocument {
                 document.tilesetRoots.put(tilesetFile, copy(state));
             }
             document.version++;
+            document.structure++;
         }
     }
 
@@ -127,6 +128,8 @@ final class MapDocument {
     private final List<String> loadReasons = new ArrayList<>();
     /** Grows with every change; views redraw when it moves. */
     int version;
+    /** Grows with every change that is not a tile edit (layers, properties, tilesets, size). */
+    int structure;
 
     private MapDocument(Path file, boolean json, String text, Object root) {
         this.file = file;
@@ -639,6 +642,30 @@ final class MapDocument {
         return null;
     }
 
+    /** A custom property's type as Tiled names it ("string" when the file leaves it out), or null. */
+    static String propertyType(Object node, String name) {
+        if (node instanceof XmlTree.Element e) {
+            XmlTree.Element props = e.child("properties");
+            if (props != null) {
+                for (XmlTree.Element p : props.elements()) {
+                    if (name.equals(p.attr("name"))) {
+                        return p.attrOr("type", "string");
+                    }
+                }
+            }
+            return null;
+        }
+        JsonTree.Node props = ((JsonTree.Node) node).get("properties");
+        if (props != null && props.items != null) {
+            for (JsonTree.Node p : props.items) {
+                if (name.equals(p.string("name", null))) {
+                    return p.string("type", "string");
+                }
+            }
+        }
+        return null;
+    }
+
     /** Custom properties in file order: name → value text. */
     static Map<String, String> properties(Object node) {
         Map<String, String> out = new LinkedHashMap<>();
@@ -910,6 +937,7 @@ final class MapDocument {
         mutation.run();
         readTilesets();
         version++;
+        structure++;
         return new SnapshotChange(label, null, before, copy(root));
     }
 
@@ -918,6 +946,7 @@ final class MapDocument {
         Object before = copy(tilesetRoots.get(tilesetFile));
         mutation.run();
         version++;
+        structure++;
         return new SnapshotChange(label, tilesetFile, before, copy(tilesetRoots.get(tilesetFile)));
     }
 

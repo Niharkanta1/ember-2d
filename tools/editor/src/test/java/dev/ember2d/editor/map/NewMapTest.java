@@ -86,6 +86,27 @@ class NewMapTest {
     }
 
     @Test
+    void createWritesUnderMapsWithARelativeTilesetAndRefusesAnExistingFile() throws IOException {
+        Path assets = temp.resolve("assets");
+        Path tiles = Files.createDirectories(assets.resolve("tiles"));
+        Files.copy(temp.resolve("tiles.tsx"), tiles.resolve("tiles.tsx"));
+        Files.copy(temp.resolve("test-tiles.png"), tiles.resolve("test-tiles.png"));
+        NewMapSpec spec = new NewMapSpec("cave", 8, 4, 16, 16, tiles.resolve("tiles.tsx"), LayerPreset.TOP_DOWN);
+
+        Path file = NewMap.create(assets, spec);
+
+        assertThat(file).isEqualTo(assets.resolve("maps/cave.tmx"));
+        assertThat(Files.readString(file)).contains("source=\"../tiles/tiles.tsx\"");
+        assertThat(MapDocument.load(file).check().reasons()).isEmpty();
+        MapTestSupport.installGdx();
+        assertThat(MapTestSupport.runtimeMap(file, 16f).layerNames()).contains("floor", "walls");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NewMap.create(assets, spec))
+                .isInstanceOf(IOException.class).hasMessageContaining("maps/cave.tmx already exists");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NewMap.create(assets,
+                new NewMapSpec("Bad Name", 8, 4, 16, 16, null, LayerPreset.EMPTY))).isInstanceOf(IOException.class);
+    }
+
+    @Test
     void badSettingsAreReported() {
         assertThat(NewMap.problems(new NewMapSpec("Level 1", 0, 20, 16, 16, null, LayerPreset.EMPTY))).hasSize(3);
     }

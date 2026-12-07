@@ -1,7 +1,7 @@
 # F-056 — Editor Map Canvas (New Maps and Tilesets, Layer Order and Parallax, TMX/TMJ Tile Editing)
 
-- Status: Ready (approved 2026-12-07, as amended the same day: new maps, new tilesets, layer order and
-  parallax; I-1354)
+- Status: Implemented (approved 2026-12-07, as amended the same day: new maps, new tilesets, layer order
+  and parallax; I-1354 done 2026-12-07)
 - Phase: 7 (editor Phase E)
 - Module / package: `tools/editor`
 - Depends on: ADR-027, F-009 (Tiled maps, `TileMap`, `TileMapRenderer`), F-050 (preview renderer),

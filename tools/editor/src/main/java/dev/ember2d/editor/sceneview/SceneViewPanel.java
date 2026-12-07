@@ -161,6 +161,20 @@ public final class SceneViewPanel implements Disposable {
         return resolution;
     }
 
+    /** The render layers the open scene's sprites and texts use, in scene order (F-056 render layer choices). */
+    public List<String> sceneRenderLayers() {
+        Set<String> names = new LinkedHashSet<>();
+        for (PreviewSceneBuilder.PreviewItem item : items) {
+            if (item.sprite() != null) {
+                names.add(item.sprite().layer());
+            }
+            if (item.text() != null) {
+                names.add(item.text().layer());
+            }
+        }
+        return List.copyOf(names);
+    }
+
     /** Problems to list in the Problems panel: missing asset IDs and assets that failed to load. */
     public List<String> problems() {
         List<String> all = new ArrayList<>();

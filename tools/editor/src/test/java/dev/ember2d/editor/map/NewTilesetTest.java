@@ -54,6 +54,30 @@ class NewTilesetTest {
     }
 
     @Test
+    void createWritesBesideTheImageAndCopyInCopiesIntoMaps() throws IOException {
+        Path assets = Files.createDirectories(temp.resolve("assets"));
+        Path copied = NewTileset.copyIn(MapTestSupport.fixtures().resolve("test-tiles.png"), assets);
+        assertThat(copied).isEqualTo(assets.resolve("maps/test-tiles.png"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> NewTileset.copyIn(MapTestSupport.fixtures().resolve("test-tiles.png"), assets))
+                .hasMessageContaining("already exists");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> NewTileset.copyIn(MapTestSupport.fixtures().resolve("icons.tsx"), assets))
+                .hasMessageContaining("PNG");
+
+        int[] size = MapFiles.pngSize(copied);
+        NewTilesetSpec s = new NewTilesetSpec("tiles", copied, size[0], size[1], 16, 16, 0, 0);
+        Path tsx = NewTileset.create(s);
+        assertThat(tsx).isEqualTo(assets.resolve("maps/tiles.tsx"));
+        assertThat(Files.readString(tsx)).isEqualTo(NewTileset.tsx(s));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NewTileset.create(s))
+                .hasMessageContaining("already exists");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NewTileset.create(
+                new NewTilesetSpec("big", copied, size[0], size[1], 32, 32, 0, 0)))
+                .hasMessageContaining("smaller than one tile");
+    }
+
+    @Test
     void writesTiledTsxThatTheRuntimeLoads() throws IOException {
         MapTestSupport.copyInto(temp, MapTestSupport.fixtures().resolve("test-tiles.png"));
         NewTilesetSpec s = new NewTilesetSpec("icons", temp.resolve("test-tiles.png"), 64, 16, 16, 16, 0, 0);

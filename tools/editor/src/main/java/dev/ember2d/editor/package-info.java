@@ -5,6 +5,6 @@
  * (play from editor and the editor-game link), {@code map} (the map editor) and {@code io} (lossless Tiled file
  * trees). Dependencies point one way: {@code app} uses every feature package; {@code sceneview} uses {@code scene}
  * and {@code project}; {@code play} uses {@code scene}; {@code scene} uses {@code project}; {@code map} uses
- * {@code io}; {@code project} and {@code io} use none of them.
+ * {@code io}, {@code sceneview} and {@code project}; {@code project} and {@code io} use none of them.
  */
 package dev.ember2d.editor;

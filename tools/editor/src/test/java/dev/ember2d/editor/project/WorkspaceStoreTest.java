@@ -34,6 +34,20 @@ class WorkspaceStoreTest {
     }
 
     @Test
+    void tiledPathRoundTripsAndIsKeptByOtherChanges() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        WorkspaceStore.WorkspaceState state = WorkspaceStore.WorkspaceState.empty().withTiledPath(" C:/Tiled/tiled.exe ");
+        assertThat(state.tiledPath()).isEqualTo("C:/Tiled/tiled.exe");
+        state = state.addRecent(tempDirectory.resolve("game"));
+        assertThat(state.tiledPath()).as("kept by addRecent").isEqualTo("C:/Tiled/tiled.exe");
+
+        store.save(state);
+
+        assertThat(store.load()).isEqualTo(state);
+        assertThat(WorkspaceStore.WorkspaceState.empty().withTiledPath("  ").tiledPath()).isNull();
+    }
+
+    @Test
     void addingAProjectMovesItToTheFrontWithoutDuplicates() {
         Path first = tempDirectory.resolve("first");
         Path second = tempDirectory.resolve("second");

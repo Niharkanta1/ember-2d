@@ -1,6 +1,9 @@
 package dev.ember2d.editor.map;
 
 import dev.ember2d.editor.io.XmlTree;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -86,6 +89,44 @@ final class NewTileset {
             }
         }
         return true;
+    }
+
+    /** Where the tileset goes: beside its image, {@code <name>.tsx}. */
+    static Path fileFor(NewTilesetSpec s) {
+        return s.image().toAbsolutePath().getParent().resolve(s.name().trim() + ".tsx");
+    }
+
+    /** Writes the TSX beside the image and returns it. Refuses errors (not warnings) and an existing file. */
+    static Path create(NewTilesetSpec s) throws IOException {
+        List<String> problems = problems(s);
+        if (!onlyWarnings(problems)) {
+            throw new IOException(String.join("; ", problems));
+        }
+        if (!s.name().trim().matches("[A-Za-z0-9][A-Za-z0-9 _.-]*")) {
+            throw new IOException("The tileset name must be letters, digits, spaces, '.', '-' or '_'");
+        }
+        Path file = fileFor(s);
+        if (Files.exists(file)) {
+            throw new IOException(file.getFileName() + " already exists");
+        }
+        MapFiles.writeAll(java.util.Map.of(file, tsx(s).getBytes(StandardCharsets.UTF_8)));
+        return file;
+    }
+
+    /** Copies an image into {@code assets/maps/} (keeping its name) and returns the copy. */
+    static Path copyIn(Path image, Path assetsDir) throws IOException {
+        if (!Files.isRegularFile(image) || !image.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+                .endsWith(".png")) {
+            throw new IOException("Pick a PNG file");
+        }
+        MapFiles.pngSize(image);   // a real PNG
+        Path target = assetsDir.resolve("maps").resolve(image.getFileName().toString());
+        if (Files.exists(target)) {
+            throw new IOException("maps/" + target.getFileName() + " already exists in the game's assets");
+        }
+        Files.createDirectories(target.getParent());
+        Files.copy(image, target);
+        return target;
     }
 
     static String tsx(NewTilesetSpec s) {

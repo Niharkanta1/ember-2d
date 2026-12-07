@@ -1,6 +1,9 @@
 package dev.ember2d.editor.map;
 
 import dev.ember2d.editor.io.XmlTree;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +61,29 @@ final class NewMap {
             out.add("Pick a tileset");
         }
         return out;
+    }
+
+    /** Where a new map goes: {@code assets/maps/<name>.tmx}. */
+    static Path fileFor(Path assetsDir, String name) {
+        return assetsDir.resolve("maps").resolve(name + ".tmx");
+    }
+
+    /**
+     * Writes the new map under {@code assets/maps/} with the tileset referenced relative to it, and returns its
+     * file. Refuses bad settings and an existing file.
+     */
+    static Path create(Path assetsDir, NewMapSpec spec) throws IOException {
+        List<String> problems = problems(spec);
+        if (!problems.isEmpty()) {
+            throw new IOException(String.join("; ", problems));
+        }
+        Path file = fileFor(assetsDir, spec.name());
+        if (Files.exists(file)) {
+            throw new IOException(MapFiles.relative(assetsDir, file) + " already exists");
+        }
+        String source = MapFiles.relative(file.getParent(), spec.tileset());
+        MapFiles.writeAll(java.util.Map.of(file, tmx(spec, source, 1).getBytes(StandardCharsets.UTF_8)));
+        return file;
     }
 
     /** The TMX text; {@code tilesetSource} is the tileset path relative to the map. */

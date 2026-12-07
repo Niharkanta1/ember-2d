@@ -21,7 +21,7 @@ import java.util.Objects;
  * (F-050): the batch, the view camera, the render layers, pixels per unit and the material library. There is no game
  * camera, viewport, pass or post-processing in the editor; those methods are not used and fail if called.
  */
-final class PreviewRenderer implements dev.ember2d.render.Renderer {
+public final class PreviewRenderer implements dev.ember2d.render.Renderer {
 
     private final Batch batch;
     private final OrthographicCamera camera;
@@ -29,7 +29,7 @@ final class PreviewRenderer implements dev.ember2d.render.Renderer {
     private final MaterialLibrary materials;
     private List<RenderLayer> layers = List.of(new RenderLayer(PreviewSceneBuilder.DEFAULT_LAYER, SortMode.Z));
 
-    PreviewRenderer(Batch batch, OrthographicCamera camera, float pixelsPerUnit, MaterialLibrary materials) {
+    public PreviewRenderer(Batch batch, OrthographicCamera camera, float pixelsPerUnit, MaterialLibrary materials) {
         this.batch = Objects.requireNonNull(batch, "batch");
         this.camera = Objects.requireNonNull(camera, "camera");
         this.pixelsPerUnit = pixelsPerUnit;
@@ -37,7 +37,7 @@ final class PreviewRenderer implements dev.ember2d.render.Renderer {
     }
 
     /** Sets the layers from their names, in drawing order. */
-    void setLayerNames(List<String> names) {
+    public void setLayerNames(List<String> names) {
         List<RenderLayer> list = new ArrayList<>();
         for (String name : names) {
             list.add(new RenderLayer(name, SortMode.Z));

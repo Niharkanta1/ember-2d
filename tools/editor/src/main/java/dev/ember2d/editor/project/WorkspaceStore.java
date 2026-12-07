@@ -80,7 +80,10 @@ public final class WorkspaceStore {
                 throw new IOException("Invalid project path in workspace file " + file, e);
             }
         }
-        return new WorkspaceState(SCHEMA_VERSION, recentProjects, previewResolutions(root.get("previewResolutions")));
+        JsonValue tiled = root.get("tiledPath");
+        String tiledPath = tiled != null && tiled.isString() && !tiled.asString().isBlank() ? tiled.asString() : null;
+        return new WorkspaceState(SCHEMA_VERSION, recentProjects, previewResolutions(root.get("previewResolutions")),
+                tiledPath);
     }
 
     /** Optional (F-050): the Scene View resolution per game root; an unreadable entry is skipped, not an error. */
@@ -147,6 +150,9 @@ public final class WorkspaceStore {
             }
             root.addChild("previewResolutions", previews);
         }
+        if (state.tiledPath() != null) {
+            root.addChild("tiledPath", new JsonValue(state.tiledPath()));
+        }
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
     }
 
@@ -157,22 +163,35 @@ public final class WorkspaceStore {
         }
     }
 
-    /** {@code previewResolutions}: the Scene View resolution per game root path (F-050). */
+    /**
+     * {@code previewResolutions}: the Scene View resolution per game root path (F-050). {@code tiledPath}: the Tiled
+     * executable for "Open in Tiled" (F-056), or null to look for {@code tiled} on the PATH.
+     */
     public record WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
-                          Map<String, PreviewResolution> previewResolutions) {
+                          Map<String, PreviewResolution> previewResolutions, String tiledPath) {
         public WorkspaceState {
             recentProjects = List.copyOf(recentProjects);
             previewResolutions = Collections.unmodifiableMap(new LinkedHashMap<>(previewResolutions));
+            tiledPath = tiledPath == null || tiledPath.isBlank() ? null : tiledPath.strip();
+        }
+
+        public WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
+                Map<String, PreviewResolution> previewResolutions) {
+            this(schemaVersion, recentProjects, previewResolutions, null);
         }
 
         WorkspaceState(int schemaVersion, List<RecentProject> recentProjects) {
             this(schemaVersion, recentProjects, Map.of());
         }
 
+        public WorkspaceState withTiledPath(String path) {
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, path);
+        }
+
         public WorkspaceState withPreviewResolution(Path gameRoot, PreviewResolution resolution) {
             Map<String, PreviewResolution> updated = new LinkedHashMap<>(previewResolutions);
             updated.put(gameRoot.toAbsolutePath().normalize().toString(), resolution);
-            return new WorkspaceState(schemaVersion, recentProjects, updated);
+            return new WorkspaceState(schemaVersion, recentProjects, updated, tiledPath);
         }
 
         public PreviewResolution previewResolution(Path gameRoot) {
@@ -194,14 +213,14 @@ public final class WorkspaceStore {
             Path fileName = normalizedRoot.getFileName();
             String displayName = fileName == null ? normalizedRoot.toString() : fileName.toString();
             updated.add(0, new RecentProject(normalizedRoot, displayName));
-            return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions);
+            return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions, tiledPath);
         }
 
         public WorkspaceState removeRecent(Path root) {
             Path normalizedRoot = root.toAbsolutePath().normalize();
             return new WorkspaceState(SCHEMA_VERSION,
                     recentProjects.stream().filter(project -> !project.root().equals(normalizedRoot)).toList(),
-                    previewResolutions);
+                    previewResolutions, tiledPath);
         }
     }
 }
