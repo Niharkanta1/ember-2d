@@ -367,6 +367,20 @@ public final class World {
         return phaseNanosLastFrame[phase.ordinal()];
     }
 
+    /**
+     * Adds this world's systems to {@code out} in run order: by {@link Phase}, then in registration order, as
+     * {@link #runPhase} calls them (F-052). A read-only view for tools (the editor's System Pipeline panel); nothing
+     * is allocated unless it is called, and changing {@code out} does not change the world.
+     */
+    public void systems(List<EntitySystem> out) {
+        Objects.requireNonNull(out, "out");
+        for (Array<EntitySystem> phase : systemsByPhase) {
+            for (int s = 0; s < phase.size; s++) {
+                out.add(phase.get(s));
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------
     // Names and tags
     // ------------------------------------------------------------------------------------------------

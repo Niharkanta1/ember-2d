@@ -34,6 +34,16 @@ public final class Family {
         return entities.size;
     }
 
+    /** Adds the component types an entity must have to {@code out} (F-052; a read-only view for tools). */
+    public void required(java.util.List<Class<?>> out) {
+        java.util.Collections.addAll(java.util.Objects.requireNonNull(out, "out"), required);
+    }
+
+    /** Adds the component types an entity must not have to {@code out} (F-052; a read-only view for tools). */
+    public void excluded(java.util.List<Class<?>> out) {
+        java.util.Collections.addAll(java.util.Objects.requireNonNull(out, "out"), excluded);
+    }
+
     /** The cached family with these types excluded in addition. */
     public Family exclude(Class<?>... types) {
         Class<?>[] combined = Arrays.copyOf(excluded, excluded.length + types.length);

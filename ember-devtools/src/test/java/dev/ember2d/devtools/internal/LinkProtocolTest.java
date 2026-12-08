@@ -77,7 +77,7 @@ class LinkProtocolTest {
                 .hasMessageContaining("longer than");
         assertThat(LinkProtocol.readLine(in)).isEqualTo(PAUSE);   // the next line is read normally
         assertThat(LinkProtocol.readLine(in)).isNull();
-        assertThat(List.of(LinkProtocol.TYPES.size())).containsExactly(11);
+        assertThat(List.of(LinkProtocol.TYPES.size())).containsExactly(12);
     }
 
     private static Map<String, Object> map(Object... keyValues) {

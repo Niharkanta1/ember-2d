@@ -7,8 +7,10 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember2d.app.EngineConfig;
 import dev.ember2d.app.EngineContext;
+import dev.ember2d.core.Phase;
 import dev.ember2d.core.Time;
 import dev.ember2d.data.ComponentRegistry;
+import dev.ember2d.ecs.EntitySystem;
 import dev.ember2d.ecs.Transform;
 import dev.ember2d.ecs.World;
 import java.io.BufferedReader;
@@ -216,6 +218,69 @@ class LinkServerTest {
         assertThat(gone.getString("reason")).isEqualTo("entity " + (lamp & 0xFFFFF) + " is gone");
     }
 
+    /** A game system in FIXED over Transform without Glow. */
+    static final class MoveSystem extends EntitySystem {
+        MoveSystem(World world) {
+            super(Phase.FIXED, world.family(Transform.class).exclude(Glow.class));
+        }
+
+        @Override
+        protected void process(int entity, float delta) {
+        }
+    }
+
+    /** A game system in UPDATE that keeps running while paused. */
+    static final class GlowSystem extends EntitySystem {
+        GlowSystem(World world) {
+            super(Phase.UPDATE, world.family(Glow.class));
+        }
+
+        @Override
+        public boolean runsWhenPaused() {
+            return true;
+        }
+
+        @Override
+        protected void process(int entity, float delta) {
+        }
+    }
+
+    @Test
+    void systemsAreListedPerPhaseInRunOrder() throws Exception {
+        world.add(world.create(), Transform.class);
+        world.add(world.create(), Glow.class);
+        world.addSystem(new GlowSystem(world));
+        MoveSystem move = new MoveSystem(world);
+        move.enabled = false;
+        world.addSystem(move);
+        connect();
+        read();   // hello
+
+        send("{\"type\":\"systems\",\"id\":9}");
+        next();   // the first frame sends the current state
+        JsonValue reply = next();
+        assertThat(reply.getString("type")).isEqualTo("systems");
+        assertThat(reply.getInt("id")).isEqualTo(9);
+        JsonValue phases = reply.get("phases");
+        assertThat(phases.size).isEqualTo(Phase.values().length);
+        JsonValue fixed = phases.get(Phase.FIXED.ordinal());
+        assertThat(fixed.getString("phase")).isEqualTo("FIXED");
+        assertThat(fixed.getDouble("millis")).isGreaterThanOrEqualTo(0.0);
+        JsonValue m = fixed.get("systems").child;
+        assertThat(m.getString("class")).isEqualTo(MoveSystem.class.getName());
+        assertThat(m.getInt("index")).isZero();
+        assertThat(m.getBoolean("enabled")).isFalse();
+        assertThat(m.getBoolean("runsWhenPaused")).isFalse();
+        assertThat(m.get("required").asStringArray()).containsExactly("Transform");
+        assertThat(m.get("excluded").asStringArray()).containsExactly("Glow");
+        assertThat(m.getInt("entities")).isEqualTo(1);
+        JsonValue g = phases.get(Phase.UPDATE.ordinal()).get("systems").child;
+        assertThat(g.getString("class")).endsWith("GlowSystem");
+        assertThat(g.getBoolean("runsWhenPaused")).isTrue();
+        assertThat(g.getBoolean("enabled")).isTrue();
+        assertThat(phases.get(Phase.INPUT.ordinal()).get("systems").size).isZero();
+    }
+
     @Test
     void aSubscriptionSendsSnapshotsAtMostTenTimesASecond() throws Exception {
         int player = world.create();
@@ -264,6 +329,33 @@ class LinkServerTest {
         connection.close();
         waitFor(() -> !link.connected());
         link.applyPending();   // nothing to do; no error
+    }
+
+    @Test
+    void betweenScenesEveryPhaseIsEmpty() {
+        EditorLink between = new EditorLink(new EditorLink.Target() {
+            @Override
+            public World world() {
+                return null;
+            }
+
+            @Override
+            public Time time() {
+                return time;
+            }
+
+            @Override
+            public ComponentRegistry registry() {
+                return null;
+            }
+        }, "test-game");
+        JsonValue reply = LinkProtocol.decode(between.systems(3)).body();
+        assertThat(reply.get("phases").size).isEqualTo(Phase.values().length);
+        for (JsonValue phase = reply.get("phases").child; phase != null; phase = phase.next) {
+            assertThat(phase.get("systems").size).isZero();
+            assertThat(phase.getDouble("millis")).isZero();
+        }
+        between.dispose();
     }
 
     @Test

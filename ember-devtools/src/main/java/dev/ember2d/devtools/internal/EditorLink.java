@@ -5,8 +5,10 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember2d.core.Log;
+import dev.ember2d.core.Phase;
 import dev.ember2d.core.Time;
 import dev.ember2d.data.ComponentRegistry;
+import dev.ember2d.ecs.EntitySystem;
 import dev.ember2d.ecs.World;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -32,7 +34,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * {@code <port>:<token>}; this class connects to that loopback port on a daemon thread, says hello with the token and
  * queues the editor's commands. {@link #applyPending} runs them on the render thread at the start of each frame:
  * pause, resume, step and time scale act on {@link Time}; {@code entities}, {@code inspect} and {@code subscribe}
- * answer from the current {@link World} with the same field reads as the F1 Inspector ({@link FieldAccess}).
+ * answer from the current {@link World} with the same field reads as the F1 Inspector ({@link FieldAccess});
+ * {@code systems} lists the world's systems in run order with their families and the phase times (F-052).
  */
 final class EditorLink implements Disposable {
 
@@ -232,6 +235,7 @@ final class EditorLink implements Disposable {
                 }
             }
             case "entities" -> send(entities(m.id()));
+            case "systems" -> send(systems(m.id()));
             case "inspect" -> send(snapshot(m.id(), m.body().getInt("entity", World.NONE)));
             case "subscribe" -> {
                 int entity = m.body().getInt("entity", World.NONE);
@@ -292,6 +296,56 @@ final class EditorLink implements Disposable {
         Time time = target.time();
         return LinkProtocol.encode("entities", id, map("list", list, "truncated", truncated,
                 "paused", time.paused(), "timeScale", time.timeScale()));
+    }
+
+    /**
+     * The current world's systems (F-052), per phase in {@link Phase} order with the phase's time in the last frame:
+     * each system's full class name, index in its phase, enabled, runsWhenPaused, family (data names) and family
+     * size. Read only; no world (between scenes) gives every phase with no systems.
+     */
+    String systems(int id) {
+        World world = target.world();
+        List<Map<String, Object>> phases = new ArrayList<>();
+        List<EntitySystem> all = new ArrayList<>();
+        if (world != null) {
+            world.systems(all);
+        }
+        List<Class<?>> types = new ArrayList<>();
+        for (Phase phase : Phase.values()) {
+            List<Map<String, Object>> list = new ArrayList<>();
+            int index = 0;
+            for (EntitySystem s : all) {
+                if (s.phase() != phase) {
+                    continue;
+                }
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("class", s.getClass().getName());
+                entry.put("index", index++);
+                entry.put("enabled", s.enabled);
+                entry.put("runsWhenPaused", s.runsWhenPaused());
+                types.clear();
+                s.family().required(types);
+                entry.put("required", dataNames(types));
+                types.clear();
+                s.family().excluded(types);
+                entry.put("excluded", dataNames(types));
+                entry.put("entities", s.family().size());
+                list.add(entry);
+            }
+            double millis = world == null ? 0.0 : world.phaseNanos(phase) / 1_000_000.0;
+            phases.add(map("phase", phase.name(), "millis", millis, "systems", list));
+        }
+        Time time = target.time();
+        return LinkProtocol.encode("systems", id, map("phases", phases, "paused", time.paused(),
+                "timeScale", time.timeScale()));
+    }
+
+    private List<String> dataNames(List<Class<?>> types) {
+        List<String> out = new ArrayList<>(types.size());
+        for (Class<?> t : types) {
+            out.add(dataName(t));
+        }
+        return out;
     }
 
     /** The entity's components with their public field values, or an error when the entity is gone. */
