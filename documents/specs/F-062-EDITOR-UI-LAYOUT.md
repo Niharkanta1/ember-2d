@@ -1,160 +1,450 @@
 # F-062 — UI Layout Data (`ember.ui`) and Editor UI Layout Editor
 
-- Status: Draft (awaiting approval; I-1371). **Needs a decision first** (see Risks/open questions):
-  layouts as data loaded by a small `ember.ui` adapter (this spec's recommendation), or emitted as
-  Java source.
+- Status: Implemented 2026-12-09 (approved 2026-12-08, decisions 1A–11A; nine-patches, tabs, vertical
+  sliders, 1080p and fullscreen added at the developer's request the same day; I-1371). See Implementation
+  notes.
 - Phase: 7 (editor Phase G)
-- Module / package: `ember-core` (`ember.ui`, new `UiLayout` loader), `tools/asset-tools`
-  (manifest rule), `tools/editor`
-- Depends on: ADR-027, F-012 (game UI, Scene2D, `Ui`, `UiSkins`), F-022 (safe area), F-025
-  (strings), F-005 (UI input context), F-050 (preview rendering)
-- Tasks: I-1371 (first Phase G slice)
+- Module / package:
+  - `ember-core`: `dev.ember2d.ui` (new `UiLayouts`, `UiLayout`, `UiLayoutEvent`, `UiLayoutException`)
+    and `assets.internal` (the new `ui` manifest type); with decisions 9–11 also `TabPane`, vertical
+    styles in `UiSkins`, `EngineConfig.uiReferenceHeight` and `dev.ember2d.app.DisplaySettings`;
+  - `tools/asset-tools`: the manifest rule for `*.ui.json`;
+  - `tools/editor`: a new package `dev.ember2d.editor.uilayout`, plus `app` (tabs, menus) and
+    `assets` (open in tab);
+  - with decision 7, a new feature demo `demos/demo-ui-layout`.
+- Depends on:
+  - ADR-027 (editor workbench);
+  - F-012 (game UI: `Ui`, `UiSkins`, `MenuList`), F-022 (safe area), F-025 (strings), F-005 (the
+    UI input context), F-008 (manifest and hot reload);
+  - F-048 (undo), F-054 (asset browser), F-059 and F-061 (asset tabs as the pattern), F-068, F-069.
+- Tasks: I-1371 (the first Phase G slice)
 
 ## Change request
 - **Motivation:** The Phase G plan asks for "a constrained visual layout editor for existing
   Scene2D widgets and skins", and requires approving the representation first. Game UI is built in
-  Java today (`Ui`, `MenuList`, `HudBar`, `HudCounter`, `DialogueBox`, `ConfirmDialog`…). The editor
-  cannot read or write it.
-- **Requirement change (recommended option):**
+  Java today (`Ui`, `MenuList`, `HudBar`, `HudCounter`, `DialogueBox`, `ConfirmDialog`…), so the
+  editor cannot read or write it.
+- **Requirement change (decision 1A):**
   1. **New runtime data format `*.ui.json`** (manifest type `ui`, id `ui.<name>`). It describes a
-     tree of a small set of Scene2D widgets with skin styles, anchors and padding, string keys
-     (F-025), and action names for buttons.
-  2. **`ember.ui.UiLayout`** loads it into Scene2D actors on the game's `Ui` stage. The game looks
-     up widgets by `name` to bind data and behaviour in code. Buttons fire named events.
-     - Validation lists every problem with file and path, and the file has a `version` with a
-       migration hook, as prefabs do.
-  3. **Editor:**
-     - a UI Layout editor with a widget palette (the small set), a hierarchy, and an Inspector of
-       typed properties;
-     - a preview using the real `UiLayout` and skin at chosen screen profiles, with safe-area
-       insets;
-     - a language switcher for string keys.
-- **Affected specifications:**
-  - F-012 (new data path beside code UI; code UI keeps working);
-  - F-008 (new manifest type);
-  - F-025 (string keys in layouts);
-  - TECHNICAL_DECISIONS (a short ADR for the new format).
-- **Impacted data and APIs:** a new public `UiLayout` API and a new file format. It is Android-safe
-  (Scene2D and libGDX `Json` only).
-- **Risks:**
-  - Scope creep into a full UI system. This is held by a fixed widget list and no custom
-    widgets in v1.
-- **Tests:**
-  - `UiLayoutTest` (headless: every widget and property, validation problems, version);
-  - asset-tools rule test;
-  - `UiLayoutDocumentTest` (editor round trip);
-  - a new feature demo `demo-ui-layout` (desktop and Android), as the demo policy requires.
+     tree of a small set of Scene2D widgets with skin styles, table cells, string keys (F-025) and
+     event names.
+  2. **`ember.ui.UiLayouts`** builds a layout into Scene2D actors for the game's `Ui`. The game finds
+     widgets by `name` to bind data in code; buttons, check boxes and sliders publish
+     `UiLayoutEvent` on the event bus.
+  3. **Editor:** a UI Layout tab with a widget palette, a hierarchy and typed properties, and a
+     preview built by the real `UiLayouts` and skin at chosen screen profiles, with safe-area insets
+     and a language switch.
+- **Affected specifications:** F-012 (a data path beside code UI; code UI keeps working), F-008 (a
+  new manifest type), F-025 (string keys in layouts), and a short ADR-028 for the format.
+- **Impacted data and APIs:** new public `ember.ui` classes and a new file format. They are
+  Android-safe (Scene2D and libGDX `Json` only, no reflection).
+- **Findings from the code (2026-12-08)** that change the first draft:
+  - No game uses a skin file. Every demo builds `UiSkins.pixel(font)` in code. A layout must be able
+    to name that built-in skin, not only a manifest `skin` asset (decision 2).
+  - `Ui.root()` is already padded by the safe-area insets (`Ui.setScreenMetrics`). A layout added to
+    the root is inside the safe area without a `safeArea` flag (decision 3).
+  - Keyboard and gamepad navigation exists only in `MenuList` (`ui_nav`, `ui_confirm`, `ui_back`). A
+    plain `TextButton` reacts to clicks and taps only (decision 4).
+  - No demo has string tables yet; the new demo adds `strings.en` and `strings.de`.
+- **Developer request (2026-12-08):** nine-patch images, tabs (vertical and horizontal), sliders, and
+  UI that works at 1080p and in fullscreen. Findings for these:
+  - Nine-patches exist only inside `UiSkins.pixel` (its panels and buttons); a layout cannot name
+    one yet (decision 8).
+  - Neither Scene2D nor `ember.ui` has a tab widget (decision 9).
+  - `UiSkins.pixel` has only `default-horizontal` Slider and ProgressBar styles (decision 10).
+  - With `uiMode` VIRTUAL, the UI is scaled with the game (320×180 is exactly 6× at 1920×1080). With
+    SCREEN, `uiScale` 0 takes the screen density, which is 1 on a usual 1080p monitor, so the UI is
+    drawn small and gets smaller relative to the window as it grows (decision 11).
+  - The engine has no fullscreen setting; `demo-gold-in-shadows` switches it in its own code with
+    `Gdx.graphics.setFullscreenMode` (decision 11).
 - **Rollout:** additive. Existing games are unchanged.
 
 ## Goal
-Lay out menus and HUDs visually, see them at phone and desktop sizes, and load the same layout in
-the game.
+Lay out menus and HUDs visually, see them at desktop, phone and tablet sizes, and load the same
+layout in the game.
+
+## Decisions (for approval)
+1. **Representation:**
+   - **A (recommended):** data (`*.ui.json`) loaded by a small `UiLayouts` adapter. The editor reads
+     layouts back, and the game hot-reloads them.
+   - **B:** Java source generated by the editor. No runtime change, but it is one-way: the editor
+     cannot read code back.
+2. **Skin reference in a layout:**
+   - **A (recommended):** either `"skin": {"pixel": "font.pixel"}` (the built-in `UiSkins.pixel`
+     with that font, which every game uses today), or `"skin": "skin.menu"` (a manifest `skin`
+     asset). With no `skin` key, the layout uses the `Ui`'s current skin (`ui.skin()`).
+   - **B:** a manifest `skin` asset only. Games would need a skin file first.
+3. **Where a layout goes:**
+   - **A (recommended):** `UiLayout.root()` is an actor that the game adds to `ui.root()`
+     (`ui.root().add(layout.root()).grow()`), so the safe area applies as it does for code UI. The
+     first draft's `safeArea` and `fillParent` keys are dropped.
+   - **B:** keep `safeArea`/`fillParent` and add layouts to the stage directly.
+4. **Keyboard and gamepad navigation:**
+   - **A (recommended):** a `Menu` widget that is a `MenuList`: its `TextButton` items get focus,
+     `ui_nav`, `ui_confirm` and `ui_back` as in code menus. Other buttons are click and tap only.
+   - **B:** click and tap only in v1.
+5. **Widget list v1:**
+   - **A (recommended):** containers `Table`, `Stack`, `Container`, `ScrollPane` and `Menu`; widgets
+     `Label`, `TextButton`, `ImageButton`, `Image`, `ProgressBar`, `Slider` and `CheckBox`.
+   - **B:** a smaller set without `ScrollPane`, `Slider` and `CheckBox`.
+6. **Palette:**
+   - **A (recommended):** palette buttons add the widget into the selected container (or after the
+     selected widget). The hierarchy moves widgets by drag and drop, and Up/Down.
+   - **B:** drag from the palette into the hierarchy or the preview, as the first draft said. This
+     needs drop targets in the preview, which is more work for little gain.
+7. **Demo:**
+   - **A (recommended):** a new feature demo `demos/demo-ui-layout` with a title menu, an options
+     screen and a HUD from layouts, English and German strings, on desktop and Android.
+   - **B:** no new demo; extend an existing one. This goes against the demo policy.
+
+8. **Nine-patch images:**
+   - **A (recommended):** a drawable value that is a nine-patch:
+     `{ "ninePatch": "tex.panel", "split": [left, right, top, bottom] }` from any texture or atlas
+     region (pixels), or `{ "ninePatch": "atlas.ui/panel" }` for an atlas region packed from a
+     `.9.png` (its splits come from the atlas). It can be used for a `Table`/`Container`
+     `background`, an `Image`, and the looks of buttons (`up`, `over`, `down`, `focused`,
+     `disabled`, which override the style's). The editor has a split editor: the image with four
+     draggable lines and a stretched preview.
+   - **B:** `background` and `Image` only, no button looks.
+9. **Tabs:**
+   - **A (recommended):** a `Tabs` widget (a new public `ember.ui.TabPane`, usable from code too):
+     tab buttons in a row above the pages (`horizontal`) or a column beside them (`vertical`, on the
+     left or right), one page shown at a time. Click or tap a tab; on keyboard and gamepad the
+     optional `ui_tab_prev` / `ui_tab_next` actions (for example Q/E and the shoulder buttons) change
+     tabs when they are in `input.json`. A change publishes the tab's `event` with the index as the
+     value.
+   - **B:** horizontal tabs only, click and tap only.
+10. **Sliders:**
+    - **A (recommended):** `Slider` and `ProgressBar` get `vertical`, and `UiSkins.pixel` gets
+      `default-vertical` styles (additive). A slider publishes its `event` with its value on change;
+      `ui_nav` left/right (up/down when vertical) moves a focused slider by `step`.
+    - **B:** horizontal only, as now.
+11. **1080p and fullscreen:**
+    - **A (recommended):**
+      - a new `EngineConfig.uiReferenceHeight` (default 0 = off). In SCREEN mode with `uiScale` 0,
+        a value such as 720 makes the scale `screen height / 720`, so the UI keeps its proportions
+        from 720p through 1080p and fullscreen to 4K, and text stays sharp;
+      - layouts re-layout on every resize, including switching to and from fullscreen (Scene2D
+        does this; tests cover it);
+      - a built-in `fullscreen` action for a `CheckBox` (`"action": "fullscreen"`): desktop only,
+        hidden on Android, kept in the settings store and applied at start by a new
+        `ember.app.DisplaySettings` helper, which games can also call from code;
+      - editor profiles add Desktop 1080p (1920×1080) and Fullscreen (the editor monitor's size),
+        and a free size.
+    - **B:** no runtime change: profiles for 1080p in the editor only, and games keep handling
+      fullscreen and scale in their own code.
 
 ## Scope
-- **Widget set v1:**
-  - containers: `Table` (rows and cells with expand, fill, align, pad, colspan), `Stack` and
-    `Container`;
-  - widgets: `Label`, `TextButton`, `ImageButton`, `Image`, `ProgressBar`, `Slider`, `CheckBox`
-    and `ScrollPane`.
-  - Each widget takes a skin style name.
-- **Common properties:** `name`, `visible`, `fillParent` (root), `touchable`, and `safeArea` (pad
-  the root by the F-022 insets).
-- **Text:** `text` is either `{"key": "menu.play"}` (resolved through `Strings`, and updated on
-  `LanguageChanged`) or a literal.
-- **Actions:** `TextButton` and `ImageButton` have `event` (a string). `UiLayout` publishes
-  `UiLayoutEvent(layoutId, event)` on the event bus when clicked, or when the UI context's confirm
-  action fires on a focused button (F-005 UI navigation).
-- **Runtime API:**
-  - `UiLayout.load(assets, skin, strings, events, id)` returns a root `Actor`.
-  - `UiLayout.find(root, name, type)` finds a named widget, for code to bind data.
-- **Editor:**
-  - Documents: `*.ui.json`, with history, atomic save and New Layout.
-  - Palette: drag widgets into the hierarchy or the preview.
-  - Inspector: typed fields per widget. The style combo is filled from the skin JSON, and the
-    string key combo from `strings.<default>`.
-  - Preview profiles: desktop 1280×720, phone 1080×2400 with notch insets, and tablet 4:3, at the
-    game's virtual resolution and the `UiViewport` rules.
-  - Problems: unknown style, missing string key, missing image region.
+- **Runtime (`ember-core`, `dev.ember2d.ui`):**
+  - `UiLayouts`: made once per scene from the context, with `setVersion` and `addMigration` (as
+    `PrefabLibrary`); `load(id)` returns a new `UiLayout` each call.
+  - `UiLayout`: the built `root()`, `find(name, type)`, `has(name)` and `id()`. The root's `act`
+    re-applies keyed text when `strings.language()` changes. This is a poll, not an event
+    subscription, so nothing has to be cancelled when the scene exits.
+  - Events: `TextButton`, `ImageButton`, `CheckBox` and `Slider` with an `event` publish
+    `UiLayoutEvent(layout, event, widget, value)`. A `Menu` item publishes on activation (click, tap
+    or `ui_confirm`); the `Menu`'s `back` event publishes on `ui_back`.
+  - Validation: every problem is collected, then `UiLayoutException` lists them all with the file
+    and the JSON path. That covers unknown types and keys, wrong value types, styles missing from
+    the skin, missing image regions, duplicate names, and wrong children (`Container` and
+    `ScrollPane` have one child; `Menu` has only `TextButton` items).
+  - A missing string key is not an error: `Strings` shows the key and logs it in dev mode, as for
+    code UI.
+  - With decisions 8–11: nine-patch drawables (`NinePatchDrawable` over `assets.region(id)`), the
+    public `TabPane`, vertical slider and bar styles in `UiSkins.pixel`, `uiReferenceHeight` in the
+    engine's UI layout, and `DisplaySettings` (fullscreen on and off, read from and saved to
+    `saves().settings()`; a no-op on Android).
+  - Manifest: type `ui` (`UI("ui", JsonValue.class)`), loaded like `scene`. Hot reload restarts the
+    scene, as for other data (F-008).
+- **Asset tools:** `ManifestTool` maps `*.ui.json` to type `ui`, id `ui.<name>`.
+- **Editor (`dev.ember2d.editor.uilayout`):**
+  - `UiLayoutDocument`: the JSON tree with typed edits (add, remove, move, reparent, set and clear a
+    property). It keeps key order and unknown-free values for unchanged files, as scene files do.
+  - `UiWidgets`: the editor's table of widget types and their properties (label, kind, default,
+    allowed values). The panel draws from it, and a test checks that the runtime accepts every
+    property in it.
+  - Undo: snapshots of the document text, one step per change, with merged drags (as F-061).
+  - `UiLayoutPreview` (GL): a real `Ui`, the layout's skin, and `UiLayouts` with the editor's
+    `FolderAssets` and a `Strings` over them, drawn into a FrameBuffer.
+    - **Profiles:** Desktop 1280×720, Desktop 1080p 1920×1080, Fullscreen (the monitor's size), Phone
+      2400×1080 with a 100 px notch inset on the left, Tablet 2048×1536, each landscape or portrait,
+      and a free size. The UI area follows the game's `uiMode` (VIRTUAL: the
+      game's virtual size, letterboxed as the engine does; SCREEN: screen pixels / `uiScale`), read
+      from the game's sources like the Scene View's resolution, with toolbar overrides.
+    - **Language:** the game's `strings.*` languages.
+    - Clicking a widget in the preview selects it; the selected widget has an outline. Events show
+      in a small log under the preview instead of firing.
+  - `UiLayoutValidation`: the runtime's problems, plus editor checks: an unknown style (the style
+    combo lists the skin's styles of the right class), a missing string key in a language, a missing
+    region, and an event name that is empty. Shown in the tab and in Problems for open tabs.
+  - `UiLayoutPanel`: palette, hierarchy (tree, drag and drop, Up/Down, Duplicate, Remove), properties
+    (typed fields; a `cell` section when the parent is a `Table`), preview with toolbar (profile,
+    orientation, language, zoom), problems.
+  - **New UI Layout…** (File menu): a name and a template (Blank, Menu, HUD). It writes
+    `core/assets/ui/<name>.ui.json` and runs `assetManifest`. It is off for built-in demos.
+  - The Assets panel opens `ui` assets in a UI Layout tab. Demos are editable, never saved.
+  - `EditorMain --screenshot ... --ui-layout <id> [--profile phone]` writes `ui-<id>.png`.
+- **Docs:** ADR-028 and a row in the TECHNICAL_DECISIONS register; guide chapter 03 (UI) gets a
+  "Layouts from data" section, and 08-editor a "UI layouts" section.
 
 ## Non-goals
-- No custom or game-specific widgets in v1. Games add those in code under a named placeholder
-  `Container`.
-- No animation or tween authoring. No data binding language. No Java code generation (unless that
-  option is chosen instead).
-- No changes to existing UI classes' behaviour.
+- No custom or game-specific widgets in v1. Games put those in a named `Container` and fill it in
+  code.
+- No animation or tween authoring, no data binding language, no Java code generation (unless
+  decision 1B).
+- No changes to how existing UI classes behave (`Ui` only gains `disposeWithUi`; `UiSkins.pixel`
+  gains vertical styles; `EngineConfig.uiReferenceHeight` is off by default).
+- No resolution picker or windowed-size list in v1: fullscreen uses the monitor's current mode. `HudBar`, `HudCounter`, `DialogueBox` and
+  `ConfirmDialog` stay code-only.
+- No skin editor. Styles come from the skin as it is.
+- A scene file does not name layouts; game code loads them.
 
 ## User-facing behaviour
-- **New Layout `ui.main_menu`:** add a Table with a Label (key `menu.title`) and three TextButtons
-  (events `play`, `options`, `quit`). In the phone preview with a notch, the table stays inside the
-  safe area. Switching the preview language to `de` shows German text.
-- **In the game:** `UiLayout.load(…, "ui.main_menu")` and subscribe to `UiLayoutEvent`. Pressing
-  Play starts the game.
+- **New UI Layout… "main_menu" from the Menu template**, in a generated game:
+  1. `core/assets/ui/main_menu.ui.json` is written and `ui.main_menu` exists.
+  2. The tab shows a `Table` with a title `Label` (key `menu.title`) and a `Menu` with three items
+     (events `play`, `options`, `quit`).
+  3. In the Phone profile, the table stays clear of the notch. Switching the language to `de` shows
+     the German text; a key missing in `de` is listed in Problems.
+  4. Change the title's style to `title`, then press Ctrl+S.
+- **In the game:**
+  ```java
+  UiLayout menu = new UiLayouts(context, ui()).load("ui.main_menu");
+  ui().root().add(menu.root()).grow();
+  context.events().on(UiLayoutEvent.class, e -> { if (e.is("ui.main_menu", "play")) start(); });
+  ```
+  Arrow keys or a gamepad move the focus in the menu; Enter activates. Saving the layout while the
+  game runs restarts the scene with the new layout (hot reload).
+- **A problem:** a `TextButton` style `big` that the skin lacks. The tab and Problems say *Layout
+  ui.main_menu, root/children/1/items/0: TextButton style "big" is not in the skin (styles: default,
+  focused)*. The game would throw `UiLayoutException` with the same line.
 
 ## API sketch
 ```java
 // ember-core, dev.ember2d.ui
-public final class UiLayout {
-    public static Actor load(Assets assets, Skin skin, Strings strings, EventBus events, String layoutId);
-    public static <T extends Actor> T find(Actor root, String name, Class<T> type);   // throws with the layout id if missing
-    public static void setVersion(int version); public static void addMigration(int from, UnaryOperator<JsonValue> step);
+@PublicApi
+public final class UiLayouts {
+    public UiLayouts(EngineContext context, Ui ui);                        // assets, strings, events from context
+    public UiLayouts(Assets assets, Ui ui, Strings strings, EventBus events);  // tests and the editor
+    public void setVersion(int version);                                   // default 1
+    public void addMigration(int fromVersion, UnaryOperator<JsonValue> step);
+    public UiLayout load(String layoutId);                                 // throws UiLayoutException
+    public List<String> check(String layoutId);                            // problems without building (editor, tests)
 }
-public record UiLayoutEvent(String layoutId, String event) { }
-public final class UiLayoutException extends RuntimeException { /* file + problem list */ }
+// Ui (existing): one additive method
+public void disposeWithUi(Disposable resource);                         // disposed with the Ui when the scene exits
+@PublicApi
+public final class TabPane extends Table {                                // decision 9; also for code UI
+    public enum Orientation { HORIZONTAL, VERTICAL_LEFT, VERTICAL_RIGHT }
+    public TabPane(Ui ui, Orientation orientation, String buttonStyle);
+    public void addTab(String title, Actor page); int size(); void select(int index); int selected();
+    public void onChange(IntConsumer listener);
+}
+// EngineConfig (existing): decision 11
+public float uiReferenceHeight = 0f;                                      // SCREEN mode, uiScale 0: scale = screen height / this
+// dev.ember2d.app, decision 11
+@PublicApi
+public final class DisplaySettings {
+    public static boolean supported();                                    // false on Android
+    public static boolean fullscreen(); static void setFullscreen(EngineContext context, boolean on);  // saved
+    public static void apply(EngineContext context);                       // at start: the saved choice
+}
+@PublicApi
+public final class UiLayout {
+    public String id();
+    public Actor root();                                                   // add it to ui.root()
+    public <T extends Actor> T find(String name, Class<T> type);           // throws naming the layout and the name
+    public boolean has(String name);
+}
+@PublicApi
+public record UiLayoutEvent(String layout, String event, String widget, float value) {
+    public boolean is(String layout, String event);                       // value: slider value, check box 1/0, else 0
+}
+@PublicApi
+public final class UiLayoutException extends RuntimeException {
+    public List<String> problems();
+}
 
-// tools/editor
-final class UiLayoutDocument { static UiLayoutDocument load(Path f); /* tree edits */ String toJson(); List<String> validate(SkinInfo skin, Set<String> stringKeys); }
-final class UiLayoutPreview implements Disposable { void show(UiLayoutDocument doc, ScreenProfile profile, String language); }
+// tools/editor, dev.ember2d.editor.uilayout
+public final class UiLayoutDocument {
+    public static UiLayoutDocument load(Path file) throws IOException; static UiLayoutDocument parse(String json);
+    public Node root(); public Node find(String path);
+    public void add(Node parent, int index, String type); void remove(Node n); void move(Node n, Node parent, int index);
+    public void set(Node n, String property, Object value); void clear(Node n, String property);
+    public String toJson(); void save(Path file) throws IOException;
+}
+final class UiWidgets { record Property(String key, String label, Kind kind, Object defaultValue, List<String> choices) { }
+                        static List<String> types(); static List<Property> properties(String type); }
+final class UiLayoutPreview implements Disposable {
+    void setGame(GameUiSettings settings); void show(String json, ScreenProfile profile, String language);
+    void draw(float w, float h); String hit(float x, float y);            // the widget path under the mouse
+}
+public final class UiLayoutPanel implements Disposable { /* the tab */ }
 ```
 
 ## Data model
 ```json
-{ "version": 1, "skin": "skin.ui",
-  "root": { "type": "Table", "fillParent": true, "safeArea": true, "children": [
-    { "type": "Label", "name": "title", "style": "title", "text": {"key": "menu.title"}, "cell": {"padBottom": 24, "row": true} },
-    { "type": "TextButton", "name": "play", "text": {"key": "menu.play"}, "event": "play", "cell": {"width": 240, "row": true} }
-  ] } }
+{ "version": 1,
+  "skin": { "pixel": "font.pixel" },
+  "root": { "type": "Table", "name": "menu", "align": "center", "children": [
+    { "type": "Label", "name": "title", "style": "title", "text": { "key": "menu.title" },
+      "cell": { "padBottom": 16, "row": true } },
+    { "type": "Menu", "name": "main", "back": "quit", "cell": { "width": 160 }, "items": [
+      { "type": "TextButton", "name": "play", "text": { "key": "menu.play" }, "event": "play" },
+      { "type": "TextButton", "name": "options", "text": { "key": "menu.options" }, "event": "options" },
+      { "type": "TextButton", "name": "quit", "text": "Quit", "event": "quit" } ] } ] } }
 ```
-- Unknown keys are errors.
-- R8 keep rules: none needed, because no reflection is used (types are mapped by name in a switch).
+- **Every widget:** `type`, `name` (unique in the file, optional), `visible` (default `true`),
+  `touchable` (`enabled`, `disabled`, `childrenOnly`), `cell` (only when the parent is a `Table`).
+- **`cell`:** `row` (end the row after this cell), `colspan`, `expandX`, `expandY`, `fillX`,
+  `fillY`, `grow`, `align` (`center`, `top`, `bottom`, `left`, `right`, `topLeft`, `topRight`,
+  `bottomLeft`, `bottomRight`), `pad`, `padTop`, `padLeft`, `padBottom`, `padRight`, `width`,
+  `height`, `minWidth`, `minHeight`.
+- **Containers:**
+  - `Table`: `children`, `background` (a skin drawable), `pad`, `align`;
+  - `Stack`: `children`;
+  - `Container`: `child` (optional; empty is a placeholder for code), `background`, `pad`, `align`,
+    `fill`;
+  - `ScrollPane`: `child`, `style`, `scrollX`, `scrollY`;
+  - `Menu`: `items` (`TextButton` only, each with `text`, `event` and `disabled`), `back` (event);
+  - `Tabs`: `orientation` (`horizontal`, `vertical`), `side` (`left`, `right`; vertical only),
+    `selected`, `event`, `style` (the tab buttons' `TextButton` style), `tabs` (each `{ "title":
+    text, "page": widget }`).
+- **Widgets:**
+  - `Label`: `style`, `text`, `wrap`, `align`, `fontScale`;
+  - `TextButton`: `style`, `text`, `event`, `disabled`, `look`;
+  - `ImageButton`: `style`, `image` (a region ID, as `Sprite.regionId`), `event`, `disabled`, `look`;
+  - `Image`: `image` (a region ID or a nine-patch), `scaling` (`fit`, `fill`, `stretch`, `none`);
+  - `ProgressBar`: `style` (default `default-horizontal`, or `default-vertical` when vertical),
+    `vertical`, `min`, `max`, `step`, `value`;
+  - `Slider`: as `ProgressBar`, plus `event`;
+  - `CheckBox`: `style`, `text`, `checked`, `event`, `action` (`fullscreen`).
+- **Drawables** (`background`, `look`, `Image.image`): a skin drawable name (`"panel"`), a region ID
+  (`{ "region": "tex.coin" }`), or a nine-patch (`{ "ninePatch": "tex.panel", "split": [4, 4, 4,
+  4] }`; `split` is left out for `.9.png` atlas regions). `look` is `{ "up": …, "over": …, "down":
+  …, "focused": …, "disabled": … }`, each optional.
+- **`text`:** a literal string, or `{ "key": "menu.play" }` resolved through `Strings`.
+- Unknown keys are errors. Types are mapped by name in a `switch`, with no reflection, so no R8 keep
+  rules are needed.
+- The workspace file keeps the preview profile, orientation and language per game.
 
 ## Dependencies
-None new.
+None new: Scene2D, libGDX `Json` and ImGui are already used. No new module dependency.
 
 ## Lifecycle/resource ownership
-- The runtime's actors belong to the game's `Ui` stage. The layout asset is reference-counted like
-  other assets.
-- The editor preview owns its own stage, skin and textures.
+- A `UiLayout`'s actors belong to the stage they are added to and go with the scene's `Ui`.
+  `UiLayouts` holds no GL resources.
+- A `{"pixel": font}` skin is built once per `Ui` and font. It is handed to the new
+  `Ui.disposeWithUi(Disposable)`, so it goes when the scene exits, like a skin set with
+  `setSkin(skin, true)`. This one additive method is the only change to an existing class. A
+  manifest skin is owned by the asset service.
+- No event subscriptions: keyed text is refreshed by polling `strings.language()` in `act`.
+- The editor preview owns its `Ui`, skin, FrameBuffer and textures. They are disposed when the tab
+  closes, the game changes or the editor exits.
 
 ## Error handling
-`UiLayoutException` lists every problem with file and path, the same style as prefabs and scenes.
+- `UiLayoutException` lists every problem as *Layout ui.x, root/children/1: message*, the same
+  style as prefabs and scenes. Nothing is half-built: `load` checks first, then builds.
+- A layout `version` newer than `setVersion` is an error; an older one runs the migrations in order.
+- `find` of a missing name throws, naming the layout and the names it has.
+- **Editor:** a file that does not parse shows the parser's message and stays unchanged. A save
+  failure keeps the edits and shows the message. A layout with problems still previews the valid
+  part, with the invalid widgets drawn as red boxes.
 
 ## Performance considerations
-Loaded once per screen. No per-frame cost beyond Scene2D's own.
+- Built once per screen. Per frame, the root's `act` compares one string (the language); the rest is
+  Scene2D's own cost.
+- The editor preview rebuilds after each change. Layouts are small (tens of widgets), so it takes
+  well under a frame.
 
 ## Worked example
-Above, plus `demo-ui-layout`: a main menu and a HUD from layouts, running on desktop and in the
-Android emulator.
+As in User-facing behaviour, plus `demo-ui-layout`:
+- a title screen (`ui.title`: a title label, a `Menu` with Play, Options, Language and Quit);
+- an options screen (`ui.options`): vertical tabs (Audio, Display, Language). Audio has a music
+  `CheckBox` and a volume `Slider`, Display a Fullscreen `CheckBox` (`action: fullscreen`, desktop
+  only), Language two buttons; panels and buttons use nine-patch looks from the demo's own art;
+- a HUD over a small play scene (`ui.hud`: a health `ProgressBar`, a score `Label`, a coin
+  `Image`), updated from code through `find`;
+- English and German strings.
 
 ## Acceptance criteria
-- `UiLayout` loads every v1 widget and property (headless tests), and reports all problems
-  together.
-- The editor round-trips layouts value by value.
-- The editor preview matches the game for the demo's layouts at two profiles (screenshots in the
-  notes).
-- `demo-ui-layout` runs on desktop and in a minified Android release.
-- The ember-core and editor tests, architecture tests, `verifyModuleDependencies` and
-  `:ember-android:assembleRelease` pass.
+- `UiLayouts` builds every v1 widget and property (headless tests with `HeadlessGdx`), and reports
+  all problems together.
+- The editor round-trips every demo and template layout with equal text, and every `UiWidgets`
+  property is accepted by the runtime.
+- The editor preview and the game agree for the demo's layouts at Desktop 1280×720, Desktop 1080p
+  and Phone (screenshot runs, compared by eye; recorded in the implementation notes).
+- The demo's layouts keep their proportions at 1280×720, 1920×1080 and in fullscreen (game screenshot
+  runs at each size, with `uiReferenceHeight` 720 in SCREEN mode).
+- Nine-patches stretch without distorting their corners; tabs switch by click and by
+  `ui_tab_prev`/`ui_tab_next`; vertical sliders move by `ui_nav` up/down.
+- `demo-ui-layout` runs on desktop and in a minified Android release build.
+- Passing builds: the ember-core and editor tests, architecture tests, `verifyModuleDependencies`,
+  `:ember-android:assembleRelease` and `:demos:demo-ui-layout:android:assembleRelease`.
 
 ## Tests
-- `UiLayoutTest`, asset-tools rule test, `UiLayoutDocumentTest`, `demo-ui-layout` smoke test.
-- Manual: desktop and the Android emulator.
+- **ember-core:** `UiLayoutsTest`: every widget and property; text keys and the language switch;
+  events from buttons, check box, slider and menu (with `ui_confirm` and `ui_back`); every
+  validation problem together; versions and migrations; `find` errors.
+  `TabPaneTest` (both orientations, clicks, actions, events); nine-patch drawables (splits from
+  JSON and from an atlas); `UiTest` additions for `uiReferenceHeight` at 720, 1080 and 2160 lines;
+  `DisplaySettingsTest` (saved choice; no-op when unsupported).
+- **asset-tools:** the `*.ui.json` manifest rule.
+- **Editor:** `UiLayoutDocumentTest` (round trip, edits), `UiWidgetsTest` (runtime accepts every
+  property), `UiLayoutValidationTest`, `WorkspaceStoreTest` (profile and language), `EditorMainArgsTest`
+  (`--ui-layout`).
+- **Demo:** `UiLayoutSmokeTest` builds the three layouts headlessly and checks the names the code
+  finds and the events it handles.
+- **GL checks (scripted):** the editor screenshot run at Desktop and Phone, and the game's screenshot
+  run.
+- **Manual (for the developer):** the worked example; keyboard and gamepad in the menu; the Android
+  emulator.
 
 ## Risks/open questions
-- **Decision (blocks the task):** data plus a `UiLayout` adapter (recommended), or Java source
-  generation?
-  - With **data**, the editor can read the layout back and the game can hot-reload it.
-  - With **Java source**, there is no runtime change, but editing back from code is not possible,
-    so it would be a one-way generator.
-- **ADR:** the new runtime format needs a short ADR (ADR-028) if the data option is chosen. It
-  would be written with this task.
-- **Widget list:** is the v1 set right for your games? Add or remove before approval.
+- **Scope creep into a full UI system:** held by the fixed widget list and no custom widgets in v1.
+- **Two ways to build UI:** code UI stays first-class. The guide shows when to use each (layouts for
+  menus and HUD frames, code for dynamic content).
+- **Phone profile vs VIRTUAL mode:** with `uiMode` VIRTUAL, phone and desktop show the same UI area
+  (letterboxed), so the profiles mostly differ in insets. The preview says so.
+- **ADR-028** is written with this task if decision 1A is chosen.
+- **Fullscreen in tests:** switching a real window to fullscreen cannot run headless. Tests cover the
+  resize path at the fullscreen size; a real switch is a manual check (and the game screenshot run
+  can start fullscreen with a dev flag).
+- **Decisions 1–11** were approved as recommended (1A–11A).
+
+## Implementation notes (I-1371, 2026-12-09)
+Where the code differs from the scope and the API sketch above:
+- **No `UiLayouts(EngineContext, Ui)` constructor:** `ember.ui` may not use `ember.app` (architecture rule 3).
+  The constructor is `UiLayouts(Assets, Ui, Strings, EventBus)`. Fullscreen goes through a small `UiToggle`
+  interface: `UiLayouts.addToggle(name, toggle)` registers an action, and `DisplaySettings.attach(context,
+  layouts)` registers `fullscreen` with saving. A check box whose toggle is not supported (Android, headless) is
+  left out of the layout.
+- **Public extras:** `build(id, JsonValue)`, `check(id, JsonValue)` and `listen(Consumer<UiLayoutEvent>)` are
+  public, for the editor's preview and for tests. `Ui.disposeWithUi` disposes the pixel skins a layout builds.
+- **`UiSkins.pixel`** gained a `default` CheckBox style (an 8 px box) and a `tab` TextButton style (the selected
+  tab is checked). A layout check box has one space of the font between its box and its text.
+- **Editor preview with problems:** it keeps the last picture that built and lists the problems, instead of
+  drawing red boxes over the broken widgets.
+- **UI area math in the editor:** `UiScreen.area` mirrors `EmberGame.layoutUi` and `ScreenLayout`, which are
+  package-private and internal. `UiScreenTest` pins the numbers (VIRTUAL with bars, SCREEN with `uiScale`,
+  with `uiReferenceHeight`, insets).
+- **Fullscreen in the preview:** the preview registers a stand-in `fullscreen` toggle, so the check box shows
+  and can be clicked with Interact on, without switching the editor's window.
+- **Editor format:** a saved file is written in one format (two-space indent, an object or array on one line
+  when it fits in 110 columns and holds no widgets, whole numbers without `.0`). A hand-written file may
+  change its layout on the first save; `UiLayoutDocumentTest` round-trips the templates and the demo's
+  layouts with equal text.
+- **Asset references:** the Assets panel's *Used by* / *Uses* (F-055) do not include UI layouts yet.
+- **Property tables:** `UiWidgets` lists the runtime's keys for each type; `UiWidgetsTest` checks that the
+  runtime accepts every property the editor offers.
+- **Demo scale:** `demo-ui-layout` uses `uiReferenceHeight` **180**, not 720: with the 8 px pixel font and
+  the pixel skin, 720 would draw the UI at 1 screen pixel per unit (too small to read). 180 gives whole
+  scales at 720p (4), 1080p (6), 1440p (8) and 4K (12). The engine default stays 0 (off).
+- **Demo screenshot runs:** the demo's desktop launcher takes `--window=WxH`, `--fullscreen` and
+  `--start=title|options|play` in a dev run (`DemoUiLayoutGame.startAt`).
+- **Demo input contexts:** the title and options scenes push the `ui` context (menus, tabs and sliders read
+  it; Escape is `ui_back` there); the play scene pops back to `gameplay` (Escape is `quit`).
+- **GL checks run 2026-12-09:** game screenshot runs of the title, options and play screens at 1280×720 and
+  1920×1080, and the options screen with `--fullscreen`, show the same layout at scale 4 and 6. The
+  fullscreen run came out at 1280×720: that is the display mode the JVM reports on the development monitor
+  (Windows display scaling), so a real 1080p or 4K fullscreen switch is still a manual check.

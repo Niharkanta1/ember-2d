@@ -771,6 +771,64 @@ effect. A game that keeps one `Particles` across scenes keeps the old effect unt
 
 **Built-in demos** (`demo-*` games): effects can be edited to try them, but nothing is saved.
 
+## 11d. UI layouts
+Menu screens and HUD frames can be data: `*.ui.json` files in `core/assets/ui/` (chapter 03, *Layouts
+from data*). The editor edits each one in a **UI Layout tab** beside the Scene View. The sample game is
+`demos/demo-ui-layout` (a title menu, an options screen with vertical tabs, and a HUD).
+
+**Opening a layout:** right-click a `ui` asset in the Assets panel › **Open in UI Layout tab**, or use
+**File › Open UI Layout**. **File › New UI Layout…** asks for a template (Blank, Menu or HUD) and a name
+(lower case, digits, `-` and `_`), writes `ui/<name>.ui.json`, runs `assetManifest` so that `ui.<name>`
+exists, and opens the tab. It is off for built-in demos.
+
+**The tab has three columns:**
+- **Widgets and hierarchy** (left): **Add** buttons for the thirteen widget types put the new widget into
+  the selected container, or after the selected widget. The tree below shows the layout; drag a widget
+  onto a container to move it in, or onto another widget to move it after that one. **Up**, **Down**,
+  **Duplicate** (names are cleared, since they must be unique) and **Remove** act on the selection. A
+  Menu takes only TextButtons, and a Container or ScrollPane holds one widget.
+- **Properties** (middle): the selected widget's fields, a **Tab** section (its title) for a tab's page,
+  and a **Cell** section when its parent is a Table (row, padding, size, alignment, grow). Text fields
+  have a **Key** checkbox: on, the text is a string key, with a list of the game's keys. Style fields list
+  the skin's styles for that widget. An image field is **None**, **Skin** (a skin drawable), **Region** (a
+  texture or atlas region) or **Nine-patch**: for a nine-patch, drag the four split lines over the image
+  (or type the numbers) and check the stretched preview beside it.
+
+The tab's top line has **Save** and the layout's **Skin**: the game's UI skin, `pixel` with one of the
+game's fonts, or a skin asset.
+- **Preview** (right): the layout built by the game's own `UiLayouts` code into a picture of the chosen
+  screen. **Profiles:** Desktop 1280x720, Desktop 1080p, Fullscreen (this monitor), Phone 2400x1080 with a
+  notch on the left, Tablet 2048x1536 and Free size; **Portrait** turns any of them. The UI area follows
+  the game's `uiMode`, `uiScale` and `uiReferenceHeight` as the game does; on a profile with a notch the red
+  frame is the safe area. The **language** list shows the layout in each of the game's string tables. Click a widget to
+  select it; Ctrl+wheel zooms and a right double-click fits. With **Interact** on, clicks, drags and
+  hovers go to the layout instead: press buttons, drag sliders, switch tabs, and see the events in the
+  **Events** list (**Clear** empties it).
+
+Each change is one undo step (`Ctrl+Z`, `Ctrl+Y`), and `Ctrl+S` saves the tab. The title shows `*` while
+there are unsaved changes. The file is written in one stable format (two-space indent, short objects on
+one line), so a hand-written file may change its layout the first time it is saved. The tab reads the
+file again when it changes on disk and has no edits. The profile, Portrait, the language and the free
+size are remembered per game in the workspace file.
+
+**Checks** (under the preview, and in Problems while the tab is open): every problem the game's
+`UiLayouts` reports (unknown keys and types, a missing image or font, a style the skin lacks, nine-patch
+splits that do not fit the image, duplicate names, a value outside a slider's range), plus warnings for a
+string key that is missing from one of the game's languages and for an empty event or back name. Click
+a line to select its widget. While a layout has problems, the preview keeps the last picture that built.
+
+**Seeing a change in the game:** press F5. While the game runs, saving the tab reloads the asset and
+restarts the game's scene (hot reload); a scene that loads its layouts in `enter` (as the demo does)
+shows the new layout.
+
+**Screenshot runs:** `--ui-layout <id>` takes a picture of the tab, with `--profile` (for example
+`phone` or `desktop1080`) for the preview's profile:
+```
+gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-ui-layout --ui-layout ui.options --profile phone"
+```
+
+**Built-in demos** (`demo-*` games): layouts can be edited to try them, but nothing is saved.
+
 ## 12. Prefabs
 A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
 02). Its ID is its path under `prefabs/` without `.json`, so `prefabs/enemies/slime.json` is

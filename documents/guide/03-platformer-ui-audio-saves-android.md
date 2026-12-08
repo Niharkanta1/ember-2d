@@ -130,7 +130,7 @@ ui.root().add(hud).expand().top().left().pad(4f);
 // every frame:
 time.setSeconds(level.levelTime());
 ```
-- **Size:** in `UiMode.VIRTUAL` (the default) the UI uses the game's virtual resolution (320 x 180 in the demo) and the world's pixel scale. `UiMode.SCREEN` uses the window size divided by `uiScale` (0 means from the screen density).
+- **Size:** in `UiMode.VIRTUAL` (the default) the UI uses the game's virtual resolution (320 x 180 in the demo) and the world's pixel scale. `UiMode.SCREEN` uses the window size divided by `uiScale` (0 means from the screen density, or the screen height / `uiReferenceHeight` when that is set; see *Layouts from data*).
 - **Safe areas:** `ui.safeInsets()` keeps widgets clear of notches.
 - **Touch sizes:** `ui.dp(40)` gives a finger-sized length in UI units.
 
@@ -153,6 +153,49 @@ For a pause menu:
 - open an overlay table.
 
 Closing undoes all three. The demo's `DemoScene.openPause` and `closePause` show the whole pattern.
+
+### Layouts from data
+A menu screen or a HUD frame can also be a `*.ui.json` file in `assets/ui/` (F-062). The manifest tool gives it the type `ui` and the ID `ui.<name>`, and the editor's UI Layout tab edits it (chapter 08, section 11d). `UiLayouts` builds it into the scene's UI:
+```java
+input.pushContext("ui");   // menus, tabs and sliders read ui_nav, ui_confirm, ui_back
+UiLayouts layouts = new UiLayouts(context.assets(), ui(), context.strings(), context.events());
+DisplaySettings.attach(context, layouts);   // "action": "fullscreen" check boxes save their choice
+UiLayout title = layouts.load("ui.title");   // throws UiLayoutException listing every problem
+ui().root().add(title.root()).grow();
+context.events().on(UiLayoutEvent.class, e -> {
+    if (e.is("ui.title", "play")) {
+        context().scenes().replace(new PlayScene(), Transition.fade(0.3f));
+    }
+});
+```
+A file is a version, an optional skin and one root widget:
+```json
+{
+  "version": 1,
+  "skin": {"pixel": "font.pixel"},
+  "root": {
+    "type": "Table",
+    "children": [
+      {"type": "Label", "style": "title", "text": {"key": "title.heading"}, "cell": {"padBottom": 12, "row": true}},
+      {"type": "Menu", "name": "main", "back": "quit", "items": [
+        {"type": "TextButton", "text": {"key": "title.play"}, "event": "play"},
+        {"type": "TextButton", "text": {"key": "title.quit"}, "event": "quit"}]}
+    ]
+  }
+}
+```
+- **Widgets:** Table, Stack, Container, ScrollPane, Menu (a `MenuList`), Tabs (a `TabPane`), Label, TextButton, ImageButton, Image, ProgressBar, Slider and CheckBox. Nothing else; for content that changes at run time, build it in code and put it into a named Table or Container of the layout.
+- **Skin:** `{"pixel": "<font id>"}` builds `UiSkins.pixel` with that font (once per font, disposed with the UI); a string is a manifest skin; no `skin` uses the UI's skin.
+- **Text:** a plain string, or `{"key": "..."}` from the string tables. Keyed text follows `strings.setLanguage` at once.
+- **Events:** buttons, menu items, check boxes, sliders and tabs with an `event` publish a `UiLayoutEvent` (layout, event, widget name, value: 1/0 for a check box, the value of a slider, the index of a tab). A menu's `back` is the event for `ui_back`.
+- **From code:** `layout.find("score", Label.class)` returns a named widget; names are unique in a layout.
+- **Images:** a skin drawable name, a texture or atlas region ID (`"tex.coin"`, `"atlas.ui/coin"`), or a nine-patch: `{"ninePatch": "tex.panel", "split": [5, 5, 5, 5]}` (left, right, top, bottom in pixels; a region packed from a `.9.png` carries its own). Buttons take a `look` (`up`, `over`, `down`, `focused`, `disabled`, `checked`) over their style.
+- **Tabs:** `"orientation": "horizontal"` puts the tab buttons above the pages, `"vertical"` beside them (`"side": "left"` or `"right"`). Q/E or the shoulder buttons change tabs when `input.json` binds `ui_tab_prev` and `ui_tab_next` in the `ui` context.
+- **Sliders:** `"vertical": true` for sliders and bars; a focused slider moves by its `step` with `ui_nav`.
+- **Fullscreen:** a CheckBox with `"action": "fullscreen"` switches it on desktop and is left out on Android. Call `DisplaySettings.apply(context)` once at start to restore the saved choice.
+- **Problems:** `load` checks the whole file first and reports every problem together, each as `Layout <id>, <path>: <message>`, for example `Layout ui.title, root/children/1/items/0/evnt: unknown key for a Menu item (keys: disabled, event, name, text, type)`.
+
+**1080p and fullscreen.** In `UiMode.SCREEN`, `config.uiReferenceHeight` makes the UI scale the screen height divided by it, so layouts keep their proportions in a window, at 1080p and in fullscreen. With 180 (as in `demo-ui-layout`) the scale is a whole number at 720p (4), 1080p (6), 1440p (8) and 4K (12), so a pixel font stays sharp.
 
 ## 5. On-screen controls
 Phones get on-screen controls from the `touchControls` block of the bindings file:

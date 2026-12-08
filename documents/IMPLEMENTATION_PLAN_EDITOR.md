@@ -415,7 +415,7 @@ through Ember2D and verify tile positions, layers, animation and collision.
   scale.
 - Keep each tool scoped to the current runtime API; do not promise editing a feature whose
   serialization/runtime contract is not approved.
-- **I-1361 (spec F-058 Draft, amended 2026-12-07, awaiting approval; third in the delivery order):** clip and ASM editors with preview and a
+- **I-1361 (spec F-058 expanded and approved 2026-12-07; done 2026-12-07; third in the delivery order):** clip and ASM editors with preview and a
   simulator driven by the runtime state machine.
 - **I-1362 (spec F-059 Approved 2026-12-08, options 1A–7A; done 2026-12-08, feature demo `demo-materials`):** material editor, runtime-renderer preview,
   external shader editing with compile diagnostics, templates.
@@ -442,8 +442,10 @@ visible and do not break ordinary game builds.
 - **Localisation:** edit and compare string tables, show missing/unused keys, and preview
   translated UI/dialogue text.
 - Keep the initial widget/input palette intentionally small; extend from demo use.
-- **I-1371 (spec F-062 Draft, awaiting approval; decision first):** recommended — `*.ui.json` data
-  loaded by `ember.ui.UiLayout`, small widget set, editor with profile previews; new feature demo.
+- **I-1371 (spec F-062, approved 2026-12-08, done 2026-12-09):** `*.ui.json` data built by
+  `ember.ui.UiLayouts` (small fixed widget set, nine-patches, tabs, vertical sliders, `uiReferenceHeight`,
+  the `fullscreen` action), the UI Layout tab with profile and language previews, and the feature demo
+  `demo-ui-layout`. Guide: chapter 03 *Layouts from data* and chapter 08 section 11d (await review).
 - **I-1372 (spec F-063 Draft, awaiting approval):** `input.json` editor, conflicts, touch layout
   preview with safe areas.
 - **I-1373 (spec F-064 Draft, awaiting approval):** audio list, playback with category volumes,

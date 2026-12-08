@@ -64,9 +64,9 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-057 | Editor autotile rules and terrain brush | 7 | `tools/editor` (uses `kit-procgen`) | Implemented (I-1355, 2026-12-07) |
 | F-058 | Editor animation workbench (clips, state machines, simulator) | 7 | `tools/editor` | Implemented (I-1361, 2026-12-07) |
 | F-059 | Editor materials and shaders | 7 | `tools/editor` | Approved 2026-12-08 (I-1362 in progress) |
-| F-060 | Editor lighting placement and preview | 7 | `tools/editor` | Draft (awaiting approval; I-1363) |
+| F-060 | Editor lighting placement and preview | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1363 done 2026-12-08) |
 | F-061 | Editor particle effects (`.p`) | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1364 done 2026-12-08) |
-| F-062 | UI layout data (`ember.ui.UiLayout`) and editor UI layout editor | 7 | `ember-core` (`ember.ui`), `tools/asset-tools`, `tools/editor` | Draft (awaiting approval; I-1371) |
+| F-062 | UI layout data (`ember.ui.UiLayout`) and editor UI layout editor | 7 | `ember-core` (`ember.ui`, `ember.app`), `tools/asset-tools`, `tools/editor` | Implemented (approved 2026-12-08; I-1371 done 2026-12-09) |
 | F-063 | Editor input bindings and touch controls | 7 | `tools/editor` | Draft (awaiting approval; I-1372) |
 | F-064 | Editor audio panel | 7 | `tools/editor` | Draft (awaiting approval; I-1373) |
 | F-065 | Editor localisation tables | 7 | `tools/editor` | Draft (awaiting approval; I-1374) |
