@@ -10,12 +10,14 @@ This chapter adds particle effects (sparks, dust, smoke, magic) to a game with `
 - **`ParticleSource`** (component) and **`ParticleSystem`:** an effect that follows an entity and is freed with it.
 
 ## 2. Make an effect
-Effects are libGDX particle files: a `.p` text file plus its images. You have two ways to make one.
+Effects are libGDX particle files: a `.p` text file plus its images. You have three ways to make one.
 
 1. **Visually:** GDX Particle Editor, libGDX's official editor (a separate desktop app, download it from libgdx.com). Save the `.p` file, then copy it and its images into `core/assets/fx/`.
 2. **In code**, as the shooter demo does with `assets-src/demo-shooter/fx/MakeEffects.java`. It is useful when you want exact, reviewable numbers. One trap: an emitter built in code starts fully transparent, so call `getTransparency().setHigh(1f)`.
 
-The demo's effects were made the second way. Files from GDX Particle Editor use the same libGDX format but have not been tried with Ember2D yet.
+3. **In the Ember2D editor** (F-061): **File › New Particle Effect…** starts from a preset (Sparks, Smoke, Dust, Rain), writes `core/assets/fx/<name>.p` and its image and registers it; the Particle tab edits every value with a preview at your game's scale. See chapter 08, section 11c, and the sample game `demos/demo-particles`.
+
+The shooter demo's effects were made the second way. Files from GDX Particle Editor use the same libGDX format but have not been tried with Ember2D yet.
 
 Then register the files:
 ```sh

@@ -422,7 +422,7 @@ through Ember2D and verify tile positions, layers, animation and collision.
 - **I-1363 (spec F-060 Approved 2026-12-08, decisions 1A–6A; done 2026-12-08, feature demo `demo-lighting`):**
   lighting in the Scene View with the runtime `Lighting`, gizmos, budgets, validation; authored scene
   lighting is the scene file's `settings.lighting` block.
-- **I-1364 (spec F-061 Draft, awaiting approval):** `.p` editor using libGDX's own load/save,
+- **I-1364 (spec F-061 Approved 2026-12-08, decisions 1A, 2A, 3A, 4A, 5B, 6A, 7A; done 2026-12-08, feature demo `demo-particles`):** `.p` editor using libGDX's own load/save,
   preview, presets, validation.
 
 **Gate:** authored clips, materials, lighting and particle effects preview in a demo and survive

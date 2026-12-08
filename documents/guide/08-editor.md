@@ -43,7 +43,7 @@ the open panels and Verbose Logging; the dock layout is kept beside it in `layou
 | Place | Panel | What it is for |
 | --- | --- | --- |
 | Left | **Workspace** / **World** / **Prefabs** / **Assets** tabs | Repositories and games; the open scene's entities; the game's prefabs (§12); the game's files (§13) |
-| Centre | **Scene** / **Scene View** / **Map** tabs, **Asset Preview** | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it; one tab per open map (§9) or material (§11a); the selected file (§13) |
+| Centre | **Scene** / **Scene View** / **Map** tabs, **Asset Preview** | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it; one tab per open map (§9), material (§11a) or particle effect (§11c); the selected file (§13) |
 | Right | **Inspector** | The selected entity (name, tags, prefab, position, components), or the selected prefab |
 | Bottom | **Task Output** / **Problems** / **Project Health** tabs | Gradle output (and the running game's log); problems in the open documents; the whole game's broken references, unused assets and build prerequisites (§13) |
 | Top | Toolbar | Save, Undo, Redo (for the scene, map, table, animation or prefab you are working on); Play, Pause, Step, Stop; the open game and the running task |
@@ -245,9 +245,10 @@ shows the prefab's sprite or text with the scene's fields on top (this uses the 
 - **Missing assets** draw a magenta box. Problems lists the entity and the asset ID the manifest does
   not have.
 - **Refresh** reloads the map, textures and fonts from disk after you change them in another tool.
-- **What it does not show:** systems, animation playback, particles, post-processing and the camera
-  code of your game (for example a camera that follows the player). It is a still picture of what the
-  scene file says. Lights show with **Lighting** on (§11b). Play (`F5`) shows the real game.
+- **What it does not show:** systems, animation playback, post-processing and the camera code of your
+  game (for example a camera that follows the player). It is a still picture of what the scene file
+  says. Lights show with **Lighting** on (§11b), particle sources with **Particles** on (§11c). Play
+  (`F5`) shows the real game.
 
 ## 9. Maps
 The editor edits Tiled maps (TMX and TMJ) and their tilesets in place. Tiled can open every file
@@ -711,6 +712,64 @@ The Lighting and Light gizmos toggles and the preview layers are remembered per 
 that your game creates in code are not in the scene file, so they do not show either.
 
 **Built-in demos** (`demo-*` games): lights can be added and dragged to try them, but nothing is saved.
+
+## 11c. Particles
+The editor edits libGDX particle effects (`.p` files, chapter 06) in a **Particle tab**, one per file,
+beside the Scene View. The sample game is `demos/demo-particles`.
+
+**Opening an effect:** right-click a `particle` asset in the Assets panel › **Edit in Particle tab**,
+press the same button above its preview in the Asset Preview, use **File › Open Particle Effect**, or press **Edit effect** beside a
+`ParticleSource`'s `effect` field in the Inspector.
+
+**New Particle Effect…** (File menu) asks for a preset (Sparks, Smoke, Dust or Rain) and a name
+(lower case, digits, `-` and `_`). It writes `core/assets/fx/<name>.p` and the preset's image, runs
+`assetManifest` so that `fx.<name>` exists, and opens the tab. A name that exists is refused; an image
+that is already there with the same content is reused, and a different file with the same name is
+refused. The presets are CC0. It is off for built-in demos.
+
+**The tab, left side:**
+- **Emitters:** the effect's emitters in file order. The checkbox hides one in the preview only (it is
+  still saved); right-click › **Solo** shows only that one. **Add**, **Duplicate**, **Up**, **Down**,
+  **Remove**, and **Name** to rename.
+- **Values**, in groups (Emission, Spawn, Size, Motion, Colour): every value the file stores. A ranged
+  value has min and max; a scaled value has high and low ranges, **Relative** and a **curve** over the
+  particle's life (double-click to add a point, drag to move it, right-click to remove it; the first
+  point stays at 0). **Tint** is a gradient: double-click to add a stop, drag it, right-click to remove
+  it; the colour field below edits the selected stop. Values that libGDX can switch off have a checkbox.
+- **Options:** Attached, Continuous, Aligned, Additive, Behind and Premultiplied Alpha (each has a
+  tooltip), and **Sprite Mode** (single, random, animated) for emitters with several images.
+- **Images:** the PNG files next to the `.p` file. **Add image** picks one from that folder; **Copy
+  image here…** copies a PNG from your game's assets into it (off for built-in demos).
+
+Each change is one undo step (`Ctrl+Z`, `Ctrl+Y`; a drag is one step), and `Ctrl+S` saves the tab.
+The title shows `*` while there are unsaved changes. The tab reads the file again when it changes on
+disk and has no edits, and reloads images that change.
+
+**The preview** (right side) draws the effect in world units, scaled by `1 / pixelsPerUnit` as
+`Particles` does, so it has the size it has in the game. One grid square is one world unit and the
+orange frame is the game's view. Drag to move the emitter, use the wheel to zoom, and double-right-click
+to fit. **Restart**, **Pause**, **Moving** (the emitter circles, to see trails), **Grid**, **Speed** and
+the background colour act on the preview only. A line per emitter shows its live particles against
+its Count max. One-shot effects start again when they finish. The preview caps Count max at 2000 and
+says so; the file keeps its value.
+
+**Checks** (also in Problems while the tab is open):
+- an image that is missing from the folder, or an emitter without an image;
+- transparency 0 everywhere, so the emitter draws nothing (the trap from chapter 06);
+- more particles alive than Count max allows, so some are dropped;
+- particles larger than half the game's view, or smaller than one pixel;
+- an emitter that emits nothing, or an effect without emitters.
+
+**The Scene View's Particles toggle** plays each `ParticleSource`'s effect at its entity (position plus
+`offsetX`/`offsetY`), looping, at the game's scale. Effects are drawn above the scene: the render layer
+your game passes to `Particles` is in code, not in the scene file. At most 64 effects are shown; the
+rest are listed in Problems. The toggle is off by default and remembered per game.
+
+**Seeing a change in the game:** press F5. While the game runs, saving the tab restarts the game's scene
+(hot reload), and a scene that creates its `Particles` in `enter` (as the demos do) picks up the new
+effect. A game that keeps one `Particles` across scenes keeps the old effect until it restarts.
+
+**Built-in demos** (`demo-*` games): effects can be edited to try them, but nothing is saved.
 
 ## 12. Prefabs
 A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
