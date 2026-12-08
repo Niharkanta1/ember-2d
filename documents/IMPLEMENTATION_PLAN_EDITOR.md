@@ -241,6 +241,12 @@ no runtime dependency leakage.
 - Add a project-health view for missing assets, invalid schemas, unsupported features and build
   prerequisites.
 
+- **I-1311 (spec F-068 Implemented; done 2026-12-08):** look and feel —
+  bundled UI and monospace fonts, icons, dark and light themes, UI scale, toolbar, layout memory.
+- **I-1312 (spec F-069 Implemented; done 2026-12-08):** session log files
+  under `~/.ember2d/editor/logs/`, error capture with stack traces, keep running after a drawing error.
+  Both come before I-1362 (next in the Phase F order).
+
 **Gate:** create and reopen a project, build/run its blank template, and recover cleanly from
 invalid metadata or a failed Gradle task.
 
@@ -332,12 +338,12 @@ need the asset browser (F-054).
 - Integrate existing manifest, clip and Tiled-type generation. Evaluate an atlas-packing
   integration as a separate task; do not implement a packer unless existing tools prove
   inadequate.
-- **I-1351 (spec F-053 Draft, awaiting approval):** prefab editor — create/duplicate/rename/delete,
+- **I-1351 (spec F-053, done 2026-12-08):** prefab editor — create/duplicate/rename/delete,
   typed fields (F-049), validation with file and field, save runs `assetManifest` and `tiledTypes`,
   rename/delete list users in scenes and maps.
-- **I-1352 (spec F-054 Draft, awaiting approval):** asset browser, previews per type, safe import,
+- **I-1352 (spec F-054, done 2026-12-08):** asset browser, previews per type, safe import,
   Tasks menu; atlas packing evaluated only (`gdx-tools` is not registered).
-- **I-1353 (spec F-055 Draft, awaiting approval):** reference index (used by / uses), Project Health
+- **I-1353 (spec F-055, done 2026-12-08):** reference index (used by / uses), Project Health
   panel, reference-safe asset rename (JSON users updated, maps and code reported).
 
 **Gate:** a prefab created or edited in the editor loads in the runtime and Tiled; round-trip tests
@@ -411,7 +417,7 @@ through Ember2D and verify tile positions, layers, animation and collision.
   serialization/runtime contract is not approved.
 - **I-1361 (spec F-058 Draft, amended 2026-12-07, awaiting approval; third in the delivery order):** clip and ASM editors with preview and a
   simulator driven by the runtime state machine.
-- **I-1362 (spec F-059 Draft, awaiting approval):** material editor, runtime-renderer preview,
+- **I-1362 (spec F-059 Approved 2026-12-08, options 1A–7A; in progress):** material editor, runtime-renderer preview,
   external shader editing with compile diagnostics, templates.
 - **I-1363 (spec F-060 Draft, awaiting approval):** lighting in the Scene View with the runtime
   `Lighting`, gizmos, budgets, validation; authored scene lighting is an open question.

@@ -52,3 +52,4 @@ Third-party dependencies must be listed here before use. Each sits behind one sm
 | ArchUnit | tests | Architecture rules | — (test only) |
 | JUnit 5, AssertJ | tests | Testing | — (test only) |
 | Construo Gradle plugin | `ember-desktop`, demo desktop launchers | Desktop packaging with a bundled JRE | — (build only) |
+| Inter 4.1 (`Inter-Regular.ttf`, `Inter-SemiBold.ttf`; SIL OFL 1.1), JetBrains Mono 2.304 (`JetBrainsMono-Regular.ttf`; SIL OFL 1.1), Lucide 1.89.0 icon font (`lucide.ttf`; ISC) | `tools/editor` (bundled resources with their licence files) | Editor UI, monospace and icon fonts (F-068); never in games | `dev.ember2d.editor.ui.Fonts` (falls back to the system font) |

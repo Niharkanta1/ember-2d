@@ -104,19 +104,42 @@ Ember2D edits and renders **orthogonal** maps: a square or rectangular grid.
 | Custom data | any Tiled tile property | read by your game; shown read-only in the editor |
 | Draw order | per **layer**: Tiled order and the `renderLayer` property, plus parallax | not per tile |
 | Terrain for load-time autotiling | tile property `terrain` = a name | see §4.4 |
-| Partial shapes: collision, occluder, nav | shapes drawn on the tile in Tiled's **Tile Collision Editor** | see §3.1 |
+| Partial shapes: collision, occluder, nav | shapes drawn on the tile in the editor's **Tile Shapes** mode or Tiled's **Tile Collision Editor** | see §3.1 |
 
 Not available per tile:
 - **Kinematic collision with partial shapes:** the built-in (non-Box2D) collision stays per whole cell,
   solid or one-way. Per-tile shapes reach Box2D, lighting and path finding (§3.1); for the kinematic
   engine use a finer grid (§3.2).
-- **Drawing shapes in the Ember2D editor:** planned (spec F-067, editor slice). Draw them in Tiled for now.
 - **Scene tiles:** there are no tiles that place a scene. Use Tiled objects or scene entities for
   things that need behaviour.
 
 ### 3.1 Per-tile shapes (F-067)
 Draw a shape once on a tile, and every placed copy of that tile gets it, mirrored and turned with the
 cell's flips (`X`, `Y`, `Z` in the Map tab, or Tiled's flips).
+
+**Drawing them in the Ember2D editor** (Map tab, chapter 08 §9):
+1. In the **Tileset** panel, switch from **Paint** to **Tile Shapes**, then click a tile. It opens
+   enlarged under the palette, and the palette outlines the shapes every tile already has.
+2. Pick a tool:
+   - **Rectangle** (`R`) and **Ellipse** (`E`): drag;
+   - **Polygon** (`P`): click to add points; `Enter`, a double-click or a click on the first point
+     closes it;
+   - **Select/Move** (`V`): drag a shape to move it, or a white handle to reshape it.
+
+   `Delete` removes the selected shape. `Esc` drops an unfinished polygon.
+3. **Snap** to pixels or to 1/2, 1/4 or 1/8 of the tile.
+4. Tick **Collision**, **Occluder** and **Nav**. With no shape selected, the boxes set the uses of new
+   shapes. A selected shape also shows **One-way**, **Occluder layers** and **Occluder mode**.
+5. **Full tile** adds a whole-tile rectangle. **Copy shapes** and **Paste shapes** copy every shape of a
+   tile to another tile.
+6. Every change is one undo step. Shapes are saved with the map: into the `.tsx` for an external
+   tileset, or into the map for an embedded one. The file is written as Tiled writes it.
+7. Turn on **View › Tile Shapes** (or the **Tile Shapes** box over the canvas) to see the shapes of
+   every placed tile, flipped as the cell is: collision red, occluder yellow, nav blue.
+
+A polygon needs at least 3 points: closing one with fewer saves nothing, and the tool says why.
+Point and text objects from Tiled are kept but not edited. Turned shapes can be moved but not
+reshaped.
 
 **Drawing them in Tiled:**
 1. Open the tileset, select a tile, and open **Tile Collision Editor**.

@@ -1,6 +1,6 @@
 # F-052 — System Pipeline Panel (Read-only System Metadata)
 
-- Status: Ready (approved 2026-12-07; I-1335)
+- Status: Implemented (approved 2026-12-07; I-1335 done 2026-12-08)
 - Phase: 7
 - Module / package: `ember-core` (`ember.ecs`, read-only accessors), `ember-devtools` (link
   command), `tools/editor`
@@ -159,3 +159,28 @@ None new.
   dev mode. That is left out unless you want it, in which case it needs a measured overhead check.
 - **Offline view** of systems (without running the game) would need loading game classes or
   reading source code. Both are rejected here.
+
+## Implementation notes (2026-12-08)
+- **Open questions:** decided on 2026-12-08 as the default scope. There is no enable/disable toggle and no
+  per-system timing. The panel is read-only.
+- **`class`** in the reply is the full class name, as in the data model example. The editor shows the simple
+  name (outer classes dropped) and the full name, with **Copy**, for the selected row. Scope item "class
+  (simple name)" is read as "the panel shows the simple name".
+- **Extra fields:** the reply also carries `paused` and `timeScale`, like the other F-051 replies, so the
+  panel knows when to show *paused* badges.
+- **Badges:**
+  - *paused* appears only while the game is paused, and only on UPDATE and LATE systems without
+    `runsWhenPaused()`. Only those two phases pause.
+  - *runs paused* marks UPDATE and LATE systems that keep running.
+  - *disabled* marks `enabled == false`; the name is greyed.
+- **Between scenes** (no world): the reply has every phase, with no systems and 0 ms.
+- **The panel** lives in `dev.ember2d.editor.play`:
+  - types `SystemPipelineModel` and `SystemPipelinePanel`;
+  - the list is kept by `LiveSession`, and a malformed reply keeps the last good list;
+  - `GameLink.requestSystems()` asks for it;
+  - View › System Pipeline is off by default and docks with the Inspector on layout reset.
+- `LinkProtocol.TYPES` on both ends gains `systems`.
+- **Tests:**
+  - `WorldSystemsTest` (the listed order equals the order `runPhase` ran them), `FamilyTypesTest`;
+  - `LinkServerTest.systemsAreListedPerPhaseInRunOrder` and `betweenScenesEveryPhaseIsEmpty`;
+  - `SystemPipelineModelTest` (3 tests).

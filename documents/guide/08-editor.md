@@ -15,33 +15,49 @@ This chapter covers what the editor does today:
 - autotile tables: setting up bitmask rules, a terrain brush, and re-autotiling a layer;
 - animations: clip sets and state machines, checked by the game's own code, with a preview and a
   simulator that run the game's animation systems;
+- prefabs: creating, renaming and editing them with typed fields, checked against the game's
+  components;
+- assets: browsing the game's files beside its manifest, previewing them, importing new files,
+  running the asset tasks, following references both ways, Project Health, and renaming an asset
+  safely;
 - playing the game with live reload;
 - pausing, stepping and inspecting the running game, and applying a live value to the scene;
 - undo and redo.
 
-Prefab and other content tools and the release manager come in later Phase 7 tasks.
+The release manager comes in a later Phase 7 task.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
 > I-1346 (F-042 to F-051), I-1354 (F-056, maps), I-1355 (F-057, autotile) and
-> I-1361 (F-058, animation).
+> I-1361 (F-058, animation), I-1351 (F-053, prefabs), I-1352 (F-054, assets) and I-1353 (F-055, references and health).
 
 ## 1. Start the editor
 ```sh
 ./gradlew :tools:editor:run
 ```
 The editor remembers the repositories you opened in `~/.ember2d/editor/workspace.json`. Removing a
-repository from Recent Projects only edits that file.
+repository from Recent Projects only edits that file. The same file keeps the theme, the UI scale,
+the open panels and Verbose Logging; the dock layout is kept beside it in `layout.ini`.
 
 ## 2. The layout
 | Place | Panel | What it is for |
 | --- | --- | --- |
-| Left | **Workspace** / **World** tabs | Repositories and games; the open scene's entities |
-| Centre | **Scene** / **Scene View** / **Map** tabs | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it; one tab per open map (§9) |
-| Right | **Inspector** | The selected entity: name, tags, prefab, position, components |
-| Bottom | **Task Output** / **Problems** tabs | Gradle output (and the running game's log); everything that needs fixing |
+| Left | **Workspace** / **World** / **Prefabs** / **Assets** tabs | Repositories and games; the open scene's entities; the game's prefabs (§12); the game's files (§13) |
+| Centre | **Scene** / **Scene View** / **Map** tabs, **Asset Preview** | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it; one tab per open map (§9); the selected file (§13) |
+| Right | **Inspector** | The selected entity (name, tags, prefab, position, components), or the selected prefab |
+| Bottom | **Task Output** / **Problems** / **Project Health** tabs | Gradle output (and the running game's log); problems in the open documents; the whole game's broken references, unused assets and build prerequisites (§13) |
+| Top | Toolbar | Save, Undo, Redo (for the scene, map, table, animation or prefab you are working on); Play, Pause, Step, Stop; the open game and the running task |
 | Bottom edge | Status bar | Saved/unsaved, problem count, task status |
 
-View › Reset Layout puts every panel back.
+The editor reopens with the panels where you left them. View › Reset Layout puts every panel back.
+
+### Theme and size
+- **View › Theme:** Dark (the default) or Light. Warnings, errors and the orange accent come from
+  the theme, so both themes stay readable.
+- **View › UI Scale:** 80 to 150 %. `Ctrl+=` and `Ctrl+-` step through the sizes, `Ctrl+0` goes
+  back to 100 %. Text, spacing and the toolbar grow together.
+- The editor uses Inter for text, JetBrains Mono for code, and Lucide icons on tabs, the toolbar,
+  asset rows and the status bar. The fonts ship with the editor under their licences (SIL OFL 1.1
+  and ISC). If they are missing, the editor uses the system font and shows text without icons.
 
 ## 3. Workspace: repositories and games
 1. **Open a repository.** Type its path in the Workspace panel and press **Open Repository**, or
@@ -244,6 +260,9 @@ compares the result with the file. If anything other than formatting differs, th
 read-only. The banner names the feature, for example an infinite map, an isometric map or zstd
 compression. **Open in Tiled** edits it there. Built-in demo maps can be edited but never saved.
 
+**The side panel** (Layers, Tileset and the rest) sits left of the canvas. Drag the bar between
+them to make it wider or narrower; double-click the bar to reset it. Its width is not saved.
+
 ### The canvas
 The canvas draws the map with the game's own map renderer. Parallax, offsets and opacity look as
 they do in the game, as in the Scene View.
@@ -267,22 +286,32 @@ they do in the game, as in the Scene View.
 - **Parallax and painting.** A layer at parallax 0.5 is drawn where the game would draw it, and the
   brush paints the cell drawn under the cursor. **Parallax off** draws every layer at factor 1 while
   you paint. The file is not changed.
-- **Overlays:** **Grid** shows the selected layer's cells. **Collision** tints the cells the game
-  makes solid (red) or one-way (yellow), from the `collision` layer and the tile flags. **Animate**
-  plays animated tiles.
+- **Overlays:**
+  - **Grid** shows the selected layer's cells.
+  - **Collision** tints the cells the game makes solid (red) or one-way (yellow), from the
+    `collision` layer and the tile flags.
+  - **Tile Shapes** (also View › Tile Shapes) outlines the per-tile shapes of every placed tile,
+    flipped as the cell is: collision red, occluder yellow, nav blue.
+  - **Animate** plays animated tiles.
 
 ### Tileset palette
 - **Choosing tiles.** Pick a tileset, then click a tile, or drag over several tiles to paint them
   as a block.
 - **Tile details.** The selected tile shows:
   - its `solid` and `oneWay` checkboxes, which are the tile properties the game reads (chapter 02);
-    collision is per whole cell. Partial shapes (slopes, half blocks, occluders, nav blockers) are
-    drawn per tile in Tiled's Tile Collision Editor and read by the game (`08-tilesets-and-autotile.md`
-    §3.1). A Tile Shapes mode in this palette is planned (spec F-067, editor slice);
+    collision is per whole cell;
   - its animation frames;
   - its other properties, read-only.
-- **Shared tilesets.** Ticking a flag changes the tileset file, so every map that uses the tileset
-  is affected. If other maps use it, saving first asks *This tileset is used by N maps*.
+- **Tile Shapes mode.** Switch the palette from **Paint** to **Tile Shapes** to draw partial shapes
+  on a tile: slopes, half blocks, round rocks, thin occluders, nav blockers. Click a tile; it opens
+  enlarged with **Rectangle** (`R`), **Polygon** (`P`), **Ellipse** (`E`) and **Select/Move** (`V`),
+  snapping, the **Collision** / **Occluder** / **Nav** boxes, **Full tile**, and **Copy shapes** /
+  **Paste shapes**. While this mode is on, those keys, `Delete`, `Enter` and `Esc` work on the shapes,
+  not the map. The steps and what the game does with the shapes are in
+  `08-tilesets-and-autotile.md` §3.1.
+- **Shared tilesets.** Ticking a flag or editing shapes changes the tileset file, so every map that
+  uses the tileset is affected. If other maps use it, saving first asks *This tileset is used by N
+  maps*.
 
 ### Layers panel
 - **The list.** The top of the list is drawn last, as in Tiled.
@@ -572,7 +601,216 @@ one-line arrays, and keys the game does not use stay.
 If the file changes on disk (Make Clips, another editor), the tab reloads when you return to it.
 If the tab has unsaved edits, it asks: **Reload (lose my edits)** or **Keep mine**.
 
-## 12. Play from the editor
+## 12. Prefabs
+A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
+02). Its ID is its path under `prefabs/` without `.json`, so `prefabs/enemies/slime.json` is
+`enemies/slime`. Scenes use the ID in an entity's **Prefab** field; Tiled maps use it as an
+object's class.
+
+### The Prefabs panel
+The **Prefabs** tab sits beside World. It lists the open game's prefabs by folder, with a filter.
+A row can carry these marks:
+- `*`: unsaved changes;
+- `[error]` (red): the file breaks the prefab rules, or a field has a wrong value;
+- `[old v1]`: the file's `version` is lower than the highest version among the game's prefabs.
+
+The buttons above the list:
+
+| Button | What it does |
+| --- | --- |
+| **New...** | Asks for an ID (for example `enemies/slime`) and creates an empty prefab at the game's highest prefab version |
+| **Duplicate...** | Copies the selected prefab to a new ID |
+| **Rename...** | Moves the file to a new ID, and lists every scene entity and map object that uses it |
+| **Delete...** | Lists every use, then moves the file to the Recycle Bin |
+| **Refresh** | Reads the folder again (after a change outside the editor) |
+
+IDs use lower-case letters, digits, `_` and `-`, with `/` between folders. Rename and Delete are
+off while the prefab has unsaved changes: save or revert it first.
+
+**Rename** changes the ID in scene files too. The open scene changes as one undo step and is left
+unsaved; other scene files are saved. Map objects are not changed: Problems lists each one (file
+and object ID) to fix in Tiled.
+
+**Delete** leaves the uses as they are, and Problems lists them.
+
+### Editing a prefab
+Click a prefab and the Inspector shows it:
+- its file and `version`, with a warning when other prefabs use a higher version;
+- **Save** and **Revert**;
+- its components. Add and remove them as for an entity; fields have the same typed widgets (§4),
+  with each field's default shown dimmed. **Raw JSON** switches a component to its text.
+
+A wrong value shows on the field and in Problems, with the file, component and field (for example
+*prefabs/slime.json: Health.maxx: unknown field*). Save stays off until it is fixed. Unknown fields
+are never dropped: remove them with **Remove**.
+
+**Preview** below the Inspector opens the **Prefab Preview** tab (also in the View menu). It draws
+the prefab as the Scene View would draw an entity at the origin, with the same pan and zoom.
+
+### Saving
+`Ctrl+S` or **Save** writes the file. The editor checks it first. The file keeps its line endings,
+and an unchanged prefab is not written. If the file changed on disk since the editor read it, you
+choose **Overwrite**, **Reload (lose edits)** or **Cancel**.
+
+After a save, and after New, Duplicate, Rename or Delete, one Gradle run updates what depends on
+prefabs. It shows in Task Output:
+1. `assetManifest`, only after New, Duplicate, Rename or Delete;
+2. the game's `tiledTypes` task, so Tiled offers the prefab as an object class;
+3. `componentSchema`, so scene entities show the prefab's values as their defaults.
+
+While the game runs (Play), these wait until you stop it. If one fails, the prefab stays saved;
+Task Output and Problems say why.
+
+`Ctrl+S`, `Ctrl+Z` and `Ctrl+Y` act on the prefab while the Prefabs tab, the Prefab Preview or the
+Inspector showing a prefab has focus. Each prefab has its own 100-step history. Unsaved prefabs
+are included in the exit prompt, and opening another game waits until they are saved or reverted.
+
+**Built-in demos:** you can edit their prefabs to try things, but the panel says *Built-in demo:
+changes are never saved*, Save is off and the four file buttons are off.
+
+### Versions
+The game sets its prefab version in code (`PrefabLibrary.setVersion`), so the editor cannot read it.
+It treats the highest `version` among the game's prefab files as current. A file below it is
+flagged in the list and in Problems: the game loads it only with a migration from that version
+(`PrefabLibrary.addMigration`). The editor does not write migrations.
+
+## 13. Assets
+The **Assets** tab (beside Prefabs) shows the open game's `core/assets/` folder next to its
+`manifest.json`. It needs an open ECS World, like the Prefabs tab.
+
+### Two views
+- **Folders:** a tree of the folder, as on disk.
+- **Manifest:** a table with **Id**, **Type**, **Group**, **Path** and **Status**. Click a heading to
+  sort by it.
+
+Above both: **Refresh**, **Import...**, a filter on path or ID, and a type list. When files are not
+in the manifest, a line says how many, with an **Update Manifest** button.
+
+Each file has a status:
+
+| Status | Meaning |
+| --- | --- |
+| *ok* | The manifest lists it |
+| *not in manifest* (yellow) | Update Manifest would add it; the ID shown is the one it would get |
+| *missing file* (red) | The manifest lists it, but the file is gone; Problems lists it too |
+| *loaded by other* | Another file loads it: an atlas page, a particle image, a bitmap font page, a map or tileset image. It needs no entry |
+| *other* | Not an asset (notes, licences, Tiled and Aseprite sources); Update Manifest skips it |
+
+These come from the same code as `gradlew assetManifest`, so the panel and the task agree.
+
+Right-click a file for **Copy id**, **Copy path**, **Reveal in Explorer** and **Open with System
+App**.
+
+### Asset Preview
+Click a file and the **Asset Preview** tab shows it, with its path, ID, type, groups and size:
+
+| File | Preview |
+| --- | --- |
+| `.png`, `.jpg` | The image. **Fit** or 1:1, the mouse wheel zooms, and a pixel grid shows from 8x |
+| `.atlas` | Its regions in a list; the selected region is outlined on its page |
+| `.fnt`, `.ttf`, `.otf` | Sample text you can change. For `.ttf` and `.otf`, a size field |
+| Sound and music | **Play**, **Pause** and **Stop** |
+| `.p` (particles) | The effect, looping, with **Restart** and a background colour |
+| JSON, shaders, text | The text, read-only; JSON is reformatted. Files over 1 MB are not shown |
+
+A file that cannot be read shows the error instead, and the editor carries on. An image larger than
+the graphics card allows shows its size only. Only one preview is open at a time, so only one
+sound plays.
+
+Maps, clip sets, state machines, autotile tables and prefabs have no preview. They have an
+**Open** button instead, which opens their own tab (§9, §10, §11) or selects the prefab (§12).
+
+### Importing files
+Drop files or folders on the editor window, or choose File › Import Assets... (or **Import...** in
+the panel). The dialog shows:
+- the target folder, by default the folder selected in the tree; empty means the assets root;
+- a field for full paths, separated by `;`, with **Add**;
+- each file with its target path. A folder keeps its own name and sub-folders.
+
+When a target already exists, choose **Replace**, **Keep both** (the copy becomes
+`boss (2).png`) or **Skip**. Skip is the default, so nothing is overwritten unless you choose
+Replace. A target folder outside `core/assets/` is refused.
+
+After the copy, the dialog lists what was copied and asks whether to update the manifest now. If
+a copy fails, the import stops there; the files copied before it stay and are listed.
+
+### The Tasks menu
+| Item | Runs |
+| --- | --- |
+| **Update Manifest** | `assetManifest` for the game |
+| **Make Clips...** | `makeClips` (the same dialog as in §11) |
+| **Tiled Types** | The game's `tiledTypes` task. Off when `core/build.gradle` has no such task |
+
+Each item is off while a task or the game runs; hover it to see why. Output goes to Task Output, and
+the Assets tab reads the folder again when the task ends.
+
+**Built-in demos:** browse and preview only. Import, Update Manifest and the Tasks menu are off.
+
+**Atlases.** The editor does not pack atlases. Make them in Aseprite or TexturePacker, or with
+`makeClips` (chapter 06).
+
+### References: Used by and Uses
+The editor reads which data files use which assets:
+- scenes: the map, the music, each entity's prefab, and strings in components;
+- prefabs: strings in components;
+- clip sets (`sheet`, `atlas`), state machines (`clipSet`) and materials (shaders, textures);
+- Tiled maps, tilesets and templates: tileset files, images, object classes that are prefab IDs, and
+  string properties.
+
+A component string counts as an asset when it is a manifest ID, or `<atlas id>/<region>` such as
+`atlas.items/coin`. It is reported as missing only when it starts like the game's IDs (`tex.`,
+`sfx.`, ...) and the manifest does not list it, so text such as `"Hello"` never matches. The game's
+own JSON files (items, input), ink files and code are not read.
+
+- **Used by**, in the Asset Preview, lists every user of the selected file. Click a row to open it:
+  the entity is selected, the prefab shown, or the map or animation opened in its tab.
+- **Uses**, at the bottom of the Inspector, lists what the selected entity or prefab refers to, with
+  *not in the manifest* or *no such region* in red. Click a row to show that asset. It reflects the
+  saved file: save to update it.
+
+The lists update when a game opens, after each save in the editor, after each task, and on Refresh.
+
+### Project Health
+The **Project Health** tab (beside Task Output and Problems) checks the whole game, not only the
+open documents:
+
+| Group | Lists |
+| --- | --- |
+| Missing IDs | References to IDs the manifest does not list |
+| Missing regions | `atlas/region` references to a region the atlas does not have |
+| Missing files | Manifest entries whose file is gone; Tiled tilesets and images that point nowhere |
+| Unreadable files | Data files that do not parse, with the error |
+| Component schema | The component schema is missing, out of date or failed |
+| Build prerequisites | The Gradle wrapper, Java, and the Android SDK (a missing SDK is a warning: desktop builds still work) |
+| Not used by data files | Manifest IDs no data file uses (scenes left out). Code may still load them, so this is a hint, collapsed by default |
+
+Click a row to open its source. The panel never changes or deletes anything. Its count is the number
+of problems; unused assets and build notes are not counted.
+
+### Rename / Move
+Right-click a file in Assets and choose **Rename / Move...**. Type the new path; the ID follows the
+manifest rules for that path (`gfx/items/coin.png` gives `tex.items_coin`) until you edit it. Keep
+the old ID to move only the file.
+
+The dialog lists:
+- **Will be updated:** the manifest entry (its type, group and font settings stay) and every scene,
+  prefab, clip set, state machine and material value that uses the old ID. Region references keep
+  their region (`atlas.items/coin` becomes `atlas.loot/coin`).
+- **Fix by hand:** Tiled files, which the editor never rewrites, and code that loads the old ID.
+
+Only the listed values change; every other character of each file stays as it was. If a file cannot
+be patched, nothing is changed. The rename cannot be undone in the editor: rename back to reverse it.
+
+Rename / Move is off:
+- for built-in demos, and while a task or the game runs;
+- while any scene, prefab, map, table or animation has unsaved changes;
+- while the file is open in a tab;
+- for prefabs (use Prefabs › Rename) and scenes.
+
+Maps, tilesets, atlases, `.fnt` and `.p` files name other files by relative path, so they can be
+renamed only within their folder.
+
+## 14. Play from the editor
 | Action | Shortcut | What happens |
 | --- | --- | --- |
 | Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
@@ -600,7 +838,7 @@ manifest …* or *Stopped (exit code N)*.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
-## 13. The running game: pause, step and live values
+## 15. The running game: pause, step and live values
 When Play starts the game, the game's dev tools connect back to the editor. The connection is local
 to your machine and protected by a random token. The status bar then shows **Linked · running ×1.0**.
 Games started any other way (a terminal, the Workspace panel's Run button) are not linked.
@@ -647,13 +885,28 @@ keep it, or `Ctrl+Z` to take it back.
 
 If the values already match, Apply says *Nothing applied: the scene already has these values*.
 
+**System Pipeline.** View › System Pipeline (beside the Inspector) lists the running game's systems:
+- one section per phase, in the order they run (INPUT, FIXED, UPDATE, LATE, RENDER), with the time
+  the phase took in the last frame, for example *FIXED 0.41 ms*;
+- in each phase, the systems in run order: index, name, family (*Transform, Sprite − Hidden* means
+  "has Transform and Sprite, not Hidden"), and how many entities it processes;
+- badges:
+  - *disabled*: the system's `enabled` is false;
+  - *paused*: the game is paused and the system stops (UPDATE and LATE systems without
+    `runsWhenPaused()`);
+  - *runs paused*: an UPDATE or LATE system that keeps running while paused.
+
+The list refreshes every second while the panel is open, or with **Refresh**. Click a row to see the
+full class name and copy it. The panel only reads: it cannot reorder, add or switch off systems.
+Without a running game it says *Run the game (F5) to see its systems*.
+
 **When the link is not connected,** the game still runs and Stop still works:
 - **Link not connected:** the game has not connected (yet).
 - **Link lost:** the game closed the connection.
 
 Task Output shows why.
 
-## 14. Undo and redo
+## 16. Undo and redo
 Every edit of the open scene can be taken back. This covers adding or removing entities and
 components, every Inspector field and every Scene Settings field.
 
@@ -681,10 +934,10 @@ components, every Inspector field and every Scene Settings field.
 fields no game uses. A scene file with a key the format does not know (for example from a newer
 editor) does not open: Problems shows why, and the file is left untouched.
 
-## 15. Shortcuts
+## 17. Shortcuts
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+S` | Save the scene, or the focused map, autotile table or animation |
+| `Ctrl+S` | Save the scene, or the focused map, autotile table, animation or prefab |
 | `Ctrl+Z` | Undo (outside text fields) |
 | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |
@@ -693,17 +946,19 @@ editor) does not open: Problems shows why, and the file is left untouched.
 | `X`, `Y`, `Z` | Map tab: flip the brush horizontally, vertically; rotate it |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V`, `Delete` | Map tab: copy, cut, paste, delete the selection |
 | `Alt`+click | Map tab: pick the tile under the cursor |
+| `R` `P` `E` `V`, `Enter`, `Esc`, `Delete` | Map tab in Tile Shapes mode: rectangle, polygon, ellipse, select/move; close a polygon; drop it; delete the shape |
 | `Ctrl` while dragging | Scene View: snap to the grid |
 | `F5` | Play |
 | `Shift+F5` | Stop |
 | `F6` | Pause or resume the linked game |
 | `F7` | Step one frame (paused) |
+| `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | UI scale up, down, back to 100 % |
 | `F1` (in the game) | In-game dev tools |
 
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.
 
-## 16. Common mistakes
+## 18. Common mistakes
 - **"Map map.level1 of scene scene.main is not loaded: return its asset group from assetGroup()".**
   The scene names a map, but the scene's `assetGroup()` does not return the map's group. Copy the
   line shown in Scene Settings into your scene class.
@@ -751,7 +1006,7 @@ File › Exit, the window's close button and `Alt+F4`.
 - **`Ctrl+Z` only removes a letter.** A text field still has focus, so the shortcut undoes typing in
   that field. Click an empty spot, or use Edit › Undo.
 
-## 17. When something breaks
+## 19. When something breaks
 - **Problems panel:** save failures, manifest task failures, Scene Settings problems (bounds "map"
   without a map), component schema failures, wrong or unknown component fields, Scene View asset
   problems, maps that could not be opened or saved, and Play failures.
@@ -760,3 +1015,16 @@ File › Exit, the window's close button and `Alt+F4`.
 - **In the game:** F1 opens the dev tools (entity inspector, logs), as in chapter 02.
 - **The scene file itself:** it is plain JSON in `core/assets/scenes/main.scene.json`. If the editor
   cannot open it, it shows the error and does not overwrite the file.
+- **The editor log:** every session writes `~/.ember2d/editor/logs/editor.log`. It records the
+  session start (Java, OS, screen, GL), opened projects, games and files, saves, renames and
+  imports, each Gradle task with its time and exit code (and the last 40 output lines when it
+  fails), Play and the game link, each new Problems line once, and errors with stack traces. The
+  previous session's log is kept as `editor-<date>-<time>.log` (the last 10 are kept). Help ›
+  Open Log Folder shows it; Help › Copy Log Path copies its path for a bug report.
+- **Verbose Logging** (Help menu, remembered) adds DEBUG lines, such as the full Gradle command.
+  `-Dember.editor.debug=true` turns it on for one run.
+- **When a panel fails:** if drawing a panel throws an error, the editor stays open. A dialog names
+  the panel and offers Copy Details, Open Log Folder, Keep Working (draw the panel again) and Save
+  All and Exit. Until you choose Keep Working, that panel is skipped and the rest of the editor
+  works. The error and its stack trace are in the log. If the editor stops anyway, a
+  `crash-<time>.log` is written in the same folder.

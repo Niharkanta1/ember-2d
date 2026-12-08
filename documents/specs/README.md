@@ -56,14 +56,14 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-049 | Editor typed component fields (`ComponentSchema` export, typed Inspector) | 7 | `ember-core` (`ember.data`), root build, `tools/editor` | Implemented (I-1344, 2026-12-07) |
 | F-050 | Editor scene preview with parallax (Scene View, select and drag) | 7 | `tools/editor`, `ember-core` (`ember.assets`) | Implemented (I-1345, 2026-12-07) |
 | F-051 | Editor–game link (pause, step, time scale, live inspection, Apply to scene) | 7 | `ember-devtools`, `tools/editor` | Implemented (I-1346, 2026-12-07) |
-| F-052 | System Pipeline panel (read-only system metadata) | 7 | `ember-core` (`ember.ecs`), `ember-devtools`, `tools/editor` | Ready (approved 2026-12-07; I-1335) |
-| F-053 | Editor prefab editor | 7 | `tools/editor` | Draft (awaiting approval; I-1351) |
-| F-054 | Editor asset browser and previews | 7 | `tools/editor` | Draft (awaiting approval; I-1352) |
-| F-055 | Editor asset references and project health | 7 | `tools/editor` | Draft (awaiting approval; I-1353) |
+| F-052 | System Pipeline panel (read-only system metadata) | 7 | `ember-core` (`ember.ecs`), `ember-devtools`, `tools/editor` | Implemented (approved 2026-12-07; I-1335 done 2026-12-08) |
+| F-053 | Editor prefab editor | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1351 done 2026-12-08) |
+| F-054 | Editor asset browser and previews | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1352 done 2026-12-08) |
+| F-055 | Editor asset references and project health | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1353 done 2026-12-08) |
 | F-056 | Editor map canvas (new maps and tilesets, layer order and parallax, TMX/TMJ tile editing, round-trip gate) | 7 | `tools/editor` | Implemented (I-1354, 2026-12-07) |
 | F-057 | Editor autotile rules and terrain brush | 7 | `tools/editor` (uses `kit-procgen`) | Implemented (I-1355, 2026-12-07) |
 | F-058 | Editor animation workbench (clips, state machines, simulator) | 7 | `tools/editor` | Implemented (I-1361, 2026-12-07) |
-| F-059 | Editor materials and shaders | 7 | `tools/editor` | Draft (awaiting approval; I-1362) |
+| F-059 | Editor materials and shaders | 7 | `tools/editor` | Approved 2026-12-08 (I-1362 in progress) |
 | F-060 | Editor lighting placement and preview | 7 | `tools/editor` | Draft (awaiting approval; I-1363) |
 | F-061 | Editor particle effects (`.p`) | 7 | `tools/editor` | Draft (awaiting approval; I-1364) |
 | F-062 | UI layout data (`ember.ui.UiLayout`) and editor UI layout editor | 7 | `ember-core` (`ember.ui`), `tools/asset-tools`, `tools/editor` | Draft (awaiting approval; I-1371) |
@@ -71,7 +71,9 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-064 | Editor audio panel | 7 | `tools/editor` | Draft (awaiting approval; I-1373) |
 | F-065 | Editor localisation tables | 7 | `tools/editor` | Draft (awaiting approval; I-1374) |
 | F-066 | Editor build and release manager | 7 | `tools/editor` | Draft (awaiting approval; I-1381) |
-| F-067 | Per-tile collision, occlusion and navigation shapes | 7 | `ember-core` (`tilemap`, `light`), `ember-box2d`, `tools/editor` | Ready (approved 2026-12-07; runtime slices done, editor slice pending; I-1356) |
+| F-068 | Editor look and feel (fonts, icons, dark and light themes, UI scale, toolbar, layout memory) | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1311 done 2026-12-08) |
+| F-069 | Editor logging (session log files, error capture, keep running after a drawing error) | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1312 done 2026-12-08) |
+| F-067 | Per-tile collision, occlusion and navigation shapes | 7 | `ember-core` (`tilemap`, `light`), `ember-box2d`, `tools/editor` | Implemented (approved 2026-12-07; runtime slices 2026-12-07, editor slice 2026-12-08; I-1356) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 

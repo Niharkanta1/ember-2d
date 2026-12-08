@@ -1,6 +1,6 @@
 # F-067 — Per-Tile Collision, Occlusion and Navigation Shapes
 
-- Status: Ready (approved 2026-12-07; runtime slices 1 and 2 and the feature demo `demo-tile-shapes` done 2026-12-07; editor slice 3 pending, after I-1361)
+- Status: Implemented (approved 2026-12-07; runtime slices 1 and 2 and the feature demo `demo-tile-shapes` done 2026-12-07; editor slice 3 done 2026-12-08)
 - Phase: 7 (runtime slices land in `ember-core` and `ember-box2d`; the editor slice is part of editor Phase E)
 - Module / package: `ember-core` package `dev.ember2d.tilemap` (shape data, nav grid) and `dev.ember2d.light`
   (occluder adapter); `ember-box2d` package `dev.ember2d.box2d` (static fixtures); `tools/editor` package
@@ -333,3 +333,36 @@ horizontally to make the slope going down.
 - Ellipses use 12 to 32 points, rounded down to a multiple of 4, so the bounds are exact.
 - Warnings are grouped per reason per map, listing the tile gids.
 - Feature demo `demos/demo-tile-shapes` (made with `newGame`): one room of shaped tiles, Box2D crates, a lamp on a 4x nav grid (6-pixel pillars, so a sub-cell centre falls inside them), occluder shapes; `RoomTest` runs it headless. Stacked per-tile occluders shade each other's faces (shapes are not merged, as risk 4).
+
+## Implementation notes (slice 3, editor, 2026-12-08)
+- Types as sketched: `TileShapeDocument` (read and write one tile's object group in TSX, embedded TMX and
+  TMJ tilesets), `TileShapeTool` (the enlarged tile, tools, snapping, uses and options; editing logic in tile
+  pixels without ImGui) and `TileShapeOverlay` (placed shapes with the cell's flips, for the canvas).
+- **Palette mode.** The Tileset palette has **Paint** / **Tile Shapes** radio buttons. In Tile Shapes mode a
+  click opens the tile, the palette outlines every tile's shapes, and the tool keys (`R`, `P`, `E`, `V`,
+  `Delete`, `Enter`, `Esc`, `Ctrl+C`, `Ctrl+V`) go to the shape tool instead of the map tools.
+- **Overlay.** View › Tile Shapes (in the main View menu while a Map tab is active) and a **Tile Shapes**
+  checkbox in the Map tab's toolbar. Hidden layers are left out; each layer uses its own parallax shift.
+- **Writing.** Objects are matched by id. Unchanged objects are left byte for byte; changed ones are updated
+  in place, keeping their other attributes and properties. A new shape gets the next free id in the tile.
+  The first use goes into `type` (or `class`, if the object already uses `class`). A `use` property lists
+  the uses when there is more than one, when the object uses `class`, or when it already had one.
+  An emptied object group, and then an emptied `<tile>`, are removed.
+- **Not edited:** point, text and tile objects are listed and kept, not edited. Turned (rotated) shapes can
+  be moved but have no handles. Shapes of an unknown class are listed as ignored.
+- **Errors.** Closing a polygon with fewer than 3 points, or a zero-size rectangle or ellipse, saves nothing
+  and the tool says why. A shape needs at least one use.
+- **TMJ.** Saving a TMJ map re-lays out its `data` arrays (existing F-056 writer behaviour); values are
+  unchanged.
+- **Demo games** follow the F-045 amendment: shapes can be edited and tried, never saved.
+- **Tests:** `TileShapeDocumentTest` (9 tests):
+  - reading as the runtime does;
+  - a no-op write changes no byte;
+  - the tool's add, move, reshape and delete with undo and redo, and the exact TSX text;
+  - polygon closing, the 3-point error and snapping;
+  - uses and options as written;
+  - embedded TMX and TMJ tilesets, passing the round-trip gate;
+  - the runtime reading the editor's output in all 8 flips;
+  - the overlay against `TileMap.shapes()` on `shapes.tmx` (all 8 flips, a turned rectangle, a polyline,
+    an ellipse);
+  - number formatting.
