@@ -40,6 +40,23 @@ class WorkspaceStoreTest {
     }
 
     @Test
+    void sceneViewParticlesRoundTripsPerGameAndDefaultsToOff() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        Path game = tempDirectory.resolve("demos/demo-particles");
+        WorkspaceStore.SceneViewLighting on = new WorkspaceStore.SceneViewLighting(false, true, null, true);
+        store.save(WorkspaceStore.WorkspaceState.empty().withSceneViewLighting(game, on));
+        assertThat(store.load().sceneViewLighting(game).particles()).isTrue();
+        assertThat(Files.readString(store.file())).contains("\"sceneViewParticles\": true");
+        assertThat(WorkspaceStore.SceneViewLighting.DEFAULTS.particles()).isFalse();
+        assertThat(new WorkspaceStore.SceneViewLighting(true, true, null).particles()).isFalse();
+
+        Files.writeString(store.file(), """
+                { "schemaVersion": 1, "recentProjects": [],
+                  "sceneViewLighting": { "g": { "sceneViewParticles": "yes" } } }""");
+        assertThat(store.load().sceneViewLighting().get("g").particles()).isFalse();   // a bad value: off
+    }
+
+    @Test
     void sceneViewLightingRoundTripsPerGameAndIsKeptByOtherChanges() throws IOException {
         WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
         Path game = tempDirectory.resolve("demos/demo-lighting");

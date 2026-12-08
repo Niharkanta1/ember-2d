@@ -9,6 +9,8 @@ import dev.ember2d.editor.animation.AnimationAssets;
 import dev.ember2d.editor.animation.AnimationFiles;
 import dev.ember2d.editor.animation.AnimationPanel;
 import dev.ember2d.editor.material.MaterialPanel;
+import dev.ember2d.editor.particles.ParticlePanel;
+import dev.ember2d.editor.particles.ParticlePresets;
 import dev.ember2d.editor.material.MaterialTemplates;
 import dev.ember2d.editor.material.NewMaterialDialog;
 import dev.ember2d.editor.animation.MakeClipsDialog;
@@ -146,7 +148,8 @@ public final class EditorApplication implements ApplicationListener {
         @Override
         public void saveAllAndExit() {
             saveAllDocuments();
-            if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || prefabsDirty()) {
+            if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || particlesDirty()
+                    || prefabsDirty()) {
                 LOG.warn("Save All and Exit: some documents could not be saved; the editor stays open");
             } else {
                 exitGuard.saveSucceeded();
@@ -413,6 +416,18 @@ public final class EditorApplication implements ApplicationListener {
     private OpenMaterial pendingCloseMaterial;
     private ProjectInspector.GameProject newMaterialGame;
     private OpenMaterial screenshotMaterial;
+    // ---- F-061: Particle tabs ----
+    private record OpenParticle(ParticlePanel panel, ProjectInspector.GameProject game, ParticlePanel.Host host) {
+    }
+
+    private final List<OpenParticle> openParticles = new ArrayList<>();
+    private OpenParticle activeParticle;
+    private OpenParticle pendingCloseParticle;
+    private OpenParticle screenshotParticle;
+    private ProjectInspector.GameProject newParticleGame;
+    private final imgui.type.ImInt newParticlePreset = new imgui.type.ImInt();
+    private final ImString newParticleName = new ImString(64);
+    private String newParticleProblem;
     private ProjectInspector.GameProject newMapGame;
     private boolean tilesetForNewMap;
     private int sceneDockId;
@@ -557,6 +572,7 @@ public final class EditorApplication implements ApplicationListener {
         CLOSE_TABLE,
         CLOSE_ANIMATION,
         CLOSE_MATERIAL,
+        CLOSE_PARTICLE,
         EXIT
     }
 
@@ -622,6 +638,17 @@ public final class EditorApplication implements ApplicationListener {
         if (run.sceneViewLighting()) {
             sceneView.setLightingOn(true);
         }
+        if (run.sceneViewParticles()) {
+            sceneView.setParticlesOn(true);
+            sceneView.warmUpParticles(2f);   // F-061: the picture shows running effects, not their first frame
+        }
+        if (run.particle() != null) {
+            openParticleById(game, run.particle());
+            screenshotParticle = activeParticle;
+            if (activeParticle != null) {
+                activeParticle.panel().preview().warmUp(2f);
+            }
+        }
         if (run.material() != null) {
             openMaterialById(game, run.material());
             screenshotMaterial = activeMaterial;
@@ -639,8 +666,8 @@ public final class EditorApplication implements ApplicationListener {
             Gdx.app.exit();
             return;
         }
-        if (screenshotRun.sceneViewLighting() && taskRunner.isRunning()) {
-            return;   // F-060: the component schema the lit preview needs is still being written
+        if ((screenshotRun.sceneViewLighting() || screenshotRun.sceneViewParticles()) && taskRunner.isRunning()) {
+            return;   // F-060, F-061: the component schema the lit preview and the particles need is being written
         }
         if (screenshotRun.starting()) {
             themeKind = shot.theme();
@@ -818,6 +845,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Autotile Tables", this::drawTables);
         frameGuard.panel("Animations", this::drawAnimations);
         frameGuard.panel("Materials", this::drawMaterials);
+        frameGuard.panel("Particle Effects", this::drawParticles);
         frameGuard.panel("Inspector", this::drawInspector);
         frameGuard.panel("System Pipeline", this::drawSystemPipeline);
         frameGuard.panel("Task Output", this::drawTaskOutput);
@@ -837,6 +865,7 @@ public final class EditorApplication implements ApplicationListener {
             }
             drawAnimationDialogs();
             drawMaterialDialogs();
+            drawParticleDialog();
             if (focusWorldRequested) {
                 ImGui.setWindowFocus(WORLD_WINDOW);
                 focusWorldRequested = false;
@@ -864,7 +893,7 @@ public final class EditorApplication implements ApplicationListener {
      */
     public boolean closeRequested() {
         return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
-                || prefabsDirty())
+                || particlesDirty() || prefabsDirty())
                 == ExitGuard.Decision.ALLOW;
     }
 
@@ -890,7 +919,9 @@ public final class EditorApplication implements ApplicationListener {
             setScale(100);
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeMaterial != null) {
+            if (activeParticle != null) {
+                activeParticle.panel().requestSave(activeParticle.host());
+            } else if (activeMaterial != null) {
                 activeMaterial.panel().requestSave(activeMaterial.host());
             } else if (activeAnimation != null) {
                 activeAnimation.panel().requestSave();
@@ -904,7 +935,17 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
-        if (activeMaterial != null) {
+        if (activeParticle != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeParticle.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeParticle.panel().redo();
+                }
+            }
+        } else if (activeMaterial != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeMaterial.panel().undo();
@@ -1119,6 +1160,30 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseMaterial(activeMaterial);
             }
             ImGui.separator();
+            if (ImGui.beginMenu("Open Particle Effect", selectedEcsGame != null)) {
+                Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> files = particleFiles(assets);
+                for (Path f : files) {
+                    if (ImGui.menuItem(AnimationFiles.relative(assets, f))) {
+                        openParticle(selectedEcsGame, f);
+                    }
+                }
+                if (files.isEmpty()) {
+                    ImGui.textDisabled("No *.p files in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.menuItem("New Particle Effect...", "", false, canCreateMaps)) {
+                startNewParticle(selectedEcsGame);
+            }
+            boolean particleSavable = activeParticle != null && activeParticle.panel().dirty();
+            if (ImGui.menuItem("Save Particle Effect", "Ctrl+S", false, particleSavable)) {
+                activeParticle.panel().requestSave(activeParticle.host());
+            }
+            if (ImGui.menuItem("Close Particle Effect", "", false, activeParticle != null)) {
+                requestCloseParticle(activeParticle);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Import Assets...", "", false, assetBrowser != null && !assetBrowser.writeBlocked())) {
                 assetsOpen.set(true);
                 assetBrowser.startImport();
@@ -1129,7 +1194,20 @@ public final class EditorApplication implements ApplicationListener {
             }
             ImGui.endMenu();
         }
-        if (activeMaterial != null && ImGui.beginMenu("Edit")) {
+        if (activeParticle != null && ImGui.beginMenu("Edit")) {
+            ParticlePanel particle = activeParticle.panel();
+            String undoLabel = particle.undoLabel();
+            String redoLabel = particle.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false,
+                    particle.canUndo())) {
+                particle.undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false,
+                    particle.canRedo())) {
+                particle.redo();
+            }
+            ImGui.endMenu();
+        } else if (activeParticle == null && activeMaterial != null && ImGui.beginMenu("Edit")) {
             MaterialPanel material = activeMaterial.panel();
             String undoLabel = material.undoLabel();
             String redoLabel = material.redoLabel();
@@ -1389,6 +1467,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenMaterial material : openMaterials) {
             imgui.internal.ImGui.dockBuilderDockWindow(materialWindowId(material.panel()), sceneNode.get());
         }
+        for (OpenParticle particle : openParticles) {
+            imgui.internal.ImGui.dockBuilderDockWindow(particleWindowId(particle.panel()), sceneNode.get());
+        }
         imgui.internal.ImGui.dockBuilderDockWindow(INSPECTOR_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PIPELINE_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(TASK_OUTPUT_WINDOW, bottomNode.get());
@@ -1502,6 +1583,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1564,6 +1646,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1605,8 +1688,8 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
-        if (screenshotRun != null && screenshotRun.sceneViewLighting()) {
-            ImGui.setNextWindowFocus();   // F-060: the lit picture shows the Scene View tab
+        if (screenshotRun != null && (screenshotRun.sceneViewLighting() || screenshotRun.sceneViewParticles())) {
+            ImGui.setNextWindowFocus();   // F-060, F-061: the picture shows the Scene View tab
         }
         boolean visible = ImGui.begin(Icons.title(Icons.PREVIEW, "Scene View", SCENE_VIEW_WINDOW), sceneViewOpen);
         ImGui.popStyleVar();
@@ -1615,6 +1698,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMap = null;
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1642,6 +1726,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMap = null;
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1668,6 +1753,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMap = null;
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1692,6 +1778,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMap = null;
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1739,6 +1826,7 @@ public final class EditorApplication implements ApplicationListener {
             case MAP -> openMap(game, file);
             case ANIMATION -> openAnimation(game, file);
             case MATERIAL -> openMaterial(game, file);
+            case PARTICLE -> openParticle(game, file);
             case AUTOTILE -> openTable(game, file);
             case PREFAB -> {
                 String path = item.path();
@@ -1773,6 +1861,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenMaterial material : openMaterials) {
             n += material.panel().dirty() ? 1 : 0;
+        }
+        for (OpenParticle particle : openParticles) {
+            n += particle.panel().dirty() ? 1 : 0;
         }
         return n + (prefabsDirty() ? 1 : 0);
     }
@@ -1853,7 +1944,8 @@ public final class EditorApplication implements ApplicationListener {
             return "A task or the game is running.";
         }
         if (dirtyDocuments() > 0) {
-            return "Save or revert the open scene, prefabs, maps, tables, animations and materials first.";
+            return "Save or revert the open scene, prefabs, maps, tables, animations, materials and particle effects "
+                    + "first.";
         }
         Path file = GameManifest.assetsDirFor(selectedEcsGame).resolve(item.path()).toAbsolutePath().normalize();
         for (OpenMap map : openMaps) {
@@ -1874,6 +1966,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenMaterial material : openMaterials) {
             if (file.equals(material.panel().file())) {
                 return "Close its Material tab first.";
+            }
+        }
+        for (OpenParticle particle : openParticles) {
+            if (file.equals(particle.panel().file())) {
+                return "Close its Particle tab first.";
             }
         }
         return null;
@@ -2058,6 +2155,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeMap = map;
                     activeTable = null;
                     activeMaterial = null;
+                    activeParticle = null;
                     activeAnimation = null;
                 }
             }
@@ -2196,6 +2294,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeAnimation = animation;
                     activeTable = null;
                     activeMaterial = null;
+                    activeParticle = null;
                     activeMap = null;
                 }
             }
@@ -2226,6 +2325,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeAnimation = animation;
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeMap = null;
                 return;
             }
@@ -2241,6 +2341,7 @@ public final class EditorApplication implements ApplicationListener {
         activeAnimation = animation;
         activeTable = null;
         activeMaterial = null;
+        activeParticle = null;
         activeMap = null;
     }
 
@@ -2416,6 +2517,7 @@ public final class EditorApplication implements ApplicationListener {
                 panel.draw(material.host());
                 if (panel.focused()) {
                     activeMaterial = material;
+                    activeParticle = null;
                     activeAnimation = null;
                     activeTable = null;
                     activeMap = null;
@@ -2444,6 +2546,7 @@ public final class EditorApplication implements ApplicationListener {
     private void focusMaterial(OpenMaterial material) {
         ImGui.setWindowFocus(materialWindowId(material.panel()));
         activeMaterial = material;
+        activeParticle = null;
         activeAnimation = null;
         activeTable = null;
         activeMap = null;
@@ -2589,6 +2692,7 @@ public final class EditorApplication implements ApplicationListener {
         openMaterials.remove(material);
         if (activeMaterial == material) {
             activeMaterial = null;
+            activeParticle = null;
         }
     }
 
@@ -2611,6 +2715,265 @@ public final class EditorApplication implements ApplicationListener {
                 openMaterialById(selectedEcsGame, id);
             }
             ImGui.setItemTooltip("Opens " + id + " in a Material tab");
+            return;
+        }
+    }
+
+    // ---- F-061: Particle tabs ----
+
+    private static String particleWindowId(ParticlePanel panel) {
+        return "###particle:" + panel.file();
+    }
+
+    private static List<Path> particleFiles(Path assets) {
+        try (java.util.stream.Stream<Path> walk = Files.walk(assets)) {
+            return walk.filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".p"))
+                    .filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+        } catch (IOException | java.io.UncheckedIOException e) {
+            return List.of();
+        }
+    }
+
+    private void drawParticles() {
+        OpenParticle close = null;
+        for (OpenParticle particle : List.copyOf(openParticles)) {
+            ParticlePanel panel = particle.panel();
+            String title = Icons.label(Icons.SUN, "Particles: ") + panel.title() + (panel.dirty() ? " *" : "")
+                    + tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited())
+                    + particleWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            if (screenshotRun != null && particle == screenshotParticle) {
+                ImGui.setNextWindowFocus();   // F-061: the screenshot shows this tab
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                panel.draw(particle.host());
+                if (panel.focused()) {
+                    activeParticle = particle;
+                    activeMaterial = null;
+                    activeAnimation = null;
+                    activeTable = null;
+                    activeMap = null;
+                    prefabActive = false;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = particle;
+            }
+        }
+        if (close != null) {
+            requestCloseParticle(close);
+        }
+    }
+
+    private boolean particlesDirty() {
+        for (OpenParticle particle : openParticles) {
+            if (particle.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void focusParticle(OpenParticle particle) {
+        ImGui.setWindowFocus(particleWindowId(particle.panel()));
+        activeParticle = particle;
+        activeMaterial = null;
+        activeAnimation = null;
+        activeTable = null;
+        activeMap = null;
+    }
+
+    /** Opens a particle effect in a tab (File › Open Particle Effect, Assets, the Inspector, New Particle Effect). */
+    private void openParticle(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenParticle particle : openParticles) {
+            if (normalized.equals(particle.panel().file())) {
+                focusParticle(particle);
+                return;
+            }
+        }
+        ParticlePanel panel = ParticlePanel.open(normalized, game.builtInDemo() ? DEMO_NOT_SAVED : null);
+        OpenParticle particle = new OpenParticle(panel, game, particleHost(game));
+        openParticles.add(particle);
+        Log.get("editor.particles").info("Opened particle effect " + normalized);
+        focusParticle(particle);
+    }
+
+    /** Opens the effect a {@code ParticleSource.effect} names (a manifest ID, {@code fx.<name>}). */
+    private void openParticleById(ProjectInspector.GameProject game, String id) {
+        GameManifest.Entry entry = particleEntry(game, id);
+        if (entry == null) {
+            sceneProblem = "No particle effect " + id + " in the game's manifest (run Update Manifest).";
+            return;
+        }
+        openParticle(game, GameManifest.assetsDirFor(game).resolve(entry.path()));
+    }
+
+    private GameManifest.Entry particleEntry(ProjectInspector.GameProject game, String id) {
+        GameManifest manifest = materialManifest(game);
+        GameManifest.Entry entry = manifest == null ? null : manifest.entry(id);
+        return entry != null && "particle".equals(entry.type()) ? entry : null;
+    }
+
+    private ParticlePanel.Host particleHost(ProjectInspector.GameProject game) {
+        return new ParticlePanel.Host() {
+            @Override
+            public Path assetsDir() {
+                return GameManifest.assetsDirFor(game);
+            }
+
+            @Override
+            public String effectIdFor(Path file) {
+                Path assets = GameManifest.assetsDirFor(game).toAbsolutePath().normalize();
+                String rel = assets.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
+                GameManifest manifest = materialManifest(game);
+                if (manifest != null) {
+                    for (GameManifest.Entry e : manifest.entries()) {
+                        if (e.path().equals(rel)) {
+                            return e.id();
+                        }
+                    }
+                }
+                return dev.ember2d.tools.assets.ManifestTool.idFor(assets, rel, java.util.Set.of());
+            }
+
+            @Override
+            public float pixelsPerUnit() {
+                return previewResolutionFor(game).pixelsPerUnit();
+            }
+
+            @Override
+            public float viewWidth() {
+                return previewResolutionFor(game).worldWidth(1f);
+            }
+
+            @Override
+            public float viewHeight() {
+                return previewResolutionFor(game).worldHeight(1f);
+            }
+
+            @Override
+            public void saved(Path file) {
+                if (selectedEcsGame != null && game.root().equals(selectedEcsGame.root())) {
+                    sceneView.refresh();   // F-061: the Scene View plays the saved effect
+                }
+            }
+        };
+    }
+
+    private void startNewParticle(ProjectInspector.GameProject game) {
+        if (game == null || game.builtInDemo()) {
+            return;
+        }
+        newParticleGame = game;
+        newParticleName.set("");
+        newParticleProblem = null;   // the dialog opens on the next frame, outside the menu
+    }
+
+    /** File › New Particle Effect… (F-061, decision 4A): a preset copied into {@code fx/}, then the manifest. */
+    private void drawParticleDialog() {
+        if (newParticleGame != null && !ImGui.isPopupOpen("New Particle Effect###newParticle")) {
+            ImGui.openPopup("New Particle Effect###newParticle");
+        }
+        if (!ImGui.beginPopupModal("New Particle Effect###newParticle", imgui.flag.ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        ProjectInspector.GameProject game = newParticleGame;
+        if (game == null) {
+            ImGui.closeCurrentPopup();
+            ImGui.endPopup();
+            return;
+        }
+        Path assets = GameManifest.assetsDirFor(game);
+        ImGui.text("Copies a preset into " + ParticlePresets.FOLDER + "/ and adds it to the manifest as fx.<name>.");
+        ImGui.setNextItemWidth(ImGui.getFontSize() * 10f);
+        ImGui.combo("Preset", newParticlePreset, ParticlePresets.names().toArray(new String[0]));
+        ImGui.setNextItemWidth(ImGui.getFontSize() * 14f);
+        ImGui.inputTextWithHint("Name", "embers", newParticleName);
+        String name = newParticleName.get().trim();
+        String problem = name.isEmpty() ? null : ParticlePresets.nameProblem(name, assets);
+        if (problem != null) {
+            Theme.warning(problem);
+        } else if (!name.isEmpty()) {
+            ImGui.textDisabled(ParticlePresets.FOLDER + "/" + name + ".p  ->  fx." + name);
+        }
+        if (newParticleProblem != null) {
+            Theme.error(newParticleProblem);
+        }
+        ImGui.beginDisabled(name.isEmpty() || problem != null);
+        if (ImGui.button("Create")) {
+            String preset = ParticlePresets.names().get(newParticlePreset.get());
+            try {
+                Path created = ParticlePresets.create(preset, name, assets);
+                Log.get("editor.particles").info("Created particle effect " + created + " from preset " + preset);
+                newParticleGame = null;
+                ImGui.closeCurrentPopup();
+                updateManifestFor(game, "particle effect");
+                openParticle(game, created);
+            } catch (IOException | RuntimeException e) {
+                newParticleProblem = "Not created: " + e.getMessage();
+                Log.get("editor.particles").warn(newParticleProblem, e);
+            }
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            newParticleGame = null;
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    private void requestCloseParticle(OpenParticle particle) {
+        if (particle.panel().dirty()) {
+            pendingCloseParticle = particle;
+            openConfirmation(ConfirmationAction.CLOSE_PARTICLE);
+        } else {
+            closeParticle(particle);
+        }
+    }
+
+    private void closeParticle(OpenParticle particle) {
+        particle.panel().dispose();
+        openParticles.remove(particle);
+        if (activeParticle == particle) {
+            activeParticle = null;
+        }
+    }
+
+    /** Under a ParticleSource's fields: Edit effect for its {@code effect} ID (F-061). */
+    private void drawParticleLink(List<TypedFieldEditor.Row> rows) {
+        if (!"ParticleSource".equals(selectedComponentType) || selectedEcsGame == null) {
+            return;
+        }
+        for (TypedFieldEditor.Row row : rows) {
+            if (!"effect".equals(row.name()) || row.valueJson() == null) {
+                continue;
+            }
+            String v = row.valueJson().trim();
+            if (v.length() < 3 || !v.startsWith("\"") || !v.endsWith("\"")) {
+                return;
+            }
+            String id = v.substring(1, v.length() - 1);
+            boolean known = particleEntry(selectedEcsGame, id) != null;
+            ImGui.beginDisabled(!known);
+            if (ImGui.smallButton(Icons.label(Icons.SUN, "Edit effect"))) {
+                openParticleById(selectedEcsGame, id);
+            }
+            ImGui.endDisabled();
+            if (!known) {
+                ImGui.sameLine();
+                Theme.warning(id + " is not a particle effect in the manifest");
+            } else {
+                ImGui.setItemTooltip("Opens " + id + " in a Particle tab");
+            }
             return;
         }
     }
@@ -2642,6 +3005,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeMap = null;
                     activeAnimation = null;
                     activeMaterial = null;
+                    activeParticle = null;
                 }
             }
             ImGui.end();
@@ -2781,6 +3145,11 @@ public final class EditorApplication implements ApplicationListener {
                 closeMaterial(material);
             }
         }
+        for (OpenParticle particle : List.copyOf(openParticles)) {
+            if (particle.game().root().equals(game.root())) {
+                closeParticle(particle);
+            }
+        }
         materialManifests.remove(game.root().toAbsolutePath().normalize());
     }
 
@@ -2913,6 +3282,11 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private ActiveDocument activeDocument() {
+        if (activeParticle != null) {
+            OpenParticle p = activeParticle;
+            return new ActiveDocument(() -> p.panel().dirty(), () -> p.panel().requestSave(p.host()),
+                    p.panel()::canUndo, p.panel()::undo, p.panel()::canRedo, p.panel()::redo);
+        }
         if (activeMaterial != null) {
             OpenMaterial m = activeMaterial;
             return new ActiveDocument(() -> m.panel().dirty(), () -> m.panel().requestSave(m.host()),
@@ -3522,6 +3896,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
                 activeMaterial = null;
+                activeParticle = null;
                 activeAnimation = null;
                 prefabActive = inspectPrefab;
             }
@@ -3626,6 +4001,7 @@ public final class EditorApplication implements ApplicationListener {
                 List<TypedFieldEditor.Row> rows = TypedFieldEditor.rows(type.get(), payload, prefabPayload);
                 TypedFieldsPanel.Edit edit = TypedFieldsPanel.draw(rows);
                 drawMaterialLink(rows);
+                drawParticleLink(rows);
                 if (edit != null) {
                     applyFieldEdit(entity, edit);
                 }
@@ -3824,6 +4200,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenMaterial material : openMaterials) {
             candidates.addAll(material.panel().problems());
+        }
+        for (OpenParticle particle : openParticles) {
+            candidates.addAll(particle.panel().problems());
         }
         if (prefabs != null) {
             candidates.addAll(prefabs.problems(componentSchema));
@@ -4050,6 +4429,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_PARTICLE -> {
+                ParticlePanel panel = pendingCloseParticle == null ? null : pendingCloseParticle.panel();
+                ImGui.text("The particle effect has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save(pendingCloseParticle.host()) == null) {
+                        closeParticle(pendingCloseParticle);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseParticle != null) {
+                        closeParticle(pendingCloseParticle);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -4078,6 +4479,11 @@ public final class EditorApplication implements ApplicationListener {
                         ImGui.text("Unsaved material: " + material.panel().file());
                     }
                 }
+                for (OpenParticle particle : openParticles) {
+                    if (particle.panel().dirty()) {
+                        ImGui.text("Unsaved particle effect: " + particle.panel().file());
+                    }
+                }
                 if (prefabs != null) {
                     for (String id : prefabs.dirtyIds()) {
                         ImGui.text("Unsaved prefab: " + PrefabStore.label(id));
@@ -4086,7 +4492,8 @@ public final class EditorApplication implements ApplicationListener {
                 if (ImGui.button("Save and Exit")) {
                     saveAllDocuments();
                     finishConfirmation();
-                    if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || prefabsDirty()) {
+                    if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
+                            || particlesDirty() || prefabsDirty()) {
                         exitGuard.saveFailed();
                     } else {
                         exitGuard.saveSucceeded();
@@ -4625,6 +5032,11 @@ public final class EditorApplication implements ApplicationListener {
                 material.panel().save(material.host());
             }
         }
+        for (OpenParticle particle : openParticles) {
+            if (particle.panel().dirty()) {
+                particle.panel().save(particle.host());
+            }
+        }
     }
 
     /** F-060: the Scene View's Lighting and Light gizmos toggles and preview layers, as remembered for the game. */
@@ -4633,6 +5045,7 @@ public final class EditorApplication implements ApplicationListener {
         sceneView.setLightingOn(s.lighting());
         sceneView.setLightGizmos(s.gizmos());
         sceneView.setLightingLayers(s.layers());
+        sceneView.setParticlesOn(s.particles());
         savedSceneViewLighting = s;
     }
 
@@ -4642,7 +5055,8 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         WorkspaceStore.SceneViewLighting current = new WorkspaceStore.SceneViewLighting(sceneView.lightingOn(),
-                sceneView.lightGizmos(), sceneView.lightingLayersDerived() ? null : sceneView.lightingLayers());
+                sceneView.lightGizmos(), sceneView.lightingLayersDerived() ? null : sceneView.lightingLayers(),
+                sceneView.particlesOn());
         if (current.equals(savedSceneViewLighting)) {
             return;
         }
@@ -4846,6 +5260,10 @@ public final class EditorApplication implements ApplicationListener {
                 material.panel().dispose();
             }
             openMaterials.clear();
+            for (OpenParticle particle : openParticles) {
+                particle.panel().dispose();
+            }
+            openParticles.clear();
             for (AnimationAssets assets : animationAssets.values()) {
                 assets.dispose();
             }

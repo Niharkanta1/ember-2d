@@ -50,4 +50,28 @@ class EditorMainArgsTest {
         assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".",
                 "--game", "g", "--material", "m", "--scene-view-lighting"})).hasMessageContaining("give one");
     }
+
+    @Test
+    void particleRunsTakeOnePictureOfTheTabOrTheSceneView() {
+        ScreenshotRun tab = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
+                "--game", "demo-particles", "--particle", "fx.smoke"});
+        assertThat(tab.particle()).isEqualTo("fx.smoke");
+        assertThat(tab.sceneViewParticles()).isFalse();
+        assertThat(tab.shots()).singleElement().extracting(ScreenshotRun.Shot::file).isEqualTo("particle-fx.smoke.png");
+
+        ScreenshotRun view = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
+                "--game", "demo-particles", "--scene-view-particles"});
+        assertThat(view.sceneViewParticles()).isTrue();
+        assertThat(view.particle()).isNull();
+        assertThat(view.shots()).singleElement().extracting(ScreenshotRun.Shot::file)
+                .isEqualTo("scene-view-particles.png");
+
+        ScreenshotRun both = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
+                "--game", "g", "--scene-view-lighting", "--scene-view-particles"});
+        assertThat(both.sceneViewLighting()).isTrue();
+        assertThat(both.sceneViewParticles()).isTrue();
+        assertThat(both.shots()).singleElement().extracting(ScreenshotRun.Shot::file).isEqualTo("scene-view-lit.png");
+        assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".",
+                "--game", "g", "--particle", "p", "--material", "m"})).hasMessageContaining("give one");
+    }
 }

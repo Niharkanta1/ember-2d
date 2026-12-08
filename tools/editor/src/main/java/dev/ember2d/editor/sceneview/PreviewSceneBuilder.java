@@ -81,6 +81,27 @@ final class PreviewSceneBuilder {
     }
 
     /**
+     * The scene's {@code ParticleSource} entities (F-061): the effect ID and the entity's position plus the source's
+     * offset, with prefab payloads merged as for sprites.
+     */
+    static List<SceneParticles.Item> particles(EcsSceneDocument document, ComponentSchemaDocument schema) {
+        List<SceneParticles.Item> out = new ArrayList<>();
+        for (EcsSceneDocument.EntityDocument entity : document.entities()) {
+            JsonValue source = merged(entity, schema).get("ParticleSource");
+            if (source == null) {
+                continue;
+            }
+            String effect = string(source, "effect");
+            if (effect == null || effect.isBlank()) {
+                continue;
+            }
+            out.add(new SceneParticles.Item(entity.id(), effect, entity.x() + source.getFloat("offsetX", 0f),
+                    entity.y() + source.getFloat("offsetY", 0f)));
+        }
+        return out;
+    }
+
+    /**
      * Every asset ID the items need: region assets ({@code atlas} of {@code atlas/region}), fonts and game materials
      * (F-059; built-in materials are not assets).
      */

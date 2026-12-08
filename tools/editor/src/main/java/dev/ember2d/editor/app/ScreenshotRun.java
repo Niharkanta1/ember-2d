@@ -10,7 +10,9 @@ import java.util.Objects;
  * editor drew a few frames with it, and exits. Settings and the dock layout are not read or written. With
  * {@code --material <id>} (F-059) it opens that material's tab, holds its preview at {@code u_time} 1 s and writes one
  * picture, {@code material-<id>.png}. With {@code --scene-view-lighting} (F-060) it turns on the Scene View's lighting
- * preview and writes one picture, {@code scene-view-lit.png}.
+ * preview and writes one picture, {@code scene-view-lit.png}. With {@code --particle <id>} (F-061) it opens that
+ * effect's Particle tab and writes {@code particle-<id>.png}; with {@code --scene-view-particles} it turns on the Scene
+ * View's particles and writes {@code scene-view-particles.png} (or {@code scene-view-lit.png} with the lighting too).
  */
 public final class ScreenshotRun {
 
@@ -31,6 +33,8 @@ public final class ScreenshotRun {
     private final String game;
     private final String material;
     private final boolean sceneViewLighting;
+    private final String particle;
+    private final boolean sceneViewParticles;
     private final List<Shot> shots;
     private int index;
     private int frames;
@@ -49,16 +53,32 @@ public final class ScreenshotRun {
      * editor with the Scene View lit (F-060). Without either, the look pictures.
      */
     public ScreenshotRun(Path folder, Path project, String game, String material, boolean sceneViewLighting) {
+        this(folder, project, game, material, sceneViewLighting, null, false);
+    }
+
+    /**
+     * As above, plus {@code particle}: a particle effect ID to capture in its Particle tab, or null; and
+     * {@code sceneViewParticles}: the Scene View draws the scene's particle sources (F-061).
+     */
+    public ScreenshotRun(Path folder, Path project, String game, String material, boolean sceneViewLighting,
+            String particle, boolean sceneViewParticles) {
         this.folder = Objects.requireNonNull(folder, "folder");
         this.project = Objects.requireNonNull(project, "project");
         this.game = Objects.requireNonNull(game, "game");
         this.material = material;
         this.sceneViewLighting = sceneViewLighting;
+        this.particle = particle;
+        this.sceneViewParticles = sceneViewParticles;
         if (material != null) {
             this.shots = List.of(new Shot("material-" + material.replaceAll("[^A-Za-z0-9_.-]", "_") + ".png",
                     Theme.Kind.DARK, 100));
+        } else if (particle != null) {
+            this.shots = List.of(new Shot("particle-" + particle.replaceAll("[^A-Za-z0-9_.-]", "_") + ".png",
+                    Theme.Kind.DARK, 100));
         } else if (sceneViewLighting) {
             this.shots = List.of(new Shot("scene-view-lit.png", Theme.Kind.DARK, 100));
+        } else if (sceneViewParticles) {
+            this.shots = List.of(new Shot("scene-view-particles.png", Theme.Kind.DARK, 100));
         } else {
             this.shots = SHOTS;
         }
@@ -67,6 +87,16 @@ public final class ScreenshotRun {
     /** Whether the Scene View's lighting preview is turned on for the picture (F-060). */
     public boolean sceneViewLighting() {
         return sceneViewLighting;
+    }
+
+    /** Whether the Scene View draws the scene's particle sources for the picture (F-061). */
+    public boolean sceneViewParticles() {
+        return sceneViewParticles;
+    }
+
+    /** The particle effect to capture in its tab, or null. */
+    public String particle() {
+        return particle;
     }
 
     /** The material to capture, or null. */

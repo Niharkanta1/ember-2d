@@ -113,6 +113,9 @@ public final class SceneViewPanel implements Disposable {
     private final ImBoolean lightGizmos = new ImBoolean(true);
     private final LightingPreview lightingPreview = new LightingPreview();
     private List<String> lightingLayers;   // null: the derived layers
+    // F-061: ParticleSource effects, looping
+    private final ImBoolean particlesOn = new ImBoolean(false);
+    private final SceneParticles sceneParticles = new SceneParticles();
     private final int[] resolutionInput = new int[2];
     private final ImFloat ppuInput = new ImFloat();
     private final GlyphLayout layout = new GlyphLayout();
@@ -190,6 +193,7 @@ public final class SceneViewPanel implements Disposable {
         gizmoDrag = null;
         gizmoKey = null;
         gizmos = LightGizmos.Gizmos.NONE;
+        sceneParticles.clear();
         drawnKey = null;
     }
 
@@ -238,6 +242,9 @@ public final class SceneViewPanel implements Disposable {
                 all.add("Lighting: " + finding.message());
             }
         }
+        if (particlesOn.get()) {
+            all.addAll(sceneParticles.problems());
+        }
         return all;
     }
 
@@ -265,6 +272,7 @@ public final class SceneViewPanel implements Disposable {
                 home(document.settings());   // not on a panel the dock layout has not sized yet (F-060 GL check)
                 homePending = false;
             }
+            updateParticles();
             renderIfNeeded((int) width, (int) height);
         } catch (RuntimeException e) {
             stopped = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
@@ -312,6 +320,15 @@ public final class SceneViewPanel implements Disposable {
             }
             ImGui.setItemTooltip("Draw each texture's normal map instead of the picture, to check alignment");
         }
+        ImGui.sameLine();
+        if (ImGui.checkbox("Particles", particlesOn)) {
+            drawnKey = null;
+            if (!particlesOn.get()) {
+                sceneParticles.clear();
+            }
+        }
+        ImGui.setItemTooltip("Play each ParticleSource's effect at its entity, looping, at the game's scale (F-061). "
+                + "Effects are drawn above the scene.");
         ImGui.sameLine();
         ImGui.checkbox("Light gizmos", lightGizmos);
         ImGui.setItemTooltip("Light radii and cones and occluder outlines; drag the handles of the selected entity "
@@ -601,7 +618,8 @@ public final class SceneViewPanel implements Disposable {
         }
         DrawKey key = new DrawKey(camera.x(), camera.y(), camera.unitsPerPixel(), width, height, items, assetsVersion,
                 lightingOn.get() ? List.of(options(), lightingLayers()) : null);
-        if (key.equals(drawnKey)) {
+        boolean animated = particlesOn.get() && !sceneParticles.isEmpty();   // F-061: particles move every frame
+        if (key.equals(drawnKey) && !animated) {
             return;
         }
         List<String> layers = layerNames();
@@ -651,7 +669,65 @@ public final class SceneViewPanel implements Disposable {
         if (lightingOn.get() && assets != null) {
             renderLit(layers);   // over the plain picture, which gave the click targets
         }
+        if (animated) {
+            drawParticles();
+        }
         drawnKey = key;
+    }
+
+    /** F-061: matches the running effects to the scene's ParticleSource entities and advances them. */
+    private void updateParticles() {
+        if (!particlesOn.get() || builtDocument == null) {
+            return;
+        }
+        sceneParticles.sync(PreviewSceneBuilder.particles(builtDocument, builtSchema), assets,
+                resolution.pixelsPerUnit(), assetsVersion);
+        sceneParticles.update(Gdx.graphics == null ? 0f : Gdx.graphics.getDeltaTime());
+    }
+
+    /** F-061: the effects above the drawn scene (plain or lit). */
+    private void drawParticles() {
+        camera.apply(glCamera);
+        frameBuffer.begin();
+        try {
+            batch.setProjectionMatrix(glCamera.combined);
+            batch.setColor(1f, 1f, 1f, 1f);
+            batch.setShader(null);
+            batch.begin();
+            sceneParticles.draw(batch);
+        } finally {
+            if (batch.isDrawing()) {
+                batch.end();
+            }
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            frameBuffer.end();
+        }
+    }
+
+    // ---- F-061 accessors for the workspace ----
+
+    public boolean particlesOn() {
+        return particlesOn.get();
+    }
+
+    public void setParticlesOn(boolean on) {
+        if (particlesOn.get() != on) {
+            particlesOn.set(on);
+            if (!on) {
+                sceneParticles.clear();
+            }
+            drawnKey = null;
+        }
+    }
+
+    /** Advances the scene's effects by {@code seconds} once they run (the screenshot run, F-061). */
+    public void warmUpParticles(float seconds) {
+        sceneParticles.warmUp(seconds);
+    }
+
+    /** How many effects the Scene View plays (tests and the screenshot run). */
+    public int particleCount() {
+        return particlesOn.get() ? sceneParticles.size() : 0;
     }
 
     /** The lit picture (F-060): the runtime's sprite, map, text and lighting renderers over the preview world. */
@@ -1209,6 +1285,7 @@ public final class SceneViewPanel implements Disposable {
     }
 
     private void disposeAssets() {
+        sceneParticles.clear();   // the effects use the assets' textures
         if (parallax != null) {
             parallax.restore();
         }

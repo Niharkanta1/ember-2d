@@ -43,7 +43,7 @@ public final class EditorMain {
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name> "
-                    + "[--material <id> | --scene-view-lighting]]");
+                    + "[--material <id> | --particle <id> | --scene-view-lighting] [--scene-view-particles]]");
             System.exit(2);
             return;
         }
@@ -89,18 +89,25 @@ public final class EditorMain {
     }
 
     /**
-     * {@code --screenshot <folder> --project <repo> --game <name> [--material <id> | --scene-view-lighting]} (F-068,
-     * F-059, F-060), or null without {@code --screenshot}.
+     * {@code --screenshot <folder> --project <repo> --game <name> [--material <id> | --particle <id> |
+     * --scene-view-lighting] [--scene-view-particles]} (F-068, F-059, F-060, F-061), or null without
+     * {@code --screenshot}.
      */
     static ScreenshotRun screenshotRun(String[] args) {
         String folder = null;
         String project = null;
         String game = null;
         String material = null;
+        String particle = null;
         boolean lit = false;
+        boolean particles = false;
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--scene-view-lighting")) {
                 lit = true;
+                continue;
+            }
+            if (args[i].equals("--scene-view-particles")) {
+                particles = true;
                 continue;
             }
             String value = i + 1 < args.length ? args[i + 1] : null;
@@ -109,21 +116,24 @@ public final class EditorMain {
                 case "--project" -> project = required(args[i], value);
                 case "--game" -> game = required(args[i], value);
                 case "--material" -> material = required(args[i], value);
+                case "--particle" -> particle = required(args[i], value);
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
             i++;
         }
-        if (folder == null && project == null && game == null && material == null && !lit) {
+        if (folder == null && project == null && game == null && material == null && particle == null && !lit
+                && !particles) {
             return null;
         }
         if (folder == null || project == null || game == null) {
             throw new IllegalArgumentException("--screenshot needs --project and --game");
         }
-        if (material != null && lit) {
-            throw new IllegalArgumentException("--material and --scene-view-lighting take different pictures; give one");
+        if ((material != null ? 1 : 0) + (particle != null ? 1 : 0) + (lit ? 1 : 0) > 1) {
+            throw new IllegalArgumentException(
+                    "--material, --particle and --scene-view-lighting take different pictures; give one");
         }
         return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game, material,
-                lit);
+                lit, particle, particles);
     }
 
     private static String required(String option, String value) {

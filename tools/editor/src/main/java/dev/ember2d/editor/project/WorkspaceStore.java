@@ -163,6 +163,7 @@ public final class WorkspaceStore {
             JsonValue lit = game.get("sceneViewLighting");
             JsonValue gizmos = game.get("lightGizmos");
             JsonValue layers = game.get("lightingLayers");
+            JsonValue particles = game.get("sceneViewParticles");
             List<String> names = null;
             if (layers != null && layers.isArray()) {
                 names = new ArrayList<>();
@@ -173,7 +174,8 @@ public final class WorkspaceStore {
                 }
             }
             result.put(game.name, new SceneViewLighting(lit != null && lit.isBoolean() && lit.asBoolean(),
-                    gizmos == null || !gizmos.isBoolean() || gizmos.asBoolean(), names));
+                    gizmos == null || !gizmos.isBoolean() || gizmos.asBoolean(), names,
+                    particles != null && particles.isBoolean() && particles.asBoolean()));
         }
         return result;
     }
@@ -290,6 +292,7 @@ public final class WorkspaceStore {
                 JsonValue game = new JsonValue(JsonValue.ValueType.object);
                 game.addChild("sceneViewLighting", new JsonValue(e.getValue().lighting()));
                 game.addChild("lightGizmos", new JsonValue(e.getValue().gizmos()));
+                game.addChild("sceneViewParticles", new JsonValue(e.getValue().particles()));
                 if (e.getValue().layers() != null) {
                     JsonValue layers = new JsonValue(JsonValue.ValueType.array);
                     for (String layer : e.getValue().layers()) {
@@ -349,14 +352,19 @@ public final class WorkspaceStore {
     }
 
     /**
-     * The Scene View's lighting state for one game (F-060): the Lighting and Light gizmos toggles and the lit preview's
-     * render layers, or null for the layers derived from the map and the scene.
+     * The Scene View's toggles for one game: Lighting and Light gizmos and the lit preview's render layers, or null for
+     * the layers derived from the map and the scene (F-060); and Particles (F-061, key {@code sceneViewParticles}).
      */
-    public record SceneViewLighting(boolean lighting, boolean gizmos, List<String> layers) {
-        public static final SceneViewLighting DEFAULTS = new SceneViewLighting(false, true, null);
+    public record SceneViewLighting(boolean lighting, boolean gizmos, List<String> layers, boolean particles) {
+        public static final SceneViewLighting DEFAULTS = new SceneViewLighting(false, true, null, false);
 
         public SceneViewLighting {
             layers = layers == null || layers.isEmpty() ? null : List.copyOf(layers);
+        }
+
+        /** Without the Particles toggle (off). */
+        public SceneViewLighting(boolean lighting, boolean gizmos, List<String> layers) {
+            this(lighting, gizmos, layers, false);
         }
     }
 

@@ -61,7 +61,7 @@ public final class AssetsPanel {
 
     /** Where a file that is not previewed here opens. */
     public enum OpenTarget {
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE
     }
 
     /** Where {@code item} opens, or null when the Asset Preview shows it. */
@@ -72,6 +72,7 @@ public final class AssetsPanel {
             case AUTOTILE -> OpenTarget.AUTOTILE;
             case PREFAB -> OpenTarget.PREFAB;
             case MATERIAL -> OpenTarget.MATERIAL;
+            case PARTICLE -> OpenTarget.PARTICLE;   // F-061: previewed here, edited in a Particle tab
             default -> null;
         };
     }
@@ -424,7 +425,8 @@ public final class AssetsPanel {
             desktop(assetsDir.resolve(item.path()));
         }
         AssetPreviews.Kind kind = AssetPreviews.kindOf(item);
-        if (kind.opensElsewhere() && ImGui.menuItem(openLabel(kind), "", false, exists)) {
+        if ((kind.opensElsewhere() || kind == AssetPreviews.Kind.PARTICLE)
+                && ImGui.menuItem(openLabel(kind), "", false, exists)) {
             host.open(item, openTarget(item));
         }
         ImGui.separator();
@@ -548,6 +550,9 @@ public final class AssetsPanel {
             return;
         }
         ImGui.separator();
+        if (kind == AssetPreviews.Kind.PARTICLE && ImGui.button(openLabel(kind))) {   // F-061
+            host.open(item, openTarget(item));
+        }
         AssetPreview preview = preview();
         if (preview != null) {
             preview.draw(Math.max(1f, ImGui.getContentRegionAvailX()), Math.max(1f, ImGui.getContentRegionAvailY()));
@@ -634,6 +639,7 @@ public final class AssetsPanel {
             case AUTOTILE -> "Open in Autotile tab";
             case PREFAB -> "Show in Prefabs";
             case MATERIAL -> "Open in Material tab";
+            case PARTICLE -> "Edit in Particle tab";
             default -> "Open";
         };
     }

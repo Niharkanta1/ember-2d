@@ -1,0 +1,5 @@
+Particle presets for the Ember2D editor (F-061): sparks.p, smoke.p, dust.p, rain.p and the images
+spark.png, puff.png, speck.png and streak.png.
+
+Made for this repository by assets-src/editor-particles/MakePresets.java (images drawn in code,
+effects saved with libGDX's own ParticleEffect.save). License: CC0 1.0 (public domain dedication).
