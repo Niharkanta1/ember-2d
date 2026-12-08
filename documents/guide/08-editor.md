@@ -945,7 +945,12 @@ manifest …* or *Stopped (exit code N)*.
 - The restart happens in dev runs only. A scene that overrides `onAssetReloaded` and returns true
   for the scene file handles it itself.
 - If a save or the manifest update fails, the game does not start, and Problems says why.
-- Built-in demos play without saving.
+- Built-in demos play without saving. A demo whose scene you edited plays your edits: the editor
+  copies the demo's assets to a temporary folder, writes the edited scene there and runs the game
+  from the copy. The demo's own files do not change. Task Output says *Playing the demo with your
+  unsaved scene edits from a temporary copy of its assets*. Saving does nothing in a demo, so to see
+  a later edit, stop the game and press F5 again. The copy is replaced on the next Play and deleted when the editor
+  exits. Only the open scene's edits are played, not those in other demo tabs (maps, materials).
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 

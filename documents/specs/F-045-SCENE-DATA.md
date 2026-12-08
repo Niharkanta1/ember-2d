@@ -272,7 +272,8 @@ files (F-058).
   (New Map, New Tileset, New Autotile Table, New Animation, Make Clips) are off. A banner says *Built-in demo:
   try anything here; changes are never saved.* Tab titles show *(demo)*, or *(demo, not saved)* once edited.
 - **No prompts:** demo edits never count as unsaved changes, so closing a tab, switching games and exiting do
-  not ask. Play (F5) runs the demo as saved on disk.
+  not ask. Play (F5) runs the demo as saved on disk; with scene edits it runs them from a temporary copy
+  (F-047 amendment, 2026-12-08).
 - **Still read-only:** a map that fails the round-trip gate (F-056) and a file that cannot be parsed.
 - **Tests:** `MapEditorSessionTest.demoMapsCanBeEditedButNeverSaved`, `AutotileDemoTest`,
   `AnimationFilesTest.aDemoAnimationIsEditableButNeverSaved`, `TabStateTest`.

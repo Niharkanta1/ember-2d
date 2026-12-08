@@ -237,3 +237,68 @@ changes when the scene file is not touched.
   4. File › Exit while playing left no game process.
   5. Play on `demo-scene-data` (read-only) ran without saving.
   6. The game was then moved to the Recycle Bin with the editor's own action.
+
+## Amendment: Play runs a demo with its unsaved scene edits (Implemented, 2026-12-08)
+Approved by the developer 2026-12-08 and implemented the same day (see *Implementation notes* at the end).
+Developer report: after moving an entity and changing its Transform in `demo-lighting`, Play showed the old scene.
+Under the F-045 amendment demos are never saved, and Play ran the demo as saved on disk. The developer chose to
+have Play show the edits while the demo's files stay unchanged.
+
+**Behaviour**
+- Play (`F5`) on a built-in `demo-*` game whose scene has edits (the undo history is not at its loaded state):
+  1. the editor copies the demo's `core/assets` folder to a temporary folder
+     (`<system temp>/ember2d-editor-play/<game>/assets`; the previous copy is deleted first);
+  2. writes the edited scene into that copy at the scene file's path, with the scene store's own writer;
+  3. writes a Gradle init script beside it that, only for `:demos:<game>:desktop:run`, sets the game's
+     `ember.assetsDir` system property to the copy (in `doFirst`, so it wins over the game's build script);
+  4. runs `--init-script <script> :demos:<game>:desktop:run`, with the editor link as today (F-051).
+- Without edits, Play on a demo runs it as saved (as now). Generated games are unchanged: Play saves first.
+- The demo's own files, its build script and its launchers are not changed. **No runtime change:** dev runs
+  already read assets from `ember.assetsDir`.
+- Task Output and the log say *Play demo-lighting with your unsaved scene edits (a temporary copy; the demo's
+  files are unchanged)*.
+- The running game watches the copy, so hot reload does not see later edits in the editor; Play again (or
+  Apply to scene through the link) shows them. The copy is deleted on the next Play and when the editor exits.
+- If the scene is not in the demo's manifest (a demo without a scene file), Play runs the demo as saved and
+  Problems says the edits could not be played.
+
+**Non-goals**: unsaved edits in other demo tabs (maps, autotile tables, animations, materials) are not copied;
+Android play; any change to generated games.
+
+**API sketch (editor only)**
+```java
+// tools/editor, dev.ember2d.editor.play
+public final class DemoPlayCopy {
+    /** Copies assets, writes the scene and the init script; returns what to run. */
+    public static Prepared prepare(Path tempRoot, ProjectInspector.GameProject game, Path sceneFile,
+            EcsSceneDocument edited, EcsSceneDocumentStore store) throws IOException;
+    public record Prepared(Path assetsDir, Path initScript) { }
+    static String initScript(String gameName, Path assetsDir);      // the Gradle text
+    public static void delete(Path tempRoot, String gameName);       // next Play, editor exit
+}
+// GradleTaskRunner
+public void runDesktop(Inspection project, GameProject game, Map<String, String> environment, Path initScript);
+```
+
+**Tests**: `DemoPlayCopyTest` (the copy has every asset, the edited scene is written there and the demo's file is
+unchanged, the init script names only that task and the copy's folder, a second prepare replaces the first,
+delete); `GradleTaskRunnerTest` (arguments with `--init-script`); `PlayFlowTest` (a demo with edits takes the copy
+path, without edits it does not). Checked in this session: a real Gradle run of `demo-lighting` with the init script
+whose log shows assets read from the copy and the moved entity's position. Manual (not run): Play from the editor
+UI and see the moved entity.
+
+**Implementation notes (2026-12-08)**
+- `DemoPlayCopy` (`dev.ember2d.editor.play`) as sketched, plus `defaultTempRoot()` and `inManifest(manifest,
+  sceneFile)`. Game names are checked (no path separators, no `..`) before any folder is deleted; links in the
+  assets folder are not copied.
+- `GradleTaskRunner.runDesktop(project, game, environment, initScript)`; the older overloads pass no script.
+- The decision lives in `EditorApplication.prepareDemoEdits()`, called by Play before `PlayFlow.play`;
+  `PlayFlow` is unchanged, so `PlayFlowTest` gained no test (deviation from *Tests* above).
+- Task Output says *Playing the demo with your unsaved scene edits from a temporary copy of its assets; the demo's
+  own files are unchanged.* A failure appears in Problems as *Play: the scene edits could not be played ...*
+  and the demo runs as saved. The hint beside Play reads *F5 runs the demo with your edits (not saved)* once the
+  demo is edited.
+- Checked in this session: a real `:demos:demo-lighting:desktop:run` with the init script and a copy whose
+  ambient colour was changed to red. The game process had `-Dember.assetsDir=<temp>/ember2d-editor-play/
+  demo-lighting/assets` and its screenshot showed the red ambient; the demo's scene file was unchanged.
+  (The check changed the ambient colour rather than an entity's position: it is easier to see in a screenshot.)
