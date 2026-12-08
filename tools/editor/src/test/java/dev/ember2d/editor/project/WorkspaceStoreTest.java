@@ -40,6 +40,36 @@ class WorkspaceStoreTest {
     }
 
     @Test
+    void sceneViewLightingRoundTripsPerGameAndIsKeptByOtherChanges() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        Path game = tempDirectory.resolve("demos/demo-lighting");
+        Path other = tempDirectory.resolve("demos/other");
+        WorkspaceStore.SceneViewLighting lit = new WorkspaceStore.SceneViewLighting(true, false,
+                List.of("world", "lighting", "overlay"));
+        store.save(WorkspaceStore.WorkspaceState.empty().withSceneViewLighting(game, lit)
+                .withSceneViewLighting(other, new WorkspaceStore.SceneViewLighting(false, true, List.of()))
+                .withTiledPath("tiled"));
+        WorkspaceStore.WorkspaceState loaded = store.load();
+        assertThat(loaded.sceneViewLighting(game)).isEqualTo(lit);
+        assertThat(loaded.sceneViewLighting(other).layers()).isNull();   // empty = the derived layers
+        assertThat(loaded.sceneViewLighting(tempDirectory.resolve("none")))
+                .isEqualTo(WorkspaceStore.SceneViewLighting.DEFAULTS);
+        assertThat(loaded.withUi(WorkspaceStore.UiSettings.DEFAULTS.withScale(125)).addRecent(tempDirectory)
+                .withTiledPath(null).sceneViewLighting(game)).isEqualTo(lit);
+        assertThat(Files.readString(store.file())).contains("\"sceneViewLighting\"", "\"lightGizmos\"",
+                "\"lightingLayers\"");
+
+        Files.writeString(store.file(), """
+                { "schemaVersion": 1, "recentProjects": [],
+                  "sceneViewLighting": { "g": { "sceneViewLighting": "yes", "lightGizmos": 3,
+                                                "lightingLayers": [ "world", 4, "" ] }, "h": 5 } }""");
+        WorkspaceStore.WorkspaceState odd = store.load();
+        assertThat(odd.sceneViewLighting()).containsOnlyKeys("g");
+        assertThat(odd.sceneViewLighting().get("g"))
+                .isEqualTo(new WorkspaceStore.SceneViewLighting(false, true, List.of("world")));
+    }
+
+    @Test
     void missingFileLoadsAnEmptyWorkspace() throws IOException {
         WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
 

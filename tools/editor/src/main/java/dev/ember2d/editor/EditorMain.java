@@ -43,7 +43,7 @@ public final class EditorMain {
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name> "
-                    + "[--material <id>]]");
+                    + "[--material <id> | --scene-view-lighting]]");
             System.exit(2);
             return;
         }
@@ -89,15 +89,20 @@ public final class EditorMain {
     }
 
     /**
-     * {@code --screenshot <folder> --project <repo> --game <name> [--material <id>]} (F-068, F-059), or null without
-     * {@code --screenshot}.
+     * {@code --screenshot <folder> --project <repo> --game <name> [--material <id> | --scene-view-lighting]} (F-068,
+     * F-059, F-060), or null without {@code --screenshot}.
      */
     static ScreenshotRun screenshotRun(String[] args) {
         String folder = null;
         String project = null;
         String game = null;
         String material = null;
+        boolean lit = false;
         for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--scene-view-lighting")) {
+                lit = true;
+                continue;
+            }
             String value = i + 1 < args.length ? args[i + 1] : null;
             switch (args[i]) {
                 case "--screenshot" -> folder = required(args[i], value);
@@ -108,13 +113,17 @@ public final class EditorMain {
             }
             i++;
         }
-        if (folder == null && project == null && game == null && material == null) {
+        if (folder == null && project == null && game == null && material == null && !lit) {
             return null;
         }
         if (folder == null || project == null || game == null) {
             throw new IllegalArgumentException("--screenshot needs --project and --game");
         }
-        return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game, material);
+        if (material != null && lit) {
+            throw new IllegalArgumentException("--material and --scene-view-lighting take different pictures; give one");
+        }
+        return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game, material,
+                lit);
     }
 
     private static String required(String option, String value) {

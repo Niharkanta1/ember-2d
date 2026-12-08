@@ -18,14 +18,21 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember2d.assets.FolderAssets;
 import dev.ember2d.core.Time;
 import dev.ember2d.editor.project.PreviewResolution;
 import dev.ember2d.editor.scene.ComponentSchemaDocument;
 import dev.ember2d.editor.scene.EcsSceneDocument;
+import dev.ember2d.editor.lighting.LightGizmos;
+import dev.ember2d.editor.lighting.LightingProblem;
+import dev.ember2d.editor.lighting.LightingValidation;
+import dev.ember2d.editor.lighting.LightingPreview;
+import dev.ember2d.editor.lighting.LightingWorld;
 import dev.ember2d.editor.scene.ScenePicker;
 import dev.ember2d.editor.scene.SceneSettingsDocument;
 import dev.ember2d.editor.ui.Theme;
+import dev.ember2d.light.LightType;
 import dev.ember2d.render.MaterialLibrary;
 import dev.ember2d.tilemap.TileMap;
 import dev.ember2d.tilemap.TileMapRenderer;
@@ -66,6 +73,13 @@ public final class SceneViewPanel implements Disposable {
 
         /** The user changed the preview resolution; the editor remembers it for the game. */
         void resolutionChanged(PreviewResolution resolution);
+
+        /**
+         * F-060: a gizmo drag or an Add button changed the document; same {@code mergeKey} = one undo step (null:
+         * its own step). Read-only previews never call it.
+         */
+        default void edit(EcsSceneDocument updated, String label, String mergeKey) {
+        }
     }
 
     private static final float MARKER_PIXELS = 14f;
@@ -76,12 +90,29 @@ public final class SceneViewPanel implements Disposable {
     private static final int COLOR_SELECTION = color(0.94f, 0.48f, 0.23f, 1f);
     private static final int COLOR_TEXT = color(1f, 1f, 1f, 0.85f);
     private static final Time STILL = new StillTime();
+    private static final int COLOR_OCCLUDER = color(0.45f, 0.85f, 1f, 0.9f);
+    private static final int COLOR_LIGHT_OFF = color(0.6f, 0.6f, 0.6f, 0.6f);
+    private static final float HANDLE_PIXELS = 5f;
+    /** Home waits until the panel is at least this big, so a first frame before docking does not set the zoom. */
+    private static final float MIN_HOME_PIXELS = 32f;
+    /** The Add actions' tooltip when the game's schema has no Light or LightOccluder. */
+    public static final String NOT_SET_UP = "Lighting is not set up in this game: register LightingKit (see the "
+            + "lighting chapter)";
+    /** The component the Add buttons need registered (LightingKit). */
+    private static final List<String> LIGHT_COMPONENTS = List.of("Light", "LightOccluder");
 
     private final SceneViewCamera camera = new SceneViewCamera();
     private final ImBoolean showFrame = new ImBoolean(true);
     private final ImBoolean showBounds = new ImBoolean(true);
     private final ImBoolean showGrid = new ImBoolean(false);
     private final ImBoolean showMarkers = new ImBoolean(true);
+    // F-060: the lit preview
+    private final ImBoolean lightingOn = new ImBoolean(false);
+    private final ImBoolean lightShadows = new ImBoolean(true);
+    private final ImBoolean showNormals = new ImBoolean(false);
+    private final ImBoolean lightGizmos = new ImBoolean(true);
+    private final LightingPreview lightingPreview = new LightingPreview();
+    private List<String> lightingLayers;   // null: the derived layers
     private final int[] resolutionInput = new int[2];
     private final ImFloat ppuInput = new ImFloat();
     private final GlyphLayout layout = new GlyphLayout();
@@ -125,6 +156,12 @@ public final class SceneViewPanel implements Disposable {
     private String dragId;
     private final Vector2 dragStartWorld = new Vector2();
     private final Vector2 dragStartPosition = new Vector2();
+    // F-060 gizmos: rebuilt from the document when it changes; the handle being dragged
+    private Object gizmoKey;
+    private LightGizmos.Gizmos gizmos = LightGizmos.Gizmos.NONE;
+    private LightGizmos.HandlePoint gizmoDrag;
+    // F-060: the Lighting panel's checks after the last lit frame
+    private List<LightingProblem> lightingFindings = List.of();
 
     /** Starts previewing a game's scene; frees what the previous game loaded. */
     public void open(Path gameAssetsDir, PreviewResolution previewResolution) {
@@ -149,6 +186,10 @@ public final class SceneViewPanel implements Disposable {
         loadedIds = null;
         stopped = null;
         dragId = null;
+        lightingFindings = List.of();
+        gizmoDrag = null;
+        gizmoKey = null;
+        gizmos = LightGizmos.Gizmos.NONE;
         drawnKey = null;
     }
 
@@ -186,6 +227,17 @@ public final class SceneViewPanel implements Disposable {
         if (stopped != null) {
             all.add("Scene View: preview stopped: " + stopped);
         }
+        if (lightingOn.get()) {
+            if (lightingPreview.failure() != null) {
+                all.add("Scene View: Lighting is off: " + lightingPreview.failure());
+            }
+            for (String problem : lightingPreview.problems()) {
+                all.add("Scene View lighting: " + problem);
+            }
+            for (LightingProblem finding : lightingFindings) {
+                all.add("Lighting: " + finding.message());
+            }
+        }
         return all;
     }
 
@@ -196,20 +248,21 @@ public final class SceneViewPanel implements Disposable {
             ImGui.textDisabled("No ECS World open.");
             return;
         }
-        drawToolbar(document, host);
+        drawToolbar(document, schema, readOnly, host);
         if (stopped != null) {
             Theme.error("Preview stopped: " + stopped + " - Refresh");
             return;
         }
         rebuildItems(document, schema);
+        updateGizmos(document, schema);
         float width = Math.max(1f, ImGui.getContentRegionAvailX());
         float height = Math.max(1f, ImGui.getContentRegionAvailY());
         camera.resize(width, height);
         try {
             ensureGl();
             reloadAssetsIfNeeded(document.settings());
-            if (homePending) {
-                home(document.settings());
+            if (homePending && width >= MIN_HOME_PIXELS && height >= MIN_HOME_PIXELS) {
+                home(document.settings());   // not on a panel the dock layout has not sized yet (F-060 GL check)
                 homePending = false;
             }
             renderIfNeeded((int) width, (int) height);
@@ -233,7 +286,7 @@ public final class SceneViewPanel implements Disposable {
         handleInput(originX, originY, hovered, active, document, selectedId, readOnly, host);
     }
 
-    private void drawToolbar(EcsSceneDocument document, Host host) {
+    private void drawToolbar(EcsSceneDocument document, ComponentSchemaDocument schema, boolean readOnly, Host host) {
         ImGui.checkbox("Frame", showFrame);
         ImGui.setItemTooltip("The game camera's view at the scene camera start (virtual resolution x zoom)");
         ImGui.sameLine();
@@ -242,6 +295,50 @@ public final class SceneViewPanel implements Disposable {
         ImGui.checkbox("Grid", showGrid);
         ImGui.sameLine();
         ImGui.checkbox("Markers", showMarkers);
+        ImGui.sameLine();
+        if (ImGui.checkbox("Lighting", lightingOn)) {
+            drawnKey = null;
+        }
+        ImGui.setItemTooltip("Draw the scene through the game's lighting: ambient, lights, shadows, normal maps (F-060)");
+        if (lightingOn.get()) {
+            ImGui.sameLine();
+            if (ImGui.checkbox("Shadows", lightShadows)) {
+                drawnKey = null;
+            }
+            ImGui.setItemTooltip("Preview only: off draws every light without shadows");
+            ImGui.sameLine();
+            if (ImGui.checkbox("Normals", showNormals)) {
+                drawnKey = null;
+            }
+            ImGui.setItemTooltip("Draw each texture's normal map instead of the picture, to check alignment");
+        }
+        ImGui.sameLine();
+        ImGui.checkbox("Light gizmos", lightGizmos);
+        ImGui.setItemTooltip("Light radii and cones and occluder outlines; drag the handles of the selected entity "
+                + "(Ctrl snaps)");
+        if (!readOnly) {
+            boolean registered = hasLightComponents(schema);
+            ImGui.sameLine();
+            ImGui.beginDisabled(!registered);
+            if (ImGui.smallButton("+ Light")) {
+                Vector2 c = viewCentre();
+                LightGizmos.Added added = LightGizmos.addLight(document, c.x, c.y);
+                host.edit(added.document(), "Add Light", null);
+                host.select(added.entityId());
+            }
+            ImGui.setItemTooltip(registered ? "Add an entity with a point light at the view centre"
+                    : NOT_SET_UP);
+            ImGui.sameLine();
+            if (ImGui.smallButton("+ Occluder")) {
+                Vector2 c = viewCentre();
+                LightGizmos.Added added = LightGizmos.addOccluder(document, c.x, c.y);
+                host.edit(added.document(), "Add Occluder", null);
+                host.select(added.entityId());
+            }
+            ImGui.setItemTooltip(registered ? "Add an entity with a 1x1 box occluder at the view centre"
+                    : NOT_SET_UP);
+            ImGui.endDisabled();
+        }
         ImGui.sameLine();
         if (ImGui.smallButton("Home")) {
             homePending = true;
@@ -280,6 +377,9 @@ public final class SceneViewPanel implements Disposable {
         if (problemCount > 0) {
             ImGui.sameLine();
             Theme.warning(problemCount + " asset problem(s), see Problems");
+        }
+        if (lightingOn.get() && lightingPreview.failure() != null) {
+            Theme.warning("Lighting is off: " + lightingPreview.failure());
         }
     }
 
@@ -488,7 +588,7 @@ public final class SceneViewPanel implements Disposable {
         return TileMapRenderer.DEFAULT_LAYER;
     }
 
-    private record DrawKey(float x, float y, float upp, int width, int height, Object items, int assets) {
+    private record DrawKey(float x, float y, float upp, int width, int height, Object items, int assets, Object lit) {
     }
 
     private void renderIfNeeded(int width, int height) {
@@ -499,7 +599,8 @@ public final class SceneViewPanel implements Disposable {
             frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
             drawnKey = null;
         }
-        DrawKey key = new DrawKey(camera.x(), camera.y(), camera.unitsPerPixel(), width, height, items, assetsVersion);
+        DrawKey key = new DrawKey(camera.x(), camera.y(), camera.unitsPerPixel(), width, height, items, assetsVersion,
+                lightingOn.get() ? List.of(options(), lightingLayers()) : null);
         if (key.equals(drawnKey)) {
             return;
         }
@@ -547,7 +648,143 @@ public final class SceneViewPanel implements Disposable {
         }
         all.addAll(drawn);   // drawn entities are above markers
         targets = List.copyOf(all);
+        if (lightingOn.get() && assets != null) {
+            renderLit(layers);   // over the plain picture, which gave the click targets
+        }
         drawnKey = key;
+    }
+
+    /** The lit picture (F-060): the runtime's sprite, map, text and lighting renderers over the preview world. */
+    private void renderLit(List<String> plainLayers) {
+        LightingPreview.Options options = options();
+        List<String> layers = lightingLayers == null ? plainLayers : lightingLayers;
+        EcsSceneDocument document = builtDocument;
+        ComponentSchemaDocument schema = builtSchema;
+        Set<String> listed = listedIds();
+        lightingPreview.prepare(List.of(document, schema == null ? "" : schema, assetsVersion, options, layers,
+                        resolution.pixelsPerUnit()),
+                () -> LightingWorld.build(document, id -> schema == null ? Map.of() : schema.prefabComponents(id),
+                        id -> listed == null || listed.contains(id)),
+                options, layers, assets, map, glCamera, resolution.pixelsPerUnit(), materials);
+        if (parallax != null) {
+            float zoom = document.settings().zoom() == null ? 1f : document.settings().zoom();
+            parallax.apply((resolution.worldWidth(zoom) - camera.viewWidth()) / 2f,
+                    (resolution.worldHeight(zoom) - camera.viewHeight()) / 2f, resolution.pixelsPerUnit());
+        }
+        try {
+            lightingPreview.render(frameBuffer);
+        } finally {
+            if (parallax != null) {
+                parallax.restore();
+            }
+        }
+        lightingFindings = findings(document, layers);
+    }
+
+    /** The validation of the lit world just drawn (empty when it failed). */
+    private List<LightingProblem> findings(EcsSceneDocument document, List<String> layers) {
+        if (lightingPreview.failure() != null || lightingPreview.world() == null
+                || lightingPreview.settings() == null) {
+            return List.of();
+        }
+        Map<String, String> names = new HashMap<>();
+        for (EcsSceneDocument.EntityDocument entity : document.entities()) {
+            names.put(entity.id(), entity.name());
+        }
+        return LightingValidation.check(lightingPreview.world(), names, map == null ? null : map.bounds(new Rectangle()),
+                LightingValidation.tileOccluderLayers(map), lightingPreview.settings(),
+                lightingPreview.texturesWithoutNormals(), layers, lightingPreview.stats());
+    }
+
+    /** The Lighting panel's checks after the last lit frame (empty with Lighting off). */
+    public List<LightingProblem> lightingFindings() {
+        return lightingOn.get() ? lightingFindings : List.of();
+    }
+
+    /** Whether the lit preview uses the layers derived from the map and the scene. */
+    public boolean lightingLayersDerived() {
+        return lightingLayers == null;
+    }
+
+    /** Whether the game registers Light and LightOccluder (the Add actions need them); unknown schema: no. */
+    public static boolean hasLightComponents(ComponentSchemaDocument schema) {
+        return schema != null && LIGHT_COMPONENTS.stream().allMatch(name -> schema.component(name).isPresent());
+    }
+
+    /** The world point at the centre of the view (where the Add actions put new entities). */
+    public Vector2 viewCentre() {
+        return camera.screenToWorld(camera.width() / 2f, camera.height() / 2f);
+    }
+
+    /** F-060: the gizmo shapes, rebuilt when the document or schema changed and the gizmos are on. */
+    private void updateGizmos(EcsSceneDocument document, ComponentSchemaDocument schema) {
+        if (!lightGizmos.get()) {
+            return;
+        }
+        Object key = List.of(document, schema == null ? "" : schema);
+        if (key.equals(gizmoKey)) {
+            return;
+        }
+        gizmoKey = key;
+        try {
+            Set<String> listed = listedIds();
+            gizmos = LightGizmos.of(LightingWorld.build(document,
+                    id -> schema == null ? Map.of() : schema.prefabComponents(id),
+                    id -> listed == null || listed.contains(id)));
+        } catch (RuntimeException e) {
+            gizmos = LightGizmos.Gizmos.NONE;   // the lit preview reports what is wrong
+        }
+    }
+
+    /** The current gizmo shapes (for tests and the Lighting panel). */
+    public LightGizmos.Gizmos gizmos() {
+        return gizmos;
+    }
+
+    private LightingPreview.Options options() {
+        return new LightingPreview.Options(lightShadows.get(), showNormals.get());
+    }
+
+    // ---- F-060 accessors for the Lighting panel and the workspace ----
+
+    /** The lit preview (stats, problems, failure). */
+    public LightingPreview lighting() {
+        return lightingPreview;
+    }
+
+    public boolean lightingOn() {
+        return lightingOn.get();
+    }
+
+    public void setLightingOn(boolean on) {
+        if (lightingOn.get() != on) {
+            lightingOn.set(on);
+            drawnKey = null;
+        }
+    }
+
+    public boolean lightGizmos() {
+        return lightGizmos.get();
+    }
+
+    public void setLightGizmos(boolean on) {
+        lightGizmos.set(on);
+    }
+
+    /** The render layers the lit preview uses: the panel's own list, or the derived one (decision 3A). */
+    public List<String> lightingLayers() {
+        return lightingLayers == null ? layerNames() : lightingLayers;
+    }
+
+    /** The layers derived from the map and the scene (the default list). */
+    public List<String> derivedLayers() {
+        return layerNames();
+    }
+
+    /** Sets the lit preview's layers; null goes back to the derived list. */
+    public void setLightingLayers(List<String> layers) {
+        lightingLayers = layers == null || layers.isEmpty() ? null : List.copyOf(layers);
+        drawnKey = null;
     }
 
     private void drawSprites(String layer, List<ScenePicker.Target> drawn) {
@@ -779,6 +1016,9 @@ public final class SceneViewPanel implements Disposable {
                 draw.addText(sx + r + 2f, sy - ImGui.getTextLineHeight(), COLOR_TEXT, item.name());
             }
         }
+        if (lightGizmos.get()) {
+            drawGizmos(draw, originX, originY, selectedId);
+        }
         if (selectedId != null) {
             for (ScenePicker.Target target : targets) {
                 if (target.entityId().equals(selectedId)) {
@@ -787,6 +1027,92 @@ public final class SceneViewPanel implements Disposable {
                             2f);
                 }
             }
+        }
+    }
+
+    /** Light radii, spot cones (inner dashed), occluder outlines; the selected entity's handles. */
+    private void drawGizmos(ImDrawList draw, float originX, float originY, String selectedId) {
+        float px = 1f / camera.unitsPerPixel();
+        for (LightGizmos.LightGizmo l : gizmos.lights()) {
+            boolean selected = l.entityId().equals(selectedId);
+            int c = !l.enabled() ? COLOR_LIGHT_OFF : color(l.color().r, l.color().g, l.color().b, selected ? 1f : 0.7f);
+            float thickness = selected ? 2f : 1f;
+            Vector2 p = camera.worldToScreen(l.x(), l.y());
+            float sx = originX + p.x;
+            float sy = originY + p.y;
+            draw.addCircleFilled(sx, sy, Math.max(2f, l.sourceRadius() * px), c);
+            if (l.type() == LightType.SPOT) {
+                cone(draw, originX, originY, l, l.outerAngle(), c, thickness, false);
+                cone(draw, originX, originY, l, l.innerAngle(), c, 1f, true);
+            } else {
+                draw.addCircle(sx, sy, l.radius() * px, c, 64, thickness);
+            }
+        }
+        for (LightGizmos.OccluderGizmo o : gizmos.occluders()) {
+            int c = o.enabled() ? COLOR_OCCLUDER : COLOR_LIGHT_OFF;
+            float thickness = o.entityId().equals(selectedId) ? 2.5f : 1.5f;
+            float[] v = o.outline();
+            int n = v.length / 2;
+            for (int i = 0; i + 1 < n || (o.closed() && i < n && n > 2); i++) {
+                int j = (i + 1) % n;
+                Vector2 a = camera.worldToScreen(v[i * 2], v[i * 2 + 1]);
+                Vector2 b = camera.worldToScreen(v[j * 2], v[j * 2 + 1]);
+                draw.addLine(originX + a.x, originY + a.y, originX + b.x, originY + b.y, c, thickness);
+            }
+        }
+        if (selectedId != null) {
+            for (LightGizmos.HandlePoint h : LightGizmos.handles(gizmos, selectedId)) {
+                Vector2 p = camera.worldToScreen(h.x(), h.y());
+                float sx = originX + p.x;
+                float sy = originY + p.y;
+                boolean active = gizmoDrag != null && gizmoDrag.handle() == h.handle();
+                draw.addRectFilled(sx - HANDLE_PIXELS, sy - HANDLE_PIXELS, sx + HANDLE_PIXELS, sy + HANDLE_PIXELS,
+                        active ? COLOR_TEXT : COLOR_SELECTION);
+                draw.addRect(sx - HANDLE_PIXELS, sy - HANDLE_PIXELS, sx + HANDLE_PIXELS, sy + HANDLE_PIXELS,
+                        color(0f, 0f, 0f, 0.8f));
+            }
+        }
+    }
+
+    /** A spotlight cone of half angle {@code half}: two edges and the arc, dashed for the inner one. */
+    private void cone(ImDrawList draw, float originX, float originY, LightGizmos.LightGizmo l, float half, int c,
+            float thickness, boolean dashed) {
+        int steps = 24;
+        Vector2 centre = camera.worldToScreen(l.x(), l.y());
+        float cx = originX + centre.x;
+        float cy = originY + centre.y;
+        float prevX = 0f;
+        float prevY = 0f;
+        for (int i = 0; i <= steps; i++) {
+            float a = l.direction() - half + 2f * half * i / steps;
+            Vector2 p = camera.worldToScreen(l.x() + com.badlogic.gdx.math.MathUtils.cosDeg(a) * l.radius(),
+                    l.y() + com.badlogic.gdx.math.MathUtils.sinDeg(a) * l.radius());
+            float x = originX + p.x;
+            float y = originY + p.y;
+            if (i == 0 || i == steps) {
+                segment(draw, cx, cy, x, y, c, thickness, dashed);
+            }
+            if (i > 0 && (!dashed || i % 2 == 0)) {
+                draw.addLine(prevX, prevY, x, y, c, thickness);
+            }
+            prevX = x;
+            prevY = y;
+        }
+    }
+
+    private static void segment(ImDrawList draw, float x0, float y0, float x1, float y1, int c, float thickness,
+            boolean dashed) {
+        if (!dashed) {
+            draw.addLine(x0, y0, x1, y1, c, thickness);
+            return;
+        }
+        float length = (float) Math.hypot(x1 - x0, y1 - y0);
+        int dashes = Math.max(1, (int) (length / 8f));
+        for (int i = 0; i < dashes; i += 2) {
+            float t0 = (float) i / dashes;
+            float t1 = Math.min(1f, (float) (i + 1) / dashes);
+            draw.addLine(x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0, x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1, c,
+                    thickness);
         }
     }
 
@@ -808,7 +1134,18 @@ public final class SceneViewPanel implements Disposable {
         if (active && (ImGui.isMouseDown(2) || (space && ImGui.isMouseDown(0)))) {
             camera.pan(io.getMouseDeltaX(), io.getMouseDeltaY());
         }
-        if (hovered && !space && ImGui.isMouseClicked(0)) {
+        if (hovered && !space && ImGui.isMouseClicked(0) && !readOnly && lightGizmos.get() && selectedId != null) {
+            Vector2 world = camera.screenToWorld(mx, my);
+            gizmoDrag = LightGizmos.hit(LightGizmos.handles(gizmos, selectedId), world.x, world.y,
+                    (HANDLE_PIXELS + 2f) * camera.unitsPerPixel());
+        }
+        if (gizmoDrag != null) {
+            if (!ImGui.isMouseDown(0) || space) {
+                gizmoDrag = null;
+            } else if (ImGui.isMouseDragging(0, 1f)) {
+                dragGizmo(document, camera.screenToWorld(mx, my), io.getKeyCtrl(), host);
+            }
+        } else if (hovered && !space && ImGui.isMouseClicked(0)) {
             Vector2 world = camera.screenToWorld(mx, my);
             String picked = ScenePicker.pick(targets, world.x, world.y);
             host.select(picked);
@@ -852,6 +1189,25 @@ public final class SceneViewPanel implements Disposable {
         }
     }
 
+    /** One frame of a handle drag: the fields it sets, as one undo step per entity and handle. */
+    private void dragGizmo(EcsSceneDocument document, Vector2 world, boolean snap, Host host) {
+        Map<String, JsonValue> fields = LightGizmos.drag(gizmos, gizmoDrag, world.x, world.y, snap);
+        if (fields.isEmpty() || document.entity(gizmoDrag.entityId()) == null) {
+            return;
+        }
+        String component = LightGizmos.component(gizmoDrag.handle());
+        try {
+            EcsSceneDocument updated = LightGizmos.withFields(document, gizmoDrag.entityId(), component, fields);
+            String before = document.entity(gizmoDrag.entityId()).components().get(component);
+            String after = updated.entity(gizmoDrag.entityId()).components().get(component);
+            if (!after.equals(before)) {
+                host.edit(updated, "Edit " + component, "gizmo:" + gizmoDrag.entityId() + ":" + gizmoDrag.handle());
+            }
+        } catch (IllegalArgumentException e) {
+            gizmoDrag = null;   // the entity changed under the drag
+        }
+    }
+
     private void disposeAssets() {
         if (parallax != null) {
             parallax.restore();
@@ -860,6 +1216,7 @@ public final class SceneViewPanel implements Disposable {
         mapRenderer = null;
         map = null;
         renderer = null;
+        lightingPreview.reset();
         regions.clear();
         failedIds.clear();
         assetProblems = List.of();
@@ -882,6 +1239,7 @@ public final class SceneViewPanel implements Disposable {
     @Override
     public void dispose() {
         close();
+        lightingPreview.dispose();
         if (frameBuffer != null) {
             frameBuffer.dispose();
             frameBuffer = null;

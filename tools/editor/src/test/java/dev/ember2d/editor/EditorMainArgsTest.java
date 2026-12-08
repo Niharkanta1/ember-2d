@@ -39,4 +39,15 @@ class EditorMainArgsTest {
         assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--material", "material.glow"}))
                 .hasMessageContaining("--project and --game");
     }
+
+    @Test
+    void sceneViewLightingRunTakesOneLitPicture() {
+        ScreenshotRun run = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
+                "--scene-view-lighting", "--game", "demo-lighting"});
+        assertThat(run.sceneViewLighting()).isTrue();
+        assertThat(run.material()).isNull();
+        assertThat(run.shots()).singleElement().extracting(ScreenshotRun.Shot::file).isEqualTo("scene-view-lit.png");
+        assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".",
+                "--game", "g", "--material", "m", "--scene-view-lighting"})).hasMessageContaining("give one");
+    }
 }

@@ -9,7 +9,8 @@ import java.util.Objects;
  * {@code EditorMain --screenshot} (F-068): opens a game, then writes one picture per theme and scale, each after the
  * editor drew a few frames with it, and exits. Settings and the dock layout are not read or written. With
  * {@code --material <id>} (F-059) it opens that material's tab, holds its preview at {@code u_time} 1 s and writes one
- * picture, {@code material-<id>.png}.
+ * picture, {@code material-<id>.png}. With {@code --scene-view-lighting} (F-060) it turns on the Scene View's lighting
+ * preview and writes one picture, {@code scene-view-lit.png}.
  */
 public final class ScreenshotRun {
 
@@ -29,23 +30,43 @@ public final class ScreenshotRun {
     private final Path project;
     private final String game;
     private final String material;
+    private final boolean sceneViewLighting;
     private final List<Shot> shots;
     private int index;
     private int frames;
 
     public ScreenshotRun(Path folder, Path project, String game) {
-        this(folder, project, game, null);
+        this(folder, project, game, null, false);
     }
 
     /** {@code material}: a material ID to capture in its tab, or null for the look pictures. */
     public ScreenshotRun(Path folder, Path project, String game, String material) {
+        this(folder, project, game, material, false);
+    }
+
+    /**
+     * {@code material}: a material ID to capture in its tab, or null; {@code sceneViewLighting}: one picture of the
+     * editor with the Scene View lit (F-060). Without either, the look pictures.
+     */
+    public ScreenshotRun(Path folder, Path project, String game, String material, boolean sceneViewLighting) {
         this.folder = Objects.requireNonNull(folder, "folder");
         this.project = Objects.requireNonNull(project, "project");
         this.game = Objects.requireNonNull(game, "game");
         this.material = material;
-        this.shots = material == null ? SHOTS
-                : List.of(new Shot("material-" + material.replaceAll("[^A-Za-z0-9_.-]", "_") + ".png",
-                        Theme.Kind.DARK, 100));
+        this.sceneViewLighting = sceneViewLighting;
+        if (material != null) {
+            this.shots = List.of(new Shot("material-" + material.replaceAll("[^A-Za-z0-9_.-]", "_") + ".png",
+                    Theme.Kind.DARK, 100));
+        } else if (sceneViewLighting) {
+            this.shots = List.of(new Shot("scene-view-lit.png", Theme.Kind.DARK, 100));
+        } else {
+            this.shots = SHOTS;
+        }
+    }
+
+    /** Whether the Scene View's lighting preview is turned on for the picture (F-060). */
+    public boolean sceneViewLighting() {
+        return sceneViewLighting;
     }
 
     /** The material to capture, or null. */

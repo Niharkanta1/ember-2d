@@ -49,6 +49,10 @@ import dev.ember2d.editor.scene.EcsSceneDocumentStore;
 import dev.ember2d.editor.scene.EntityFilter;
 import dev.ember2d.editor.scene.SceneHistory;
 import dev.ember2d.editor.scene.SceneSettingsDocument;
+import dev.ember2d.editor.lighting.LightGizmos;
+import dev.ember2d.editor.lighting.LightingPanel;
+import dev.ember2d.editor.lighting.LightingPreview;
+import dev.ember2d.editor.lighting.SceneLightingSection;
 import dev.ember2d.editor.scene.TypedFieldEditor;
 import dev.ember2d.editor.scene.TypedFieldsPanel;
 import dev.ember2d.editor.sceneview.MapLayers;
@@ -104,6 +108,7 @@ public final class EditorApplication implements ApplicationListener {
     private static final String ASSETS_WINDOW = "###Assets";
     private static final String ASSET_PREVIEW_WINDOW = "###Asset Preview";
     private static final String HEALTH_WINDOW_ID = "###ProjectHealth";
+    private static final String LIGHTING_WINDOW_ID = "###Lighting";
     private static final String SCENE_WINDOW = "###Scene";
     private static final String INSPECTOR_WINDOW = "###Inspector";
     private static final String TASK_OUTPUT_WINDOW = "###Task Output";
@@ -172,6 +177,7 @@ public final class EditorApplication implements ApplicationListener {
     private final ImBoolean sceneOpen = new ImBoolean(true);
     private final ImBoolean sceneViewOpen = new ImBoolean(true);
     private final SceneViewPanel sceneView = new SceneViewPanel();
+    private final SceneLightingSection sceneLightingSection = new SceneLightingSection();   // F-060
     private final SceneViewPanel.Host sceneViewHost = new SceneViewPanel.Host() {
         @Override
         public void select(String entityId) {
@@ -202,6 +208,19 @@ public final class EditorApplication implements ApplicationListener {
                         "position:" + entityId);
             } catch (IllegalArgumentException e) {
                 sceneProblem = e.getMessage();
+            }
+        }
+
+        @Override
+        public void edit(EcsSceneDocument updated, String label, String mergeKey) {
+            leaveLive();
+            applyEdit(updated, label, mergeKey);
+            // F-060: a gizmo drag changed a component; the Inspector's JSON shows the new values
+            EcsSceneDocument.EntityDocument entity = selectedEntityId == null ? null
+                    : sceneDocument.entity(selectedEntityId);
+            if (entity != null && selectedComponentType != null
+                    && entity.components().containsKey(selectedComponentType)) {
+                selectComponent(selectedComponentType);
             }
         }
 
@@ -239,6 +258,10 @@ public final class EditorApplication implements ApplicationListener {
     private String assetDropProblem;
     // ---- F-055: references and Project Health ----
     private final ImBoolean healthOpen = new ImBoolean(true);
+    // F-060: the Lighting panel and the Scene View's lighting state last written to workspace.json
+    private final ImBoolean lightingPanelOpen = new ImBoolean(true);
+    private final LightingPanel lightingPanel = new LightingPanel();
+    private WorkspaceStore.SceneViewLighting savedSceneViewLighting;
     private ProjectHealthPanel health;
     private int lastDirtyDocuments;
     private final ProjectHealthPanel.Host healthHost = new ProjectHealthPanel.Host() {
@@ -588,6 +611,9 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         openEcsWorld(game);
+        if (run.sceneViewLighting()) {
+            sceneView.setLightingOn(true);
+        }
         if (run.material() != null) {
             openMaterialById(game, run.material());
             screenshotMaterial = activeMaterial;
@@ -604,6 +630,9 @@ public final class EditorApplication implements ApplicationListener {
         if (shot == null) {
             Gdx.app.exit();
             return;
+        }
+        if (screenshotRun.sceneViewLighting() && taskRunner.isRunning()) {
+            return;   // F-060: the component schema the lit preview needs is still being written
         }
         if (screenshotRun.starting()) {
             themeKind = shot.theme();
@@ -666,6 +695,7 @@ public final class EditorApplication implements ApplicationListener {
         panels.put("Task Output", taskOutputOpen);
         panels.put("Problems", problemsOpen);
         panels.put("Project Health", healthOpen);
+        panels.put("Lighting", lightingPanelOpen);
         return panels;
     }
 
@@ -763,6 +793,7 @@ public final class EditorApplication implements ApplicationListener {
             problemLog.update(problems.messages());
             handleShortcuts();
             rememberOpenPanels();
+            rememberSceneViewLighting();
         });
         frameGuard.panel("Menu Bar", this::drawMenuBar);
         frameGuard.panel("Toolbar", this::drawToolbar);
@@ -784,6 +815,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Task Output", this::drawTaskOutput);
         frameGuard.panel("Problems", this::drawProblems);
         frameGuard.panel("Project Health", this::drawHealth);
+        frameGuard.panel("Lighting", this::drawLightingPanel);
         frameGuard.panel("Status Bar", this::drawStatusBar);
         frameGuard.panel("Dialogs", () -> {
             drawAbout();
@@ -1167,6 +1199,17 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.menuItem("Add Entity", "", false, sceneOpenForEditing)) {
                 addSceneEntity();
             }
+            // F-060: a light or occluder at the Scene View's centre
+            boolean lightsRegistered = SceneViewPanel.hasLightComponents(componentSchema);
+            if (ImGui.menuItem("Add Light", "", false, sceneOpenForEditing && lightsRegistered)) {
+                addLightingEntity(true);
+            }
+            if (ImGui.menuItem("Add Occluder", "", false, sceneOpenForEditing && lightsRegistered)) {
+                addLightingEntity(false);
+            }
+            if (sceneOpenForEditing && !lightsRegistered) {
+                ImGui.setItemTooltip(SceneViewPanel.NOT_SET_UP);
+            }
             if (ImGui.menuItem("Remove Selected Entity", "Delete", false,
                     sceneOpenForEditing && selectedEntityId != null)) {
                 removeSelectedEntity();
@@ -1199,6 +1242,7 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.menuItem("Task Output", "", taskOutputOpen);
             ImGui.menuItem("Problems", "", problemsOpen);
             ImGui.menuItem("Project Health", "", healthOpen);
+            ImGui.menuItem("Lighting", "", lightingPanelOpen);
             if (activeMap != null) {
                 ImGui.separator();
                 MapEditorPanel map = activeMap.panel();
@@ -1342,6 +1386,7 @@ public final class EditorApplication implements ApplicationListener {
         imgui.internal.ImGui.dockBuilderDockWindow(TASK_OUTPUT_WINDOW, bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PROBLEMS_WINDOW_ID, bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(HEALTH_WINDOW_ID, bottomNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(LIGHTING_WINDOW_ID, bottomNode.get());
         imgui.internal.ImGui.dockBuilderFinish(dockspaceId);
         dockLayoutInitialized = true;
         resetLayoutRequested = false;
@@ -1552,6 +1597,9 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+        if (screenshotRun != null && screenshotRun.sceneViewLighting()) {
+            ImGui.setNextWindowFocus();   // F-060: the lit picture shows the Scene View tab
+        }
         boolean visible = ImGui.begin(Icons.title(Icons.PREVIEW, "Scene View", SCENE_VIEW_WINDOW), sceneViewOpen);
         ImGui.popStyleVar();
         if (visible) {
@@ -1850,6 +1898,7 @@ public final class EditorApplication implements ApplicationListener {
             prefabs.refresh();
         }
         sceneView.open(assets, previewResolutionFor(game));
+        applySceneViewLighting(game);
         prefabPreview.open(assets, previewResolutionFor(game));
     }
 
@@ -3186,7 +3235,7 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.separator();
         ImGui.text("Scene Settings");
         ImGui.sameLine();
-        ImGui.textDisabled("(map, camera and music; applied by SceneLoader)");
+        ImGui.textDisabled("(map, camera, music and lighting; applied by SceneLoader and SceneLighting)");
         if (sceneManifestProblem != null) {
             Theme.warning(sceneManifestProblem);
         }
@@ -3260,6 +3309,12 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.checkbox("Loop", loop)) {
                 updateSettings(settings.withMusic(settings.music(), settings.musicFade(), loop.get()), "Edit Music Loop", null);
             }
+        }
+        // F-060: the scene's lighting block
+        SceneLightingSection.Edit lightingEdit = sceneLightingSection.draw(settings.lighting(),
+                sceneManifest == null ? List.of() : sceneManifest.ids("texture"), false);
+        if (lightingEdit != null) {
+            updateSettings(settings.withLighting(lightingEdit.lighting()), lightingEdit.label(), lightingEdit.mergeKey());
         }
         ImGui.popItemWidth();
     }
@@ -4125,6 +4180,7 @@ public final class EditorApplication implements ApplicationListener {
             loadSceneManifest(game);
             loadComponentSchema(game, true);
             sceneView.open(GameManifest.assetsDirFor(game), previewResolutionFor(game));
+            applySceneViewLighting(game);
             prefabPreview.open(GameManifest.assetsDirFor(game), previewResolutionFor(game));
             prefabs = new PrefabPanel(new PrefabStore(GameManifest.assetsDirFor(game),
                     GeneratedGameProjectManager.RecycleBin.desktop()),
@@ -4215,6 +4271,15 @@ public final class EditorApplication implements ApplicationListener {
             return edited ? " (demo, not saved)" : " (demo)";
         }
         return "";
+    }
+
+    /** Scene > Add Light / Add Occluder (F-060): one undo step, the new entity selected. */
+    private void addLightingEntity(boolean light) {
+        com.badlogic.gdx.math.Vector2 centre = sceneView.viewCentre();
+        LightGizmos.Added added = light ? LightGizmos.addLight(sceneDocument, centre.x, centre.y)
+                : LightGizmos.addOccluder(sceneDocument, centre.x, centre.y);
+        sceneViewHost.edit(added.document(), light ? "Add Light" : "Add Occluder", null);
+        sceneViewHost.select(added.entityId());
     }
 
     private void addSceneEntity() {
@@ -4505,6 +4570,67 @@ public final class EditorApplication implements ApplicationListener {
                 material.panel().save(material.host());
             }
         }
+    }
+
+    /** F-060: the Scene View's Lighting and Light gizmos toggles and preview layers, as remembered for the game. */
+    private void applySceneViewLighting(ProjectInspector.GameProject game) {
+        WorkspaceStore.SceneViewLighting s = workspaceState.sceneViewLighting(game.root());
+        sceneView.setLightingOn(s.lighting());
+        sceneView.setLightGizmos(s.gizmos());
+        sceneView.setLightingLayers(s.layers());
+        savedSceneViewLighting = s;
+    }
+
+    /** F-060: writes the Scene View's lighting state to {@code workspace.json} when it changed. */
+    private void rememberSceneViewLighting() {
+        if (selectedEcsGame == null || savedSceneViewLighting == null) {
+            return;
+        }
+        WorkspaceStore.SceneViewLighting current = new WorkspaceStore.SceneViewLighting(sceneView.lightingOn(),
+                sceneView.lightGizmos(), sceneView.lightingLayersDerived() ? null : sceneView.lightingLayers());
+        if (current.equals(savedSceneViewLighting)) {
+            return;
+        }
+        savedSceneViewLighting = current;
+        WorkspaceStore.WorkspaceState updated = workspaceState.withSceneViewLighting(selectedEcsGame.root(), current);
+        workspaceState = updated;
+        if (workspaceProblem != null || !keepSettings) {
+            return;   // never overwrite a workspace file that could not be read
+        }
+        try {
+            workspaceStore.save(updated);
+        } catch (IOException | SecurityException e) {
+            workspaceProblem = "Could not save the Scene View lighting: " + e.getMessage();
+            LOG.warn(workspaceProblem, e);
+        }
+    }
+
+    /** The Lighting panel (F-060): budgets, preview layers and checks of the lit Scene View. */
+    private void drawLightingPanel() {
+        if (!lightingPanelOpen.get()) {
+            return;
+        }
+        int findings = selectedEcsGame == null ? 0 : sceneView.lightingFindings().size();
+        if (ImGui.begin(Icons.title(findings == 0 ? Icons.SUN : Icons.WARNING,
+                "Lighting" + (findings == 0 ? "" : " (" + findings + ")"), LIGHTING_WINDOW_ID), lightingPanelOpen)) {
+            if (selectedEcsGame == null) {
+                ImGui.textDisabled("No ECS World open.");
+            } else {
+                LightingPreview preview = sceneView.lighting();
+                LightingPanel.Action action = lightingPanel.draw(new LightingPanel.View(sceneView.lightingOn(),
+                        preview.failure(), preview.stats(), preview.settings(), sceneView.lightingLayers(),
+                        sceneView.lightingLayersDerived(), sceneView.lightingFindings()));
+                if (action.deriveLayers()) {
+                    sceneView.setLightingLayers(null);
+                } else if (action.layers() != null) {
+                    sceneView.setLightingLayers(action.layers());
+                }
+                if (action.select() != null && sceneDocument.entity(action.select()) != null) {
+                    sceneViewHost.select(action.select());
+                }
+            }
+        }
+        ImGui.end();
     }
 
     /** Saves the {@code ui} block of {@code workspace.json} (F-068, F-069); a failure is a Problems line. */

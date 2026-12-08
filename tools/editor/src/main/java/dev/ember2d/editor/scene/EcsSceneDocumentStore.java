@@ -28,7 +28,7 @@ public final class EcsSceneDocumentStore {
 
     private static final int VERSION = 1;
     private static final Set<String> ROOT_FIELDS = Set.of("version", "settings", "entities");
-    private static final Set<String> SETTINGS_FIELDS = Set.of("map", "camera", "music");
+    private static final Set<String> SETTINGS_FIELDS = Set.of("map", "camera", "music", "lighting");
     private static final Set<String> CAMERA_FIELDS = Set.of("position", "zoom", "bounds");
     private static final Set<String> MUSIC_FIELDS = Set.of("id", "fade", "loop");
     private static final Set<String> ENTITY_FIELDS = Set.of("id", "name", "tags", "prefab", "position", "components");
@@ -265,9 +265,18 @@ public final class EcsSceneDocumentStore {
                 loop = l.asBoolean();
             }
         }
+        SceneLightingDocument lighting = null;
+        JsonValue lightingBlock = value.get("lighting");
+        if (lightingBlock != null && !lightingBlock.isNull()) {
+            try {
+                lighting = SceneLightingDocument.read(lightingBlock);
+            } catch (IllegalArgumentException e) {
+                throw new IOException("Invalid scene lighting in " + file + ": " + e.getMessage(), e);
+            }
+        }
         try {
             return new SceneSettingsDocument(map, positionSet, position[0], position[1], zoom, bounds, rect[0],
-                    rect[1], rect[2], rect[3], music, fade, loop);
+                    rect[1], rect[2], rect[3], music, fade, loop, lighting);
         } catch (IllegalArgumentException e) {
             throw new IOException("Invalid scene settings in " + file + ": " + e.getMessage(), e);
         }
@@ -323,6 +332,9 @@ public final class EcsSceneDocumentStore {
                 music.addChild("loop", new JsonValue(false));
             }
             root.addChild("music", music);
+        }
+        if (settings.lighting() != null) {
+            root.addChild("lighting", settings.lighting().toJson());
         }
         return root;
     }
@@ -402,9 +414,6 @@ public final class EcsSceneDocumentStore {
 
     /** Whole numbers are written without a fraction ({@code 2}, not {@code 2.0}). */
     private static JsonValue number(float value) {
-        if (value == Math.rint(value) && Math.abs(value) < 1e9f) {
-            return new JsonValue((long) value);
-        }
-        return new JsonValue((double) value, Float.toString(value));
+        return JsonNumbers.value(value);
     }
 }
