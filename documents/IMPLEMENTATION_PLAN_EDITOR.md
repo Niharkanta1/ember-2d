@@ -419,8 +419,9 @@ through Ember2D and verify tile positions, layers, animation and collision.
   simulator driven by the runtime state machine.
 - **I-1362 (spec F-059 Approved 2026-12-08, options 1A–7A; done 2026-12-08, feature demo `demo-materials`):** material editor, runtime-renderer preview,
   external shader editing with compile diagnostics, templates.
-- **I-1363 (spec F-060 Draft, awaiting approval):** lighting in the Scene View with the runtime
-  `Lighting`, gizmos, budgets, validation; authored scene lighting is an open question.
+- **I-1363 (spec F-060 Approved 2026-12-08, decisions 1A–6A; done 2026-12-08, feature demo `demo-lighting`):**
+  lighting in the Scene View with the runtime `Lighting`, gizmos, budgets, validation; authored scene
+  lighting is the scene file's `settings.lighting` block.
 - **I-1364 (spec F-061 Draft, awaiting approval):** `.p` editor using libGDX's own load/save,
   preview, presets, validation.
 

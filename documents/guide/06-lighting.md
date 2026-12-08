@@ -60,6 +60,37 @@ inspector edits lights live.
 `MULTIPLY` keeps pixel-art palettes exact: under full light a pixel is the art's own colour. With `MULTIPLY_2X`, a light
 value of 1 is the art's own colour and values up to 2 brighten it, for bright highlights in HD games.
 
+### From the scene file
+A scene file can hold the lighting setup in `settings.lighting` (F-060). The editor writes it from Scene Settings
+(chapter 08, §11b), and it shows the same picture in its Scene View. Every key is optional:
+```json
+"lighting": {
+  "ambient": "#2a2840ff", "ambientIntensity": 1,
+  "sun": { "enabled": false, "color": "#fff2d9ff", "intensity": 0.6, "angle": 225,
+           "castShadows": true, "shadowLength": 1, "elevation": 0.6 },
+  "normalMaps": true, "bands": 0, "mode": "MULTIPLY", "lightmapScale": 1,
+  "compositeLayer": "lighting",
+  "normalMapPairs": { "tex.crate": "tex.crate_n" }
+}
+```
+The game still creates `Lighting` itself. `SceneLighting` turns the block into settings and applies the rest:
+```java
+LoadedScene loaded = new SceneLoader(context.assets(), context.prefabs(), r, context.audio(), context.time())
+        .load(world, "scene.main", sprites);
+SceneLightingData block = loaded.settings().lighting();          // null without a block
+lighting = new Lighting(world, r, context.time(), SceneLighting.settings(block));
+SceneLighting.apply(block, lighting, context.assets());           // ambient, sun, normal map pairs
+lighting.normalMapsFromTilesets(loaded.map(), context.assets());  // the tilesets' normalMap property
+lighting.attach(sprites);
+```
+A missing key keeps the `LightingSettings` / `LightingEnvironment` default. A bad value (an intensity outside 0..4,
+a `lightmapScale` other than 1, 0.5 or 0.25, an unknown key, a normal map the manifest lacks) is reported when the
+scene loads, like the other settings blocks. Render layers stay in code (`Renderer.setLayers`).
+
+`demos/demo-lighting` is the sample: a cellar with three point lights, a spotlight that sweeps, box, circle and
+polyline occluders, a tileset with a normal map and two normal map pairs. Run it with
+`./gradlew :demos:demo-lighting:desktop:run`.
+
 ## 3. Ambient light and the sun
 ```java
 LightingEnvironment env = lighting.environment();

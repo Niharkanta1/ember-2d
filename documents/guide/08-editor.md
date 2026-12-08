@@ -8,8 +8,9 @@ This chapter covers what the editor does today:
 - the workspace and games;
 - a scene's entities and components, with typed fields;
 - the scene file the game loads;
-- scene settings (map, camera, music);
-- the Scene View: the scene drawn as the game draws it, with click to select and drag to move;
+- scene settings (map, camera, music, lighting);
+- the Scene View: the scene drawn as the game draws it, with click to select and drag to move, and
+  with the game's lighting, light gizmos and a Lighting panel;
 - maps: painting tiles, tileset collision flags, layer order, render layers and parallax, new maps
   and tilesets, with Tiled still able to open every file;
 - autotile tables: setting up bitmask rules, a terrain brush, and re-autotiling a layer;
@@ -28,7 +29,7 @@ The release manager comes in a later Phase 7 task.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
 > I-1346 (F-042 to F-051), I-1354 (F-056, maps), I-1355 (F-057, autotile) and
-> I-1361 (F-058, animation), I-1362 (F-059, materials), I-1351 (F-053, prefabs), I-1352 (F-054, assets) and I-1353 (F-055, references and health).
+> I-1361 (F-058, animation), I-1362 (F-059, materials), I-1363 (F-060, lighting), I-1351 (F-053, prefabs), I-1352 (F-054, assets) and I-1353 (F-055, references and health).
 
 ## 1. Start the editor
 ```sh
@@ -192,7 +193,7 @@ problem, with file, entity and field, and nothing is spawned.
 `SceneLoader` in its `MainScene` when the manifest contains `scene.main`. Until then it shows its
 title.
 
-## 7. Scene Settings: map, camera, music
+## 7. Scene Settings: map, camera, music, lighting
 Scene Settings is a section of the Scene panel. Its fields:
 - **Map**: the game's `map` IDs from its manifest. With a map selected you also see:
   - its **asset group**, with the exact line to put in your scene:
@@ -208,6 +209,7 @@ Scene Settings is a section of the Scene panel. Its fields:
 - **Camera**: start position and zoom (each with its own checkbox), and **Bounds**: none, `map` or
   custom `x, y, width, height`.
 - **Music**: the game's `music` IDs, with fade-in seconds and loop.
+- **Lighting**: the scene's lighting block (§11b); **Add lighting block** creates it.
 
 `demo-scene-settings` shows the result: a 64-tile map with a sky at parallax 0.15 and hills at 0.5,
 a camera that follows the player and stops at the map's edges, and music. Run it with
@@ -243,9 +245,9 @@ shows the prefab's sprite or text with the scene's fields on top (this uses the 
 - **Missing assets** draw a magenta box. Problems lists the entity and the asset ID the manifest does
   not have.
 - **Refresh** reloads the map, textures and fonts from disk after you change them in another tool.
-- **What it does not show:** systems, animation playback, particles, lights, post-processing and the
-  camera code of your game (for example a camera that follows the player). It is a still picture of
-  what the scene file says. Play (`F5`) shows the real game.
+- **What it does not show:** systems, animation playback, particles, post-processing and the camera
+  code of your game (for example a camera that follows the player). It is a still picture of what the
+  scene file says. Lights show with **Lighting** on (§11b). Play (`F5`) shows the real game.
 
 ## 9. Maps
 The editor edits Tiled maps (TMX and TMJ) and their tilesets in place. Tiled can open every file
@@ -653,6 +655,62 @@ such as `code -g {file}:{line}`. Without it, the system's default program opens 
 qualifiers, implicit casts), so run the game on a device before you ship a new shader.
 
 **Built-in demos** (`demo-*` games): values can be changed to try them, but nothing is saved.
+
+## 11b. Lighting
+The Scene View can draw the scene through the game's own lighting (chapter 06, lighting): ambient
+light, the sun, lights, shadows and normal maps. The sample game is `demos/demo-lighting`.
+
+**Scene Settings › Lighting.** **Add lighting block** writes an empty `settings.lighting` to the scene
+(chapter 06 shows the keys and the two lines of game code). Then:
+- ambient colour and intensity, and a **Sun** node (on/off, colour, intensity, angle, shadows, shadow
+  length, source spread, shadow layers, elevation);
+- **Normal maps**, **Bands**, **Mode** (`MULTIPLY`, `MULTIPLY_2X`), **Lightmap scale** (1, 0.5, 0.25)
+  and **Composite layer**;
+- **Normal map pairs**: a texture ID and its normal map's ID, both from the manifest.
+
+A grey value is the runtime default and is not written; the **x** beside a field removes it from the
+file. Each change is one undo step. **Remove lighting block** deletes the whole block.
+
+**The Scene View toolbar:**
+- **Lighting** turns the lit picture on. The editor builds the scene's entities with the runtime's own
+  spawner (prefab values first, the scene's over them) and draws them with the runtime's sprite, map,
+  text and lighting code, so a light means what it means in the game. Only `Sprite`, `Text`, `Light`
+  and `LightOccluder` are built; your game's systems do not run.
+- **Shadows** (preview only) draws every light without shadows when off. **Normals** draws each
+  texture's normal map instead of the picture, to check that they line up.
+- **Light gizmos** shows each light's radius (a spotlight's cone, its inner angle dashed) and each
+  occluder's outline, also with Lighting off.
+- **+ Light** and **+ Occluder** (also **Scene › Add Light / Add Occluder**) add an entity named
+  "Light" or "Occluder" at the view centre with the runtime defaults (a point light of radius 4, a
+  1 x 1 box). They are off, with a tooltip, when the game does not register `LightingKit`.
+
+**Handles.** Select a light or occluder and drag its orange handles: a point light's ring handle sets
+`radius`; a spotlight's tip sets `radius` and `angle`, the two edge handles set `outerAngle` and
+`innerAngle`; a box occluder's top-right corner sets its `box`; a circle occluder's handle sets its
+`radius`. Hold `Ctrl` to snap to 0.25 units or 5 degrees. One drag is one undo step, and a field from
+a prefab becomes a scene override. Polygon and polyline points are edited in the Inspector.
+
+**The Lighting panel** (a tab beside Problems, **View › Lighting**):
+- **Budgets:** lights, drawn, shadowed, culled, draw calls and the build time of the last lit frame,
+  against `maxLights` and `maxShadowedLights`. They are for one frame at the view size; the game's
+  resolution may differ.
+- **Preview layers:** the render layers the lit preview uses, in order. By default they come from the
+  map and the scene, with the composite layer added last, so everything is lit. Type your game's
+  `Renderer.setLayers` order (for example `world, lighting, overlay`) so that layers after the
+  composite stay unlit, as in the game. **Use the derived layers** goes back.
+- **Checks:** a light outside the map; a shadow-casting light with no occluder on its layers; a
+  spotlight whose inner angle is wider than its outer angle, a radius of 0 or less, an intensity
+  outside 0..4; an occluder the runtime would skip; textures drawn in a lit layer without a normal
+  map while normal maps are on; lights over the budgets; the composite layer missing from the preview
+  layers. Click a line to select its entity. The checks are also in Problems.
+
+The Lighting and Light gizmos toggles and the preview layers are remembered per game in
+`~/.ember2d/editor/workspace.json`.
+
+**What it does not show:** flicker, moving lights and `SkyLighting` (time of day). Lights and occluders
+that your game creates in code are not in the scene file, so they do not show either.
+
+**Built-in demos** (`demo-*` games): lights can be added and dragged to try them, but nothing is saved.
 
 ## 12. Prefabs
 A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
