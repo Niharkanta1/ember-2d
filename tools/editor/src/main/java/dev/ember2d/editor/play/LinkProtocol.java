@@ -24,7 +24,7 @@ public final class LinkProtocol {
     /** The environment variable the editor sets for a game it starts: {@code <port>:<token>}. */
     public static final String ENVIRONMENT = "EMBER_EDITOR_LINK";
     static final Set<String> TYPES = Set.of("hello", "pause", "resume", "step", "timeScale", "entities", "inspect",
-            "subscribe", "ok", "components", "error");
+            "subscribe", "ok", "components", "error", "systems");
 
     private LinkProtocol() {
     }

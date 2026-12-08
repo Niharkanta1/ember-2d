@@ -83,7 +83,31 @@ public final class WorkspaceStore {
         JsonValue tiled = root.get("tiledPath");
         String tiledPath = tiled != null && tiled.isString() && !tiled.asString().isBlank() ? tiled.asString() : null;
         return new WorkspaceState(SCHEMA_VERSION, recentProjects, previewResolutions(root.get("previewResolutions")),
-                tiledPath, stringMap(root.get("autotileTilesets")), graphPositions(root.get("asmGraphPositions")));
+                tiledPath, stringMap(root.get("autotileTilesets")), graphPositions(root.get("asmGraphPositions")),
+                ui(root.get("ui")));
+    }
+
+    /** Optional (F-068, F-069): theme, scale, open panels and verbose logging; unknown values use the defaults. */
+    private static UiSettings ui(JsonValue value) {
+        if (value == null || !value.isObject()) {
+            return UiSettings.DEFAULTS;
+        }
+        JsonValue theme = value.get("theme");
+        JsonValue scale = value.get("scale");
+        JsonValue panels = value.get("panels");
+        JsonValue verbose = value.get("verboseLog");
+        List<String> open = null;
+        if (panels != null && panels.isArray()) {
+            open = new ArrayList<>();
+            for (JsonValue p = panels.child; p != null; p = p.next) {
+                if (p.isString()) {
+                    open.add(p.asString());
+                }
+            }
+        }
+        return new UiSettings(theme != null && theme.isString() ? theme.asString() : UiSettings.DEFAULTS.theme(),
+                scale != null && scale.isNumber() ? scale.asInt() : UiSettings.DEFAULTS.scale(), open,
+                verbose != null && verbose.isBoolean() && verbose.asBoolean());
     }
 
     /**
@@ -212,6 +236,21 @@ public final class WorkspaceStore {
             }
             root.addChild("asmGraphPositions", files);
         }
+        if (!state.ui().equals(UiSettings.DEFAULTS)) {
+            UiSettings settings = state.ui();
+            JsonValue ui = new JsonValue(JsonValue.ValueType.object);
+            ui.addChild("theme", new JsonValue(settings.theme()));
+            ui.addChild("scale", new JsonValue(settings.scale()));
+            if (settings.panels() != null) {
+                JsonValue panels = new JsonValue(JsonValue.ValueType.array);
+                for (String panel : settings.panels()) {
+                    panels.addChild(new JsonValue(panel));
+                }
+                ui.addChild("panels", panels);
+            }
+            ui.addChild("verboseLog", new JsonValue(settings.verboseLog()));
+            root.addChild("ui", ui);
+        }
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
     }
 
@@ -223,16 +262,52 @@ public final class WorkspaceStore {
     }
 
     /**
+     * The editor's look and logging (F-068, F-069). {@code theme} is {@code "dark"} or {@code "light"}; {@code scale}
+     * a UI scale percent (80–150, other values become 100); {@code panels} the open panels' names, or null for the
+     * default set.
+     */
+    public record UiSettings(String theme, int scale, List<String> panels, boolean verboseLog) {
+        /** The UI scales the View menu offers (declared first: {@link #DEFAULTS} uses it). */
+        public static final List<Integer> SCALES = List.of(80, 90, 100, 110, 125, 150);
+        public static final UiSettings DEFAULTS = new UiSettings("dark", 100, null, false);
+
+        public UiSettings {
+            theme = "light".equals(theme) ? "light" : "dark";
+            scale = SCALES.contains(scale) ? scale : 100;
+            panels = panels == null ? null : List.copyOf(panels);
+        }
+
+        public UiSettings withTheme(String value) {
+            return new UiSettings(value, scale, panels, verboseLog);
+        }
+
+        public UiSettings withScale(int value) {
+            return new UiSettings(theme, value, panels, verboseLog);
+        }
+
+        public UiSettings withPanels(List<String> value) {
+            return new UiSettings(theme, scale, value, verboseLog);
+        }
+
+        public UiSettings withVerboseLog(boolean value) {
+            return new UiSettings(theme, scale, panels, value);
+        }
+    }
+
+    /**
      * {@code previewResolutions}: the Scene View resolution per game root path (F-050). {@code tiledPath}: the Tiled
      * executable for "Open in Tiled" (F-056), or null to look for {@code tiled} on the PATH.
      * {@code autotileTilesets}: the tileset each bitmask table's ids refer to (F-057), absolute table path → absolute
      * TSX path. {@code asmGraphPositions}: the Animation tab's graph box positions (F-058), absolute
-     * {@code .asm.json} path → state name → [x, y].
+     * {@code .asm.json} path → state name → [x, y]. {@code ui}: theme, scale, open panels and verbose logging
+     * (F-068, F-069).
      */
     public record WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
                           Map<String, PreviewResolution> previewResolutions, String tiledPath,
-                          Map<String, String> autotileTilesets, Map<String, Map<String, float[]>> asmGraphPositions) {
+                          Map<String, String> autotileTilesets, Map<String, Map<String, float[]>> asmGraphPositions,
+                          UiSettings ui) {
         public WorkspaceState {
+            ui = ui == null ? UiSettings.DEFAULTS : ui;
             recentProjects = List.copyOf(recentProjects);
             previewResolutions = Collections.unmodifiableMap(new LinkedHashMap<>(previewResolutions));
             tiledPath = tiledPath == null || tiledPath.isBlank() ? null : tiledPath.strip();
@@ -248,6 +323,18 @@ public final class WorkspaceStore {
             this(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets, Map.of());
         }
 
+        public WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
+                Map<String, PreviewResolution> previewResolutions, String tiledPath,
+                Map<String, String> autotileTilesets, Map<String, Map<String, float[]>> asmGraphPositions) {
+            this(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets, asmGraphPositions,
+                    UiSettings.DEFAULTS);
+        }
+
+        public WorkspaceState withUi(UiSettings value) {
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets,
+                    asmGraphPositions, value);
+        }
+
         /** Remembers the graph positions of a state machine's states; an empty map forgets them. */
         public WorkspaceState withAsmGraphPositions(Path asmFile, Map<String, float[]> positions) {
             Map<String, Map<String, float[]>> updated = new LinkedHashMap<>(asmGraphPositions);
@@ -260,7 +347,7 @@ public final class WorkspaceStore {
                 updated.put(key, copy);
             }
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets,
-                    updated);
+                    updated, ui);
         }
 
         /** The remembered graph positions of a state machine (empty when none). */
@@ -285,7 +372,7 @@ public final class WorkspaceStore {
 
         public WorkspaceState withTiledPath(String path) {
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, path, autotileTilesets,
-                    asmGraphPositions);
+                    asmGraphPositions, ui);
         }
 
         /** Remembers the tileset of a bitmask table; null forgets it. */
@@ -298,7 +385,7 @@ public final class WorkspaceStore {
                 updated.put(key, tileset.toAbsolutePath().normalize().toString());
             }
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, updated,
-                    asmGraphPositions);
+                    asmGraphPositions, ui);
         }
 
         /** The remembered tileset of a bitmask table, or null. */
@@ -315,7 +402,7 @@ public final class WorkspaceStore {
             Map<String, PreviewResolution> updated = new LinkedHashMap<>(previewResolutions);
             updated.put(gameRoot.toAbsolutePath().normalize().toString(), resolution);
             return new WorkspaceState(schemaVersion, recentProjects, updated, tiledPath, autotileTilesets,
-                    asmGraphPositions);
+                    asmGraphPositions, ui);
         }
 
         public PreviewResolution previewResolution(Path gameRoot) {
@@ -338,14 +425,14 @@ public final class WorkspaceStore {
             String displayName = fileName == null ? normalizedRoot.toString() : fileName.toString();
             updated.add(0, new RecentProject(normalizedRoot, displayName));
             return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions, tiledPath, autotileTilesets,
-                    asmGraphPositions);
+                    asmGraphPositions, ui);
         }
 
         public WorkspaceState removeRecent(Path root) {
             Path normalizedRoot = root.toAbsolutePath().normalize();
             return new WorkspaceState(SCHEMA_VERSION,
                     recentProjects.stream().filter(project -> !project.root().equals(normalizedRoot)).toList(),
-                    previewResolutions, tiledPath, autotileTilesets, asmGraphPositions);
+                    previewResolutions, tiledPath, autotileTilesets, asmGraphPositions, ui);
         }
     }
 }

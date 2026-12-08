@@ -4,8 +4,16 @@ import com.badlogic.gdx.Files;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
+import dev.ember2d.core.Log;
+import dev.ember2d.desktop.CrashLog;
 import dev.ember2d.desktop.StartupHelper;
 import dev.ember2d.editor.app.EditorApplication;
+import dev.ember2d.editor.app.ScreenshotRun;
+import dev.ember2d.editor.log.EditorLog;
+import dev.ember2d.editor.log.SessionInfo;
+import dev.ember2d.editor.project.WorkspaceStore;
+import java.io.IOException;
+import java.nio.file.Path;
 
 public final class EditorMain {
 
@@ -19,10 +27,98 @@ public final class EditorMain {
     private EditorMain() {
     }
 
+    /** The editor's version: the jar's, or {@code dev} when run from the build. */
+    public static String version() {
+        String v = EditorMain.class.getPackage().getImplementationVersion();
+        return v == null || v.isBlank() ? "dev" : v;
+    }
+
     public static void main(String[] args) {
         if (StartupHelper.startNewJvmIfRequired(true)) {
             return;
         }
+        ScreenshotRun screenshots;
+        try {
+            screenshots = screenshotRun(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name>]");
+            System.exit(2);
+            return;
+        }
+        // F-069: the session log starts before the window; without it the editor still runs (a Problems line says so).
+        // A screenshot run logs into its own folder and leaves the user's logs alone.
+        Path logDir = screenshots == null ? EditorLog.defaultDirectory() : screenshots.folder().resolve("logs");
+        EditorLog log = null;
+        String logProblem = null;
+        try {
+            log = EditorLog.start(logDir, SessionInfo.fromSystem(version()), verboseLogging());
+        } catch (IOException | RuntimeException e) {
+            logProblem = "The editor log could not be opened in " + logDir + ": " + e.getMessage();
+        }
+        try {
+            run(log, logProblem, screenshots);
+        } catch (RuntimeException | Error e) {
+            Log.get("editor").error("The editor stopped: " + e, e);
+            try {
+                Path crash = CrashLog.write(e, logDir, version());
+                Log.get("editor").error("Crash log written to " + crash.toAbsolutePath());
+            } catch (RuntimeException writeFailure) {
+                e.addSuppressed(writeFailure);
+            }
+            throw e;
+        } finally {
+            if (log != null) {
+                Log.get("editor").info("Session ended");
+                log.close();
+            }
+        }
+    }
+
+    /** Verbose logging from {@code -Dember.editor.debug=true} or the saved Help › Verbose Logging setting. */
+    private static boolean verboseLogging() {
+        if (Boolean.getBoolean("ember.editor.debug")) {
+            return true;
+        }
+        try {
+            return new WorkspaceStore(WorkspaceStore.defaultFile()).load().ui().verboseLog();
+        } catch (IOException | RuntimeException e) {
+            return false;   // the editor reports an unreadable workspace file itself
+        }
+    }
+
+    /** {@code --screenshot <folder> --project <repo> --game <name>} (F-068), or null without {@code --screenshot}. */
+    static ScreenshotRun screenshotRun(String[] args) {
+        String folder = null;
+        String project = null;
+        String game = null;
+        for (int i = 0; i < args.length; i++) {
+            String value = i + 1 < args.length ? args[i + 1] : null;
+            switch (args[i]) {
+                case "--screenshot" -> folder = required(args[i], value);
+                case "--project" -> project = required(args[i], value);
+                case "--game" -> game = required(args[i], value);
+                default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
+            }
+            i++;
+        }
+        if (folder == null && project == null && game == null) {
+            return null;
+        }
+        if (folder == null || project == null || game == null) {
+            throw new IllegalArgumentException("--screenshot needs --project and --game");
+        }
+        return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game);
+    }
+
+    private static String required(String option, String value) {
+        if (value == null || value.startsWith("--")) {
+            throw new IllegalArgumentException(option + " needs a value");
+        }
+        return value;
+    }
+
+    private static void run(EditorLog log, String logProblem, ScreenshotRun screenshots) {
 
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Ember2D Editor");
@@ -34,11 +130,19 @@ public final class EditorMain {
         config.setResizable(true);
         config.useVsync(true);
         config.setForegroundFPS(60);
-        EditorApplication application = new EditorApplication();
+        EditorApplication application = new EditorApplication(log, logProblem);
+        if (screenshots != null) {
+            application.screenshotRun(screenshots);
+        }
         config.setWindowListener(new Lwjgl3WindowAdapter() {
             @Override
             public boolean closeRequested() {
                 return application.closeRequested();
+            }
+
+            @Override
+            public void filesDropped(String[] files) {
+                application.filesDropped(files);   // F-054: import into the open game's assets
             }
         });
         new Lwjgl3Application(application, config);

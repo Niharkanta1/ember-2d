@@ -56,7 +56,8 @@ def allowedModuleDependencies = [
         (':ember-android')          : platformModules,
         (':ember-devtools')         : platformModules,
         (':ember-box2d')            : platformModules,
-        (':tools:editor')           : [':ember-desktop', ':tools:new-game', ':kits:kit-procgen'],   // F-057
+        (':tools:editor')           : [':ember-desktop', ':tools:new-game', ':kits:kit-procgen',   // F-057
+                                       ':tools:asset-tools'],                                       // F-054
         (':kits:kit-common')        : platformModules,
         (':kits:kit-bullets')       : platformModules + [':kits:kit-common'],
         (':kits:kit-ai')            : platformModules + [':kits:kit-common'],   // ADR-025

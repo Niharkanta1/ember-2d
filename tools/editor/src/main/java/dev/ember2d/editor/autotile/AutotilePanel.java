@@ -2,7 +2,9 @@ package dev.ember2d.editor.autotile;
 
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Disposable;
+import dev.ember2d.core.Log;
 import dev.ember2d.editor.autotile.AutotileTableDocument.WeightedTile;
+import dev.ember2d.editor.ui.Theme;
 import dev.ember2d.kit.procgen.paint.TerrainPainter;
 import imgui.ImDrawList;
 import imgui.ImGui;
@@ -25,6 +27,8 @@ import java.util.List;
  * weights edited inline; and a test pad painted by the runtime's {@link TerrainPainter}. Owns the tileset texture.
  */
 public final class AutotilePanel implements Disposable {
+
+    private static final Log LOG = Log.get("editor.map");
 
     /** What the tab asks of the editor. */
     public interface Host {
@@ -193,9 +197,11 @@ public final class AutotilePanel implements Disposable {
             doc().save(file);
             history.markSaved();
             problem = null;
+            LOG.info("Saved autotile table " + file);
             return null;
         } catch (IOException | RuntimeException e) {
             problem = "not saved: " + e.getMessage();
+            LOG.warn("Autotile table " + file + " " + problem, e);
             return problem;
         }
     }
@@ -224,7 +230,7 @@ public final class AutotilePanel implements Disposable {
     public void draw(Host host) {
         focused = ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
         if (loadError != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, "Cannot edit " + file.getFileName() + ": " + loadError);
+            Theme.error("Cannot edit " + file.getFileName() + ": " + loadError);
             ImGui.textWrapped("Fix the file in a text editor and open it again.");
             return;
         }
@@ -274,10 +280,10 @@ public final class AutotilePanel implements Disposable {
         ImGui.sameLine();
         ImGui.textDisabled(file.getFileName().toString());
         if (demoReason != null) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, demoReason);
+            Theme.warning(demoReason);
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Theme.error(problem);
         }
     }
 
@@ -330,7 +336,7 @@ public final class AutotilePanel implements Disposable {
         if (mismatch == null) {
             return;
         }
-        ImGui.textColored(1f, 0.45f, 0.4f, 1f, mismatch);
+        Theme.error(mismatch);
         if (suggestedTileset != null && !suggestedTileset.equals(tileset.file)) {
             ImGui.sameLine();
             if (ImGui.smallButton("Use " + suggestedTileset.getFileName())) {
@@ -365,7 +371,7 @@ public final class AutotilePanel implements Disposable {
         ImGui.setItemTooltip("The tileset the table's ids refer to (remembered by the editor, not in the file)");
         if (tilesetProblem != null) {
             ImGui.sameLine();
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, tilesetProblem);
+            Theme.error(tilesetProblem);
         }
         drawTilesetMismatch(host, d);
         ImGui.beginDisabled(readOnly());
@@ -428,22 +434,22 @@ public final class AutotilePanel implements Disposable {
         AutotileTableDocument d = doc();
         int missing = d.missingMasks().size();
         if (missing == 0) {
-            ImGui.textColored(0.45f, 0.85f, 0.5f, 1f, "Missing 0");
+            Theme.success("Missing 0");
         } else if (d.fill() != null) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Missing " + missing + " (the fill tile is used)");
+            Theme.warning("Missing " + missing + " (the fill tile is used)");
         } else {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, "Missing " + missing);
+            Theme.error("Missing " + missing);
         }
         List<String> parser = d.problems();
         if (!parser.isEmpty()) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, "The game will refuse this table:");
+            Theme.error("The game will refuse this table:");
             for (String p : parser) {
                 ImGui.bulletText(p);
             }
         }
         for (String w : d.warnings(tileCount())) {
             if (!w.startsWith("mask ")) {
-                ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, w);
+                Theme.warning(w);
             }
         }
     }
@@ -559,7 +565,7 @@ public final class AutotilePanel implements Disposable {
         }
         ImGui.endDisabled();
         for (String w : d.maskWarnings(selectedMask, tileCount())) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, w);
+            Theme.warning(w);
         }
     }
 
@@ -572,7 +578,7 @@ public final class AutotilePanel implements Disposable {
         }
         Texture tex = tileset.texture();
         if (tex == null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, tileset.problem());
+            Theme.error(tileset.problem());
             return;
         }
         ImGui.setNextItemWidth(60f);
@@ -654,7 +660,7 @@ public final class AutotilePanel implements Disposable {
             pad.clear();
         }
         if (painter == null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, "The game will refuse this table:");
+            Theme.error("The game will refuse this table:");
             for (String p : d.problems()) {
                 ImGui.bulletText(p);
             }

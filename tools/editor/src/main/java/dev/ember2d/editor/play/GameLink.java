@@ -102,6 +102,11 @@ public final class GameLink implements Closeable {
         return send("entities", Map.of());
     }
 
+    /** Asks for the game's systems in run order (F-052); the answer is a {@code systems} message. */
+    public int requestSystems() {
+        return send("systems", Map.of());
+    }
+
     int inspect(int entity) {
         return send("inspect", Map.of("entity", entity));
     }

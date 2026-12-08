@@ -1,5 +1,6 @@
 package dev.ember2d.editor.map;
 
+import dev.ember2d.editor.ui.Theme;
 import imgui.ImGui;
 import imgui.type.ImInt;
 import imgui.type.ImString;
@@ -105,14 +106,14 @@ public final class NewMapDialog {
         }
         int[] size = tileset == null ? null : MapFiles.tileSize(tileset);
         if (size != null && (size[0] != spec.tileWidth() || size[1] != spec.tileHeight())) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "The tileset's tiles are " + size[0] + " x " + size[1]
+            Theme.warning("The tileset's tiles are " + size[0] + " x " + size[1]
                     + " px");
         }
         for (String p : problems) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, p);
+            Theme.warning(p);
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Theme.error(problem);
         }
         ImGui.textDisabled("Writes assets/maps/" + spec.name() + ".tmx; saving runs the assetManifest task.");
         ImGui.beginDisabled(!problems.isEmpty());

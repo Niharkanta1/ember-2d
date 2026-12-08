@@ -16,6 +16,30 @@ class WorkspaceStoreTest {
     Path tempDirectory;
 
     @Test
+    void uiSettingsRoundTripAndUnknownValuesUseDefaults() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        WorkspaceStore.UiSettings ui = WorkspaceStore.UiSettings.DEFAULTS.withTheme("light").withScale(125)
+                .withPanels(List.of("World", "Inspector")).withVerboseLog(true);
+        store.save(WorkspaceStore.WorkspaceState.empty().withUi(ui).addRecent(tempDirectory));
+        WorkspaceStore.WorkspaceState loaded = store.load();
+        assertThat(loaded.ui()).isEqualTo(ui);
+        assertThat(loaded.recentProjects()).hasSize(1);
+
+        store.save(WorkspaceStore.WorkspaceState.empty());
+        assertThat(Files.readString(store.file())).doesNotContain("\"ui\"");
+        assertThat(store.load().ui()).isEqualTo(WorkspaceStore.UiSettings.DEFAULTS);
+
+        Files.writeString(store.file(), """
+                { "schemaVersion": 1, "recentProjects": [],
+                  "ui": { "theme": "purple", "scale": 333, "panels": "World", "verboseLog": "yes" } }""");
+        WorkspaceStore.UiSettings odd = store.load().ui();
+        assertThat(odd.theme()).isEqualTo("dark");
+        assertThat(odd.scale()).isEqualTo(100);
+        assertThat(odd.panels()).isNull();
+        assertThat(odd.verboseLog()).isFalse();
+    }
+
+    @Test
     void missingFileLoadsAnEmptyWorkspace() throws IOException {
         WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
 

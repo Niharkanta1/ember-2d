@@ -2,6 +2,7 @@ package dev.ember2d.editor.map;
 
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Disposable;
+import dev.ember2d.editor.ui.Theme;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.type.ImInt;
@@ -114,10 +115,10 @@ public final class NewTilesetDialog implements Disposable {
             drawPreview(spec);
         }
         for (String p : problems) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, p);
+            Theme.warning(p);
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Theme.error(problem);
         }
         if (spec != null) {
             ImGui.textDisabled("Writes " + MapFiles.relative(assetsDir, NewTileset.fileFor(spec))

@@ -1,5 +1,6 @@
 package dev.ember2d.editor.project;
 
+import dev.ember2d.core.Log;
 import dev.ember2d.tools.newgame.NewGame;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -20,6 +21,9 @@ public final class GradleTaskRunner implements AutoCloseable {
 
     private static final int MAX_OUTPUT_LINES = 1000;
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(5);
+    /** Task Output lines copied into the log when a task fails (F-069). */
+    static final int FAILURE_LINES = 40;
+    private static final Log LOG = Log.get("editor.task");
 
     private final Deque<String> output = new ArrayDeque<>();
     private Process process;
@@ -27,6 +31,8 @@ public final class GradleTaskRunner implements AutoCloseable {
     private String outputProblem;
     private long taskVersion;
     private boolean cancelRequested;
+    private String taskName = "";
+    private long startNanos;
 
     public synchronized void runDesktop(ProjectInspector.Inspection project, ProjectInspector.GameProject game)
             throws IOException {
@@ -108,6 +114,52 @@ public final class GradleTaskRunner implements AutoCloseable {
         return List.of(":demos:" + game.name() + ":core:componentSchema");
     }
 
+    /**
+     * After prefab files changed (F-053): one Gradle run of {@code assetManifest} (when {@code manifest}),
+     * {@code :demos:<game>:core:tiledTypes} (when the game has that task) and {@code componentSchema}, in that order.
+     */
+    public synchronized void updatePrefabOutputs(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            boolean manifest) throws IOException {
+        start(project.root(), prefabOutputArguments(project, game, manifest, hasTiledTypes(game)));
+    }
+
+    static List<String> prefabOutputArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            boolean manifest, boolean tiledTypes) {
+        List<String> arguments = new ArrayList<>();
+        if (manifest) {
+            arguments.addAll(manifestArguments(project, game));
+        } else {
+            manifestArguments(project, game);   // same project and game checks
+        }
+        if (tiledTypes) {
+            arguments.add(":demos:" + game.name() + ":core:tiledTypes");
+        }
+        arguments.addAll(componentSchemaArguments(project, game));
+        return List.copyOf(arguments);
+    }
+
+    /** Runs {@code :demos:<game>:core:tiledTypes} (F-054, Tasks menu); only for games that have the task. */
+    public synchronized void updateTiledTypes(ProjectInspector.Inspection project, ProjectInspector.GameProject game)
+            throws IOException {
+        start(project.root(), tiledTypesArguments(project, game));
+    }
+
+    static List<String> tiledTypesArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game) {
+        manifestArguments(project, game);   // same project and game checks
+        return List.of(":demos:" + game.name() + ":core:tiledTypes");
+    }
+
+    /** Whether the game's core build file registers a {@code tiledTypes} task (games made by newGame do, F-009). */
+    public static boolean hasTiledTypes(ProjectInspector.GameProject game) {
+        Path build = game.root().resolve("core/build.gradle");
+        try {
+            return Files.isRegularFile(build) && Files.readString(build, StandardCharsets.UTF_8)
+                    .contains("register('tiledTypes'");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public synchronized void createGame(ProjectInspector.Inspection project, NewGame.Options options)
             throws IOException {
         requireSupportedProject(project);
@@ -159,6 +211,10 @@ public final class GradleTaskRunner implements AutoCloseable {
         cancelRequested = false;
         taskVersion++;
         process = started;
+        taskName = String.join(" ", taskArguments);
+        startNanos = System.nanoTime();
+        LOG.info("Task started: " + taskName + " in " + projectRoot);
+        LOG.debug("Command: " + String.join(" ", command));
         append("Running: " + String.join(" ", taskArguments));
         Thread reader = new Thread(() -> readOutput(started), "ember-editor-gradle-output");
         reader.setDaemon(true);
@@ -205,6 +261,13 @@ public final class GradleTaskRunner implements AutoCloseable {
             synchronized (this) {
                 exitCode = result;
                 append("Gradle task exited with code " + result + ".");
+                Duration took = Duration.ofNanos(System.nanoTime() - startNanos);
+                String message = endMessage(taskName, result, cancelRequested, took, List.copyOf(output));
+                if (result == 0 || cancelRequested) {
+                    LOG.info(message);
+                } else {
+                    LOG.warn(message);
+                }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -213,6 +276,26 @@ public final class GradleTaskRunner implements AutoCloseable {
                 append(outputProblem);
             }
         }
+    }
+
+    /**
+     * The log line for a finished task: name, exit code and time; a failed task (not cancelled) adds its last
+     * {@link #FAILURE_LINES} output lines.
+     */
+    static String endMessage(String task, int exitCode, boolean cancelled, Duration took, List<String> output) {
+        String time = String.format(java.util.Locale.ROOT, "%.1f s", took.toMillis() / 1000.0);
+        if (cancelled) {
+            return "Task cancelled: " + task + " (exit code " + exitCode + ", " + time + ")";
+        }
+        if (exitCode == 0) {
+            return "Task finished: " + task + " (" + time + ")";
+        }
+        StringBuilder text = new StringBuilder("Task failed: " + task + " (exit code " + exitCode + ", " + time
+                + "); last output lines:");
+        for (String line : output.subList(Math.max(0, output.size() - FAILURE_LINES), output.size())) {
+            text.append(System.lineSeparator()).append("    ").append(line);
+        }
+        return text.toString();
     }
 
     /** Adds an editor line to Task Output (F-051: link notes). */
@@ -225,6 +308,11 @@ public final class GradleTaskRunner implements AutoCloseable {
             output.removeFirst();
         }
         output.addLast(line);
+    }
+
+    /** The running or last task's Gradle arguments (the toolbar shows them, F-068). */
+    public synchronized String taskLabel() {
+        return taskName;
     }
 
     public synchronized boolean isRunning() {

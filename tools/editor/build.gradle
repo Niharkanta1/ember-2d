@@ -9,6 +9,9 @@ dependencies {
     implementation project(':tools:new-game')
     // F-057: autotile tables are checked and painted by the runtime's own TerrainPainter (ARCHITECTURE.md rule 13).
     implementation project(':kits:kit-procgen')
+    // F-054: the asset browser asks ManifestTool what Update Manifest would add, and previews FreeType fonts.
+    implementation project(':tools:asset-tools')
+    implementation libs.gdx.freetype
     implementation libs.imgui.binding
     implementation libs.imgui.lwjgl3
     runtimeOnly libs.imgui.natives.windows

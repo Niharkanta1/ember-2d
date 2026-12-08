@@ -5,9 +5,11 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
 import dev.ember2d.animation.Clip;
 import dev.ember2d.animation.ClipSet;
+import dev.ember2d.core.Log;
 import dev.ember2d.editor.animation.AsmDocument.StateFields;
 import dev.ember2d.editor.animation.AsmDocument.TransitionFields;
 import dev.ember2d.editor.animation.ClipsDocument.ClipFields;
+import dev.ember2d.editor.ui.Theme;
 import imgui.ImGui;
 import imgui.flag.ImGuiFocusedFlags;
 import imgui.flag.ImGuiTableBgTarget;
@@ -37,6 +39,8 @@ import java.util.TreeMap;
  * runtime's messages, shown beside their fields. Built-in demos open read-only; the simulator and preview still work.
  */
 public final class AnimationPanel implements Disposable {
+
+    private static final Log LOG = Log.get("editor.animation");
 
     /** What the tab asks of the editor. */
     public interface Host {
@@ -239,9 +243,11 @@ public final class AnimationPanel implements Disposable {
             history().markSaved();
             diskText = doc().toJson();
             status = "Saved " + file.getFileName();
+            LOG.info("Saved animation " + file);
             return null;
         } catch (IOException | RuntimeException e) {
             status = "Not saved: " + e.getMessage();
+            LOG.warn("Animation " + file + ": " + status, e);
             return status;
         }
     }
@@ -297,7 +303,7 @@ public final class AnimationPanel implements Disposable {
         }
         wasFocused = focused;
         if (loadError != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, "Cannot edit " + file.getFileName() + ": " + loadError);
+            Theme.error("Cannot edit " + file.getFileName() + ": " + loadError);
             ImGui.textWrapped("Fix the file in a text editor; it is read again when this tab gets the focus.");
             return;
         }
@@ -378,10 +384,10 @@ public final class AnimationPanel implements Disposable {
         ImGui.sameLine();
         ImGui.textDisabled(AnimationFiles.relative(host.assetsDir(), file) + "  (" + id + ")");
         if (demoReason != null) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, demoReason);
+            Theme.warning(demoReason);
         }
         if (status != null) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, status);
+            Theme.warning(status);
         }
         if (!problems.isEmpty()) {
             ImGui.pushStyleColor(imgui.flag.ImGuiCol.Text, 1f, 0.45f, 0.4f, 1f);
@@ -540,7 +546,7 @@ public final class AnimationPanel implements Disposable {
     }
 
     private static void error(String message) {
-        ImGui.textColored(1f, 0.45f, 0.4f, 1f, message);
+        Theme.error(message);
     }
 
     // ================================================================== clip sets
@@ -1376,7 +1382,7 @@ public final class AnimationPanel implements Disposable {
         if (sim.error() != null) {
             error("Not running: " + sim.error());
         } else if (!problems.isEmpty() && sim.state() != null) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Running the last valid version (the edited file has "
+            Theme.warning("Running the last valid version (the edited file has "
                     + "problems), as the game's hot reload does.");
         }
         float left = Math.min(300f, ImGui.getContentRegionAvailX() * 0.45f);

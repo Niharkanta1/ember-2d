@@ -25,6 +25,7 @@ import dev.ember2d.editor.scene.ComponentSchemaDocument;
 import dev.ember2d.editor.scene.EcsSceneDocument;
 import dev.ember2d.editor.scene.ScenePicker;
 import dev.ember2d.editor.scene.SceneSettingsDocument;
+import dev.ember2d.editor.ui.Theme;
 import dev.ember2d.render.MaterialLibrary;
 import dev.ember2d.tilemap.TileMap;
 import dev.ember2d.tilemap.TileMapRenderer;
@@ -197,7 +198,7 @@ public final class SceneViewPanel implements Disposable {
         }
         drawToolbar(document, host);
         if (stopped != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, "Preview stopped: " + stopped + " - Refresh");
+            Theme.error("Preview stopped: " + stopped + " - Refresh");
             return;
         }
         rebuildItems(document, schema);
@@ -278,7 +279,7 @@ public final class SceneViewPanel implements Disposable {
         int problemCount = itemProblems.size() + assetProblems.size();
         if (problemCount > 0) {
             ImGui.sameLine();
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, problemCount + " asset problem(s), see Problems");
+            Theme.warning(problemCount + " asset problem(s), see Problems");
         }
     }
 

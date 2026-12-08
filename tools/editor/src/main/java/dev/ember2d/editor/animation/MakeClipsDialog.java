@@ -1,5 +1,6 @@
 package dev.ember2d.editor.animation;
 
+import dev.ember2d.editor.ui.Theme;
 import imgui.ImGui;
 import imgui.type.ImString;
 import java.nio.file.Path;
@@ -53,10 +54,10 @@ public final class MakeClipsDialog {
         List<String> problems = AnimationFiles.makeClipsProblems(assetsDir, from.get(), name.get(), frame.get(),
                 duration.get());
         for (String p : problems) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, p);
+            Theme.warning(p);
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Theme.error(problem);
         }
         Path output = AnimationFiles.makeClipsOutput(assetsDir, from.get(), name.get());
         if (output != null) {

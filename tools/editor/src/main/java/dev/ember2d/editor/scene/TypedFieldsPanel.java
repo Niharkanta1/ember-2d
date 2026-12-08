@@ -1,5 +1,6 @@
 package dev.ember2d.editor.scene;
 
+import dev.ember2d.editor.ui.Theme;
 import imgui.ImGui;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiTableColumnFlags;
@@ -59,7 +60,7 @@ public final class TypedFieldsPanel {
                     ImGui.popStyleVar();
                 }
                 if (row.error() != null) {
-                    ImGui.textColored(1f, 0.45f, 0.4f, 1f, row.error());
+                    Theme.error(row.error());
                 }
                 ImGui.tableNextColumn();
                 if (row.set() && !row.unknown()) {
@@ -152,7 +153,7 @@ public final class TypedFieldsPanel {
                 return floats(value);
             case "MATERIAL_PARAMS":
             case "STRING_MAP": {
-                String text = "null".equals(value) ? "{}" : value;
+                String text = value == null || "null".equals(value) ? "{}" : value;   // no default: null
                 ImString v = new ImString(text, text.length() + 2048);
                 if (ImGui.inputTextMultiline("##v", v, -1f, ImGui.getTextLineHeight() * 4f)) {
                     try {

@@ -13,11 +13,13 @@ import com.badlogic.gdx.maps.tiled.TiledMapTile;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Disposable;
+import dev.ember2d.core.Log;
 import dev.ember2d.core.Time;
 import dev.ember2d.editor.project.PreviewResolution;
 import dev.ember2d.editor.sceneview.ParallaxMatch;
 import dev.ember2d.editor.sceneview.PreviewRenderer;
 import dev.ember2d.editor.sceneview.SceneViewCamera;
+import dev.ember2d.editor.ui.Theme;
 import dev.ember2d.render.MaterialLibrary;
 import dev.ember2d.tilemap.TileMap;
 import dev.ember2d.tilemap.TileMapRenderer;
@@ -52,6 +54,8 @@ import java.util.Set;
  */
 public final class MapEditorPanel implements Disposable {
 
+    private static final Log LOG = Log.get("editor.map");
+
     /** What the panel asks of the editor. */
     public interface Host {
         /** Every map of the game, for "This tileset is used by N maps". */
@@ -74,7 +78,14 @@ public final class MapEditorPanel implements Disposable {
     }
 
     private static final String LAYER_PAYLOAD = "EMBER_MAP_LAYER";
+    /** The side panel's starting width; the splitter next to it resizes it. */
     private static final float SIDE_WIDTH = 330f;
+    static final float SIDE_MIN = 220f;
+    /** The canvas keeps at least this much room when the side panel is widened. */
+    static final float CANVAS_MIN = 200f;
+    private static final float SPLITTER = 6f;
+    private static final int COLOR_SPLITTER = color(1f, 1f, 1f, 0.12f);
+    private static final int COLOR_SPLITTER_ACTIVE = color(0.94f, 0.48f, 0.23f, 0.9f);
     private static final int COLOR_GRID = color(1f, 1f, 1f, 0.10f);
     private static final int COLOR_BORDER = color(1f, 1f, 1f, 0.55f);
     private static final int COLOR_PREVIEW = color(0.56f, 0.88f, 0.68f, 0.95f);
@@ -93,7 +104,10 @@ public final class MapEditorPanel implements Disposable {
     private final ImBoolean showCollision = new ImBoolean(true);
     private final ImBoolean parallaxOff = new ImBoolean(false);
     private final ImBoolean animate = new ImBoolean(false);
+    /** View › Tile Shapes (F-067). */
+    private final ImBoolean showTileShapes = new ImBoolean(false);
     private final AnimationTime time = new AnimationTime();
+    private float sideWidth = SIDE_WIDTH;
 
     // GL
     private SpriteBatch batch;
@@ -124,6 +138,14 @@ public final class MapEditorPanel implements Disposable {
     private int[] paletteDrag;
     private int[] paletteEnd;
     private int selectedTile = -1;
+    /** F-067: the palette edits tile shapes instead of picking a brush. */
+    private boolean shapesMode;
+    private TileShapeTool shapeTool;
+    private List<TileShapeOverlay.Placed> shapeOverlay = List.of();
+    private int shapeOverlayVersion = -1;
+    private Map<Integer, List<TileShapeDocument.Shape>> paletteShapes = Map.of();
+    private int paletteShapesVersion = -1;
+    private MapDocument.Tileset paletteShapesTileset;
 
     // side panel inputs
     private final ImString renameInput = new ImString(128);
@@ -261,9 +283,11 @@ public final class MapEditorPanel implements Disposable {
         try {
             session.save();
             problem = null;
+            LOG.info("Saved map " + file());
             return null;
         } catch (IOException | RuntimeException e) {
             problem = "not saved: " + e.getMessage();
+            LOG.warn("Map " + file() + " " + problem, e);
             return problem;
         }
     }
@@ -285,22 +309,42 @@ public final class MapEditorPanel implements Disposable {
     // ================================================================== drawing
 
     /** Draws the tab's contents into the current ImGui window. */
+    /** Whether View › Tile Shapes is on for this map. */
+    public boolean tileShapesShown() {
+        return showTileShapes.get();
+    }
+
+    public void showTileShapes(boolean show) {
+        showTileShapes.set(show);
+    }
+
+    private TileShapeTool shapeTool() {
+        if (shapeTool == null) {
+            shapeTool = new TileShapeTool(session);
+        }
+        return shapeTool;
+    }
+
     public void draw(Host host) {
         focused = ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
         drawToolbar(host);
         if (readOnly()) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Read-only: " + String.join("; ", session.readOnlyReasons()));
+            Theme.warning("Read-only: " + String.join("; ", session.readOnlyReasons()));
             ImGui.textWrapped("Edit this map in Tiled (it uses features the editor cannot write safely).");
         } else if (session.saveBlockedReason() != null) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, session.saveBlockedReason());
+            Theme.warning(session.saveBlockedReason());
         }
         drawSaveWarning();
         drawReautotile(host);
-        if (ImGui.beginChild("##mapSide", SIDE_WIDTH, 0f, true)) {
+        float total = ImGui.getContentRegionAvailX();
+        sideWidth = sideWidth(sideWidth, total);
+        if (ImGui.beginChild("##mapSide", sideWidth, 0f, true, imgui.flag.ImGuiWindowFlags.HorizontalScrollbar)) {
             drawSide(host);
         }
         ImGui.endChild();
-        ImGui.sameLine();
+        ImGui.sameLine(0f, 0f);
+        drawSplitter(total);
+        ImGui.sameLine(0f, 0f);
         if (ImGui.beginChild("##mapCanvas", 0f, 0f, false)) {
             drawCanvas(host);
         }
@@ -308,6 +352,36 @@ public final class MapEditorPanel implements Disposable {
         if (focused && !ImGui.getIO().getWantTextInput()) {
             handleKeys(host);
         }
+    }
+
+    /**
+     * The side panel's width clamped to the room there is: at least {@link #SIDE_MIN}, leaving the canvas at least
+     * {@link #CANVAS_MIN} (the side panel wins when the window is too narrow for both).
+     */
+    static float sideWidth(float wanted, float total) {
+        return Math.max(SIDE_MIN, Math.min(wanted, total - CANVAS_MIN - SPLITTER));
+    }
+
+    /** The bar between the side panel and the canvas: drag to resize, double-click to reset. */
+    private void drawSplitter(float total) {
+        float x = ImGui.getCursorScreenPosX();
+        float y = ImGui.getCursorScreenPosY();
+        float h = Math.max(1f, ImGui.getContentRegionAvailY());
+        ImGui.invisibleButton("##mapSplitter", SPLITTER, h);
+        boolean hovered = ImGui.isItemHovered();
+        boolean active = ImGui.isItemActive();
+        if (hovered || active) {
+            ImGui.setMouseCursor(imgui.flag.ImGuiMouseCursor.ResizeEW);
+            ImGui.setTooltip("Drag to resize the side panel; double-click to reset");
+        }
+        if (active) {
+            sideWidth = sideWidth(sideWidth + ImGui.getIO().getMouseDeltaX(), total);
+        }
+        if (hovered && ImGui.isMouseDoubleClicked(0)) {
+            sideWidth = sideWidth(SIDE_WIDTH, total);
+        }
+        ImGui.getWindowDrawList().addRectFilled(x + 2f, y, x + SPLITTER - 2f, y + h,
+                active || hovered ? COLOR_SPLITTER_ACTIVE : COLOR_SPLITTER);
     }
 
     private void drawToolbar(Host host) {
@@ -350,6 +424,9 @@ public final class MapEditorPanel implements Disposable {
         ImGui.checkbox("Collision", showCollision);
         ImGui.setItemTooltip("Tint the cells the game makes solid (red) or one-way (yellow)");
         ImGui.sameLine();
+        ImGui.checkbox("Tile Shapes", showTileShapes);
+        ImGui.setItemTooltip("Draw per-tile shapes: collision red, occluder yellow, nav blue (View > Tile Shapes)");
+        ImGui.sameLine();
         ImGui.checkbox("Parallax off", parallaxOff);
         ImGui.setItemTooltip("Draw every layer at factor 1 while painting (the file is unchanged)");
         ImGui.sameLine();
@@ -375,7 +452,7 @@ public final class MapEditorPanel implements Disposable {
             }
         }
         if (tiledProblem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, tiledProblem);
+            Theme.error(tiledProblem);
             ImGui.setNextItemWidth(ImGui.getFontSize() * 24f);
             ImGui.inputTextWithHint("##tiledPath", "path to tiled executable", tiledPathInput);
             ImGui.sameLine();
@@ -389,7 +466,7 @@ public final class MapEditorPanel implements Disposable {
             }
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Theme.error(problem);
         }
     }
 
@@ -402,7 +479,7 @@ public final class MapEditorPanel implements Disposable {
             for (String w : pendingWarnings == null ? List.<String>of() : pendingWarnings) {
                 ImGui.bulletText(w);
             }
-            ImGui.text("Tile flag changes apply to every map that uses the tileset.");
+            ImGui.text("Tile flag and shape changes apply to every map that uses the tileset.");
             if (ImGui.button("Save")) {
                 save();
                 pendingWarnings = null;
@@ -420,6 +497,12 @@ public final class MapEditorPanel implements Disposable {
     // ------------------------------------------------------------------ keys
 
     private void handleKeys(Host host) {
+        if (shapesMode && shapeTool().tileset() != null) {
+            if (!readOnly()) {
+                shapeTool().handleKeys();   // R, P, E, V, Delete, Enter, Escape and Ctrl+C/V edit the tile's shapes
+            }
+            return;
+        }
         ImGuiIO io = ImGui.getIO();
         boolean ctrl = io.getKeyCtrl();
         if (!ctrl) {
@@ -463,7 +546,7 @@ public final class MapEditorPanel implements Disposable {
 
     private void drawCanvas(Host host) {
         if (stopped != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, "Canvas stopped: " + stopped);
+            Theme.error("Canvas stopped: " + stopped);
             if (ImGui.smallButton("Retry")) {
                 stopped = null;
                 runtime.dispose();
@@ -663,7 +746,12 @@ public final class MapEditorPanel implements Disposable {
 
     /** The current layer's grid shift (offset and parallax) for the current view. */
     private float[] shift() {
-        MapLayer layer = session.layerPath() == null ? null : runtime.layer(session.layerPath());
+        return shiftOf(session.layerPath());
+    }
+
+    /** A layer's grid shift (offset and parallax) for the current view. */
+    private float[] shiftOf(String path) {
+        MapLayer layer = path == null ? null : runtime.layer(path);
         if (layer == null) {
             return new float[] {0f, 0f};
         }
@@ -723,6 +811,9 @@ public final class MapEditorPanel implements Disposable {
         if (showCollision.get()) {
             drawCollision(draw, originX, originY, border);
         }
+        if (showTileShapes.get()) {
+            drawTileShapes(draw, originX, originY);
+        }
         MapEditorSession.Area sel = session.selection();
         if (sel != null) {
             float[] r = screenRect(originX, originY, s, sel.left(), sel.top(), sel.width(), sel.height());
@@ -756,6 +847,43 @@ public final class MapEditorPanel implements Disposable {
                 } else if (c == CollisionPreview.ONE_WAY) {
                     draw.addRectFilled(sx, sy, sx + cw, sy + Math.max(2f, ch * 0.15f), COLOR_ONE_WAY);
                 }
+            }
+        }
+    }
+
+    /** View › Tile Shapes: every placed tile's shapes, flipped as the cell is, on its layer's grid. */
+    private void drawTileShapes(ImDrawList draw, float originX, float originY) {
+        MapDocument doc = session.document();
+        if (shapeOverlayVersion != doc.version) {
+            shapeOverlay = TileShapeOverlay.placed(doc, path -> false);
+            shapeOverlayVersion = doc.version;
+        }
+        if (shapeOverlay.isEmpty()) {
+            return;
+        }
+        float ppu = resolution.pixelsPerUnit();
+        Map<String, float[]> shifts = new java.util.HashMap<>();
+        for (TileShapeOverlay.Placed p : shapeOverlay) {
+            if (session.hidden(p.layer())) {
+                continue;
+            }
+            float[] s = shifts.computeIfAbsent(p.layer(), this::shiftOf);
+            float[] corner = CanvasMath.cellCorner(p.cellX(), p.cellY(), s[0], s[1], tileW(), tileH(), doc.height());
+            float[] pts = p.points();
+            int n = pts.length / 2;
+            float[] screen = new float[pts.length];
+            for (int i = 0; i < n; i++) {
+                Vector2 v = camera.worldToScreen(corner[0] + pts[i * 2] / ppu, corner[1] + pts[i * 2 + 1] / ppu);
+                screen[i * 2] = originX + v.x;
+                screen[i * 2 + 1] = originY + v.y;
+            }
+            int color = TileShapeTool.colorOf(p.uses());
+            for (int i = 0; i < n; i++) {
+                if (!p.closed() && i == n - 1) {
+                    break;
+                }
+                int j = (i + 1) % n;
+                draw.addLine(screen[i * 2], screen[i * 2 + 1], screen[j * 2], screen[j * 2 + 1], color, 1.5f);
             }
         }
     }
@@ -1326,9 +1454,9 @@ public final class MapEditorPanel implements Disposable {
             }
         }
         if (terrainProblem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, terrainProblem);
+            Theme.error(terrainProblem);
         } else if (terrainTable != null && terrainTileset < 0) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Pick the tileset the table's ids refer to.");
+            Theme.warning("Pick the tileset the table's ids refer to.");
         } else if (session.terrainBrush() != null) {
             ImGui.textDisabled("Terrain \"" + terrainTable.terrain() + "\" on " + session.layerPath()
                     + ". Drag: on; Shift+drag: off.");
@@ -1457,7 +1585,7 @@ public final class MapEditorPanel implements Disposable {
         ImGui.inputInt("Seed", reSeed);
         ImGui.popItemWidth();
         if (reProblem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, reProblem);
+            Theme.error(reProblem);
         }
         ImGui.beginDisabled(choice == null || readOnly());
         if (ImGui.button("Re-autotile")) {
@@ -1510,6 +1638,17 @@ public final class MapEditorPanel implements Disposable {
         }
         paletteTileset = Math.min(paletteTileset, tilesets.size() - 1);
         MapDocument.Tileset ts = tilesets.get(paletteTileset);
+        if (ImGui.radioButton("Paint##paletteMode", !shapesMode)) {
+            shapesMode = false;
+        }
+        ImGui.sameLine();
+        if (ImGui.radioButton("Tile Shapes##paletteMode", shapesMode)) {
+            shapesMode = true;
+            if (selectedTile >= 0 && selectedTile < ts.tileCount()) {
+                shapeTool().open(ts, selectedTile);
+            }
+        }
+        ImGui.setItemTooltip("Draw collision, occluder and nav shapes on a tile (saved into the tileset)");
         ImGui.setNextItemWidth(-60f);
         if (ImGui.beginCombo("##tileset", ts.name() + (ts.file() != null ? " (" + ts.file().getFileName() + ")" : ""))) {
             for (int i = 0; i < tilesets.size(); i++) {
@@ -1551,7 +1690,17 @@ public final class MapEditorPanel implements Disposable {
                     draw.addRectFilled(x, y, x + cell, y + Math.max(2f, cellH * 0.15f), COLOR_ONE_WAY);
                 }
             }
-            if (ImGui.isItemHovered() && ImGui.isMouseClicked(0)) {
+            if (shapesMode) {
+                drawPaletteShapes(draw, doc, ts, ox, oy, cell, cellH, columns);
+            }
+            if (shapesMode && ImGui.isItemHovered() && ImGui.isMouseClicked(0)) {
+                int[] c = paletteCell(ox, oy, cell, cellH, columns, rows);
+                int local = c[1] * columns + c[0];
+                if (local < ts.tileCount()) {
+                    selectedTile = local;
+                    shapeTool().open(ts, local);
+                }
+            } else if (ImGui.isItemHovered() && ImGui.isMouseClicked(0)) {
                 paletteDrag = paletteCell(ox, oy, cell, cellH, columns, rows);
                 paletteEnd = paletteDrag;
             }
@@ -1581,10 +1730,53 @@ public final class MapEditorPanel implements Disposable {
             }
         }
         ImGui.endChild();
-        if (selectedTile >= 0 && selectedTile < ts.tileCount()) {
+        if (shapesMode) {
+            TileShapeTool tool = shapeTool();
+            if (tool.tileset() != null && tool.tileset().firstGid() != ts.firstGid()) {
+                tool.open(ts, -1);
+            }
+            TiledMapTile tile = tool.tile() >= 0 ? runtime.tile(ts.firstGid() + tool.tile()) : null;
+            tool.draw(tile == null ? null : tile.getTextureRegion(), readOnly());
+        } else if (selectedTile >= 0 && selectedTile < ts.tileCount()) {
             drawTileProperties(ts, selectedTile);
         } else {
             ImGui.textDisabled("Click a tile (or drag over several) to paint with it.");
+        }
+    }
+
+    /** Tile Shapes mode: each tile's shapes outlined on the palette, coloured by use. */
+    private void drawPaletteShapes(ImDrawList draw, MapDocument doc, MapDocument.Tileset ts, float ox, float oy,
+            float cell, float cellH, int columns) {
+        if (paletteShapesVersion != doc.version || !ts.equals(paletteShapesTileset)) {
+            paletteShapes = TileShapeDocument.all(doc, ts);
+            paletteShapesVersion = doc.version;
+            paletteShapesTileset = ts;
+        }
+        float sx = cell / ts.tileWidth();
+        float sy = cellH / ts.tileHeight();
+        for (Map.Entry<Integer, List<TileShapeDocument.Shape>> e : paletteShapes.entrySet()) {
+            int local = e.getKey();
+            if (local < 0 || local >= ts.tileCount()) {
+                continue;
+            }
+            float x = ox + (local % columns) * cell;
+            float y = oy + (local / columns) * cellH;
+            for (TileShapeDocument.Shape s : e.getValue()) {
+                if (s.kind() == TileShapeDocument.Kind.OTHER) {
+                    continue;
+                }
+                float[] pts = TileShapeOverlay.outline(s);
+                int n = pts.length / 2;
+                int color = TileShapeTool.colorOf(s.uses());
+                for (int i = 0; i < n; i++) {
+                    if (s.kind() == TileShapeDocument.Kind.POLYLINE && i == n - 1) {
+                        break;
+                    }
+                    int j = (i + 1) % n;
+                    draw.addLine(x + pts[i * 2] * sx, y + pts[i * 2 + 1] * sy, x + pts[j * 2] * sx,
+                            y + pts[j * 2 + 1] * sy, color, 1f);
+                }
+            }
         }
     }
 

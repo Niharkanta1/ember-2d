@@ -111,14 +111,14 @@ final class TilesetProperties {
         return tileset.file() != null ? doc.editTileset(label, tileset.file(), edit) : doc.edit(label, edit);
     }
 
-    private static boolean empty(Object t) {
+    static boolean empty(Object t) {
         if (t instanceof XmlTree.Element e) {
             return e.elements().isEmpty();
         }
         return ((JsonTree.Node) t).fields.size() == 1;   // only "id"
     }
 
-    private static void removeTile(Object ts, Object t) {
+    static void removeTile(Object ts, Object t) {
         if (ts instanceof XmlTree.Element e) {
             e.remove((XmlTree.Element) t);
         } else {
@@ -132,7 +132,7 @@ final class TilesetProperties {
     }
 
     /** Adds an empty tile entry in id order, where Tiled writes it. */
-    private static Object addTile(Object ts, int localId, int depth) {
+    static Object addTile(Object ts, int localId, int depth) {
         if (ts instanceof XmlTree.Element e) {
             XmlTree.Element tile = new XmlTree.Element("tile");
             tile.created = true;

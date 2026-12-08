@@ -3,9 +3,13 @@
  * {@code app} (the window, menus and panels), {@code project} (workspace, game projects, Gradle tasks),
  * {@code scene} (scene documents, history and typed fields), {@code sceneview} (the Scene View), {@code play}
  * (play from editor and the editor-game link), {@code map} (the map editor), {@code autotile} (autotile rule tables)
- * and {@code io} (lossless Tiled file trees). Dependencies point one way: {@code app} uses every feature package;
+ * {@code assets} (the asset browser and references, F-054, F-055), {@code health} (Project Health, F-055),
+ * {@code io} (lossless Tiled file trees), {@code log} (the session log and frame guard, F-069) and {@code ui} (theme,
+ * fonts, icons and toolbar, F-068). Dependencies point one way: {@code app} uses every feature package;
  * {@code sceneview} uses {@code scene} and {@code project}; {@code play} uses {@code scene}; {@code scene} uses
  * {@code project}; {@code map} uses {@code io}, {@code sceneview}, {@code project} and {@code autotile};
- * {@code autotile} uses {@code io}; {@code project} and {@code io} use none of them.
+ * {@code autotile} and {@code assets} use {@code io}; {@code health} uses {@code assets}; {@code project} and
+ * {@code io} use none of them; {@code log} and {@code ui} use none of the feature packages (any package may use
+ * them).
  */
 package dev.ember2d.editor;

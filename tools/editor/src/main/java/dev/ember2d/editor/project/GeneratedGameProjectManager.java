@@ -188,9 +188,15 @@ public final class GeneratedGameProjectManager {
 
     private record Line(String text, int start, int end) {}
 
+    /** Moves a file or folder to the system Recycle Bin (also used for prefab files, F-053). */
     @FunctionalInterface
-    interface RecycleBin {
+    public interface RecycleBin {
         void moveToTrash(Path directory) throws IOException;
+
+        /** The desktop's Recycle Bin. */
+        static RecycleBin desktop() {
+            return new DesktopRecycleBin();
+        }
     }
 
     private static final class DesktopRecycleBin implements RecycleBin {

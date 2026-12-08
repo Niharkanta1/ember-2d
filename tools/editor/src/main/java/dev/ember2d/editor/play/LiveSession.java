@@ -62,6 +62,8 @@ public final class LiveSession {
     private Map<String, String> values = Map.of();
     private boolean valuesReceived;
     private String problem;
+    private List<SystemPipelineModel.PhaseRow> pipeline;
+    private String pipelineError;
 
     /** Takes one message from the game. */
     public void handle(LinkMessage m) {
@@ -96,6 +98,14 @@ public final class LiveSession {
                 values = map;
                 valuesReceived = true;
                 problem = null;
+            }
+            case "systems" -> {
+                try {
+                    pipeline = SystemPipelineModel.fromLink(body);
+                    pipelineError = null;
+                } catch (IllegalArgumentException e) {
+                    pipelineError = e.getMessage();   // the last good list stays
+                }
             }
             case "error" -> problem = body.getString("reason", "the game reported an error");
             default -> {
@@ -136,7 +146,19 @@ public final class LiveSession {
         timeScale = 1f;
         entities = List.of();
         truncated = false;
+        pipeline = null;
+        pipelineError = null;
         select(NONE);
+    }
+
+    /** The game's systems by phase (F-052), or null before the first answer. */
+    List<SystemPipelineModel.PhaseRow> pipeline() {
+        return pipeline;
+    }
+
+    /** Why the last systems answer could not be read, or null. */
+    String pipelineError() {
+        return pipelineError;
     }
 
     public boolean paused() {

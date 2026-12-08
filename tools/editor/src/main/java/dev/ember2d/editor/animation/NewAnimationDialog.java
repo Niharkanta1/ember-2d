@@ -1,5 +1,6 @@
 package dev.ember2d.editor.animation;
 
+import dev.ember2d.editor.ui.Theme;
 import imgui.ImGui;
 import imgui.type.ImString;
 import java.io.IOException;
@@ -100,10 +101,10 @@ public final class NewAnimationDialog {
             problems.add(clips == null ? "Cannot read the clip set: " + readProblem : "The clip set has no clips");
         }
         for (String p : problems) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, p);
+            Theme.warning(p);
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Theme.error(problem);
         }
         if (clips != null && !clips.clipNames().isEmpty()) {
             ImGui.textDisabled("States: " + String.join(", ", clips.clipNames()) + " (initial: "

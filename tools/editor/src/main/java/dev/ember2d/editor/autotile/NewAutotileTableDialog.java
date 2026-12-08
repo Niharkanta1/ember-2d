@@ -1,5 +1,6 @@
 package dev.ember2d.editor.autotile;
 
+import dev.ember2d.editor.ui.Theme;
 import imgui.ImGui;
 import imgui.type.ImInt;
 import imgui.type.ImString;
@@ -71,13 +72,13 @@ public final class NewAutotileTableDialog {
         String layoutName = LAYOUTS[Math.max(0, Math.min(1, layout.get()))];
         List<String> problems = AutotileFiles.problems(assetsDir, id.get().trim(), layoutName, terrain.get());
         for (String p : problems) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, p);
+            Theme.warning(p);
         }
         if (tileset == null) {
-            ImGui.textColored(0.95f, 0.76f, 0.31f, 1f, "Without a tileset the tiles cannot be shown (pick it later)");
+            Theme.warning("Without a tileset the tiles cannot be shown (pick it later)");
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Theme.error(problem);
         }
         ImGui.textDisabled("Writes assets/tiles/" + id.get().trim() + AutotileFiles.SUFFIX
                 + " and runs the assetManifest task.");
