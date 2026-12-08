@@ -42,7 +42,8 @@ public final class EditorMain {
             screenshots = screenshotRun(args);
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name>]");
+            System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name> "
+                    + "[--material <id>]]");
             System.exit(2);
             return;
         }
@@ -87,28 +88,33 @@ public final class EditorMain {
         }
     }
 
-    /** {@code --screenshot <folder> --project <repo> --game <name>} (F-068), or null without {@code --screenshot}. */
+    /**
+     * {@code --screenshot <folder> --project <repo> --game <name> [--material <id>]} (F-068, F-059), or null without
+     * {@code --screenshot}.
+     */
     static ScreenshotRun screenshotRun(String[] args) {
         String folder = null;
         String project = null;
         String game = null;
+        String material = null;
         for (int i = 0; i < args.length; i++) {
             String value = i + 1 < args.length ? args[i + 1] : null;
             switch (args[i]) {
                 case "--screenshot" -> folder = required(args[i], value);
                 case "--project" -> project = required(args[i], value);
                 case "--game" -> game = required(args[i], value);
+                case "--material" -> material = required(args[i], value);
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
             i++;
         }
-        if (folder == null && project == null && game == null) {
+        if (folder == null && project == null && game == null && material == null) {
             return null;
         }
         if (folder == null || project == null || game == null) {
             throw new IllegalArgumentException("--screenshot needs --project and --game");
         }
-        return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game);
+        return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game, material);
     }
 
     private static String required(String option, String value) {

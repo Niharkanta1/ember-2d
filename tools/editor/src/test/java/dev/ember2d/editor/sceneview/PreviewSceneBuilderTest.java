@@ -117,4 +117,26 @@ class PreviewSceneBuilderTest {
         assertThat(sign.text().scale()).isEqualTo(1f);
         assertThat(PreviewSceneBuilder.assetIds(List.of(sign))).containsExactly("font.pixel");
     }
+    @Test
+    void spritesCarryTheirMaterialAndGameMaterialsAreLoaded() {
+        EcsSceneDocument document = EcsSceneDocument.empty().addEntity().addEntity();
+        List<EcsSceneDocument.EntityDocument> e = document.entities();
+        document = document.addComponent(e.get(0).id(), "Sprite")
+                .updateComponent(e.get(0).id(), "Sprite", "{\"regionId\": \"tex.hero\", \"materialId\": "
+                        + "\"material.glow\", \"params\": {\"u_strength\": 1.5, \"u_tint\": \"#ff0000ff\", "
+                        + "\"u_dir\": [1, 0]}}")
+                .addComponent(e.get(1).id(), "Sprite")
+                .updateComponent(e.get(1).id(), "Sprite",
+                        "{\"regionId\": \"tex.hero\", \"materialId\": \"material.water\"}");
+        List<PreviewSceneBuilder.PreviewItem> items = PreviewSceneBuilder.build(document, schema,
+                id -> MANIFEST.contains(id) || id.equals("material.glow"), problems::add);
+        PreviewSceneBuilder.SpriteItem glow = items.get(0).sprite();
+        assertThat(glow.materialId()).isEqualTo("material.glow");
+        dev.ember2d.render.MaterialParams params = PreviewSceneBuilder.params(glow.paramsJson());
+        assertThat(params.size()).isEqualTo(3);
+        assertThat(params.get("u_strength", 0f)).isEqualTo(1.5f);
+        assertThat(items.get(1).sprite().paramsJson()).isNull();
+        assertThat(PreviewSceneBuilder.params(null).isEmpty()).isTrue();
+        assertThat(PreviewSceneBuilder.assetIds(items)).containsExactly("tex.hero", "material.glow");
+    }
 }

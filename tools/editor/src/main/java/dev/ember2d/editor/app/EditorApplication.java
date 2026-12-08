@@ -8,6 +8,9 @@ import dev.ember2d.core.Log;
 import dev.ember2d.editor.animation.AnimationAssets;
 import dev.ember2d.editor.animation.AnimationFiles;
 import dev.ember2d.editor.animation.AnimationPanel;
+import dev.ember2d.editor.material.MaterialPanel;
+import dev.ember2d.editor.material.MaterialTemplates;
+import dev.ember2d.editor.material.NewMaterialDialog;
 import dev.ember2d.editor.animation.MakeClipsDialog;
 import dev.ember2d.editor.animation.NewAnimationDialog;
 import dev.ember2d.editor.autotile.AutotileFiles;
@@ -137,7 +140,7 @@ public final class EditorApplication implements ApplicationListener {
         @Override
         public void saveAllAndExit() {
             saveAllDocuments();
-            if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || prefabsDirty()) {
+            if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || prefabsDirty()) {
                 LOG.warn("Save All and Exit: some documents could not be saved; the editor stays open");
             } else {
                 exitGuard.saveSucceeded();
@@ -375,6 +378,17 @@ public final class EditorApplication implements ApplicationListener {
     private Path makeClipsOutput;
     private long makeClipsTaskVersion = -1;
     private String animationProblem;
+    // ---- F-059: Material tabs ----
+    private record OpenMaterial(MaterialPanel panel, ProjectInspector.GameProject game, MaterialPanel.Host host) {
+    }
+
+    private final List<OpenMaterial> openMaterials = new ArrayList<>();
+    private final NewMaterialDialog newMaterialDialog = new NewMaterialDialog();
+    private final java.util.Map<Path, GameManifest> materialManifests = new java.util.HashMap<>();
+    private OpenMaterial activeMaterial;
+    private OpenMaterial pendingCloseMaterial;
+    private ProjectInspector.GameProject newMaterialGame;
+    private OpenMaterial screenshotMaterial;
     private ProjectInspector.GameProject newMapGame;
     private boolean tilesetForNewMap;
     private int sceneDockId;
@@ -511,6 +525,7 @@ public final class EditorApplication implements ApplicationListener {
         CLOSE_MAP,
         CLOSE_TABLE,
         CLOSE_ANIMATION,
+        CLOSE_MATERIAL,
         EXIT
     }
 
@@ -573,6 +588,14 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         openEcsWorld(game);
+        if (run.material() != null) {
+            openMaterialById(game, run.material());
+            screenshotMaterial = activeMaterial;
+            if (activeMaterial != null) {
+                activeMaterial.panel().preview().setPlaying(false);
+                activeMaterial.panel().preview().setTime(1f);
+            }
+        }
     }
 
     /** After a drawn frame in a screenshot run: applies the next look, or writes the picture when it settled. */
@@ -755,6 +778,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Maps", this::drawMaps);
         frameGuard.panel("Autotile Tables", this::drawTables);
         frameGuard.panel("Animations", this::drawAnimations);
+        frameGuard.panel("Materials", this::drawMaterials);
         frameGuard.panel("Inspector", this::drawInspector);
         frameGuard.panel("System Pipeline", this::drawSystemPipeline);
         frameGuard.panel("Task Output", this::drawTaskOutput);
@@ -772,6 +796,7 @@ public final class EditorApplication implements ApplicationListener {
                 assetBrowser.drawDialogs(assetsHost);
             }
             drawAnimationDialogs();
+            drawMaterialDialogs();
             if (focusWorldRequested) {
                 ImGui.setWindowFocus(WORLD_WINDOW);
                 focusWorldRequested = false;
@@ -798,7 +823,8 @@ public final class EditorApplication implements ApplicationListener {
      * on the next frame (F-044).
      */
     public boolean closeRequested() {
-        return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || prefabsDirty())
+        return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
+                || prefabsDirty())
                 == ExitGuard.Decision.ALLOW;
     }
 
@@ -824,7 +850,9 @@ public final class EditorApplication implements ApplicationListener {
             setScale(100);
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeAnimation != null) {
+            if (activeMaterial != null) {
+                activeMaterial.panel().requestSave(activeMaterial.host());
+            } else if (activeAnimation != null) {
                 activeAnimation.panel().requestSave();
             } else if (activeTable != null) {
                 activeTable.panel().requestSave();
@@ -836,7 +864,17 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
-        if (activeAnimation != null) {
+        if (activeMaterial != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeMaterial.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeMaterial.panel().redo();
+                }
+            }
+        } else if (activeAnimation != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeAnimation.panel().undo();
@@ -1007,6 +1045,40 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseAnimation(activeAnimation);
             }
             ImGui.separator();
+            if (ImGui.beginMenu("Open Material", selectedEcsGame != null)) {
+                Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> files = materialFiles(assets);
+                for (Path f : files) {
+                    if (ImGui.menuItem(AnimationFiles.relative(assets, f))) {
+                        openMaterial(selectedEcsGame, f);
+                    }
+                }
+                if (files.isEmpty()) {
+                    ImGui.textDisabled("No *.material.json in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.beginMenu("Open Built-in Material")) {
+                for (String id : List.of(dev.ember2d.render.MaterialLibrary.WIND,
+                        dev.ember2d.render.MaterialLibrary.DISSOLVE, dev.ember2d.render.MaterialLibrary.SCROLL,
+                        dev.ember2d.render.MaterialLibrary.WATER)) {
+                    if (ImGui.menuItem(id)) {
+                        openBuiltInMaterial(selectedEcsGame, id);
+                    }
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.menuItem("New Material...", "", false, canCreateMaps)) {
+                startNewMaterial(selectedEcsGame, null);
+            }
+            boolean materialSavable = activeMaterial != null && activeMaterial.panel().dirty();
+            if (ImGui.menuItem("Save Material", "Ctrl+S", false, materialSavable)) {
+                activeMaterial.panel().requestSave(activeMaterial.host());
+            }
+            if (ImGui.menuItem("Close Material", "", false, activeMaterial != null)) {
+                requestCloseMaterial(activeMaterial);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Import Assets...", "", false, assetBrowser != null && !assetBrowser.writeBlocked())) {
                 assetsOpen.set(true);
                 assetBrowser.startImport();
@@ -1017,7 +1089,20 @@ public final class EditorApplication implements ApplicationListener {
             }
             ImGui.endMenu();
         }
-        if (activeAnimation != null && ImGui.beginMenu("Edit")) {
+        if (activeMaterial != null && ImGui.beginMenu("Edit")) {
+            MaterialPanel material = activeMaterial.panel();
+            String undoLabel = material.undoLabel();
+            String redoLabel = material.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false,
+                    material.canUndo())) {
+                material.undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false,
+                    material.canRedo())) {
+                material.redo();
+            }
+            ImGui.endMenu();
+        } else if (activeMaterial == null && activeAnimation != null && ImGui.beginMenu("Edit")) {
             AnimationPanel animation = activeAnimation.panel();
             String undoLabel = animation.undoLabel();
             String redoLabel = animation.redoLabel();
@@ -1030,7 +1115,7 @@ public final class EditorApplication implements ApplicationListener {
                 animation.redo();
             }
             ImGui.endMenu();
-        } else if (activeAnimation == null && activeTable != null && ImGui.beginMenu("Edit")) {
+        } else if (activeMaterial == null && activeAnimation == null && activeTable != null && ImGui.beginMenu("Edit")) {
             AutotilePanel table = activeTable.panel();
             String undoLabel = table.undoLabel();
             String redoLabel = table.redoLabel();
@@ -1041,7 +1126,7 @@ public final class EditorApplication implements ApplicationListener {
                 table.redo();
             }
             ImGui.endMenu();
-        } else if (activeAnimation == null && activeTable == null && activeMap != null && ImGui.beginMenu("Edit")) {
+        } else if (activeMaterial == null && activeAnimation == null && activeTable == null && activeMap != null && ImGui.beginMenu("Edit")) {
             MapEditorPanel map = activeMap.panel();
             String undoLabel = map.undoLabel();
             String redoLabel = map.redoLabel();
@@ -1052,7 +1137,7 @@ public final class EditorApplication implements ApplicationListener {
                 map.redo();
             }
             ImGui.endMenu();
-        } else if (activeAnimation == null && activeTable == null && activeMap == null && prefabActive
+        } else if (activeMaterial == null && activeAnimation == null && activeTable == null && activeMap == null && prefabActive
                 && prefabs != null && ImGui.beginMenu("Edit")) {
             String undoLabel = prefabs.undoLabel();
             String redoLabel = prefabs.redoLabel();
@@ -1063,7 +1148,7 @@ public final class EditorApplication implements ApplicationListener {
                 prefabs.redo();
             }
             ImGui.endMenu();
-        } else if (activeAnimation == null && activeTable == null && activeMap == null
+        } else if (activeMaterial == null && activeAnimation == null && activeTable == null && activeMap == null
                 && ImGui.beginMenu("Edit")) {
             boolean editable = selectedEcsGame != null;
             String undoLabel = history.undoLabel();
@@ -1249,6 +1334,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenAnimation animation : openAnimations) {
             imgui.internal.ImGui.dockBuilderDockWindow(animationWindowId(animation.panel()), sceneNode.get());
         }
+        for (OpenMaterial material : openMaterials) {
+            imgui.internal.ImGui.dockBuilderDockWindow(materialWindowId(material.panel()), sceneNode.get());
+        }
         imgui.internal.ImGui.dockBuilderDockWindow(INSPECTOR_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PIPELINE_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(TASK_OUTPUT_WINDOW, bottomNode.get());
@@ -1360,6 +1448,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
+                activeMaterial = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1421,6 +1510,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
+                activeMaterial = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1468,6 +1558,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;
                 activeTable = null;
+                activeMaterial = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1494,6 +1585,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;
                 activeTable = null;
+                activeMaterial = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1519,6 +1611,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;
                 activeTable = null;
+                activeMaterial = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1542,6 +1635,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;
                 activeTable = null;
+                activeMaterial = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1588,6 +1682,7 @@ public final class EditorApplication implements ApplicationListener {
         switch (target) {
             case MAP -> openMap(game, file);
             case ANIMATION -> openAnimation(game, file);
+            case MATERIAL -> openMaterial(game, file);
             case AUTOTILE -> openTable(game, file);
             case PREFAB -> {
                 String path = item.path();
@@ -1619,6 +1714,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenAnimation animation : openAnimations) {
             n += animation.panel().dirty() ? 1 : 0;
+        }
+        for (OpenMaterial material : openMaterials) {
+            n += material.panel().dirty() ? 1 : 0;
         }
         return n + (prefabsDirty() ? 1 : 0);
     }
@@ -1678,6 +1776,7 @@ public final class EditorApplication implements ApplicationListener {
             }
             case MAP -> openMap(game, assets.resolve(opener.file()));
             case ANIMATION -> openAnimation(game, assets.resolve(opener.file()));
+            case MATERIAL -> openMaterial(game, assets.resolve(opener.file()));
             default -> showAssetFile(opener.file());
         }
     }
@@ -1698,7 +1797,7 @@ public final class EditorApplication implements ApplicationListener {
             return "A task or the game is running.";
         }
         if (dirtyDocuments() > 0) {
-            return "Save or revert the open scene, prefabs, maps, tables and animations first.";
+            return "Save or revert the open scene, prefabs, maps, tables, animations and materials first.";
         }
         Path file = GameManifest.assetsDirFor(selectedEcsGame).resolve(item.path()).toAbsolutePath().normalize();
         for (OpenMap map : openMaps) {
@@ -1714,6 +1813,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenAnimation animation : openAnimations) {
             if (file.equals(animation.panel().file().toAbsolutePath().normalize())) {
                 return "Close its Animation tab first.";
+            }
+        }
+        for (OpenMaterial material : openMaterials) {
+            if (file.equals(material.panel().file())) {
+                return "Close its Material tab first.";
             }
         }
         return null;
@@ -1896,6 +2000,7 @@ public final class EditorApplication implements ApplicationListener {
                 if (panel.focused()) {
                     activeMap = map;
                     activeTable = null;
+                    activeMaterial = null;
                     activeAnimation = null;
                 }
             }
@@ -2033,6 +2138,7 @@ public final class EditorApplication implements ApplicationListener {
                 if (panel.focused()) {
                     activeAnimation = animation;
                     activeTable = null;
+                    activeMaterial = null;
                     activeMap = null;
                 }
             }
@@ -2062,6 +2168,7 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.setWindowFocus(animationWindowId(animation.panel()));
                 activeAnimation = animation;
                 activeTable = null;
+                activeMaterial = null;
                 activeMap = null;
                 return;
             }
@@ -2076,6 +2183,7 @@ public final class EditorApplication implements ApplicationListener {
         Log.get("editor.animation").info("Opened animation " + animation.panel().file());
         activeAnimation = animation;
         activeTable = null;
+        activeMaterial = null;
         activeMap = null;
     }
 
@@ -2192,6 +2300,264 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    // ---- F-059: Material tabs ----
+
+    private static String materialWindowId(MaterialPanel panel) {
+        return "###material:" + panel.key();
+    }
+
+    /** The game's manifest for its Material tabs, read once until a task changes it; null when unreadable. */
+    private GameManifest materialManifest(ProjectInspector.GameProject game) {
+        if (game == null) {
+            return null;
+        }
+        Path root = game.root().toAbsolutePath().normalize();
+        GameManifest manifest = materialManifests.get(root);
+        if (manifest == null) {
+            try {
+                manifest = GameManifest.read(game);
+                materialManifests.put(root, manifest);
+            } catch (IOException e) {
+                return null;
+            }
+        }
+        return manifest;
+    }
+
+    /** The game's {@code *.material.json} files, sorted. */
+    private static List<Path> materialFiles(Path assetsDir) {
+        if (!Files.isDirectory(assetsDir)) {
+            return List.of();
+        }
+        try (java.util.stream.Stream<Path> walk = Files.walk(assetsDir)) {
+            return walk.filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+                    .endsWith(".material.json")).sorted().toList();
+        } catch (IOException | java.io.UncheckedIOException e) {
+            return List.of();
+        }
+    }
+
+    private void drawMaterials() {
+        OpenMaterial close = null;
+        for (OpenMaterial material : List.copyOf(openMaterials)) {
+            MaterialPanel panel = material.panel();
+            String title = Icons.label(Icons.LAYERS, "Material: ") + panel.title() + (panel.dirty() ? " *" : "")
+                    + (panel.builtInId() != null ? " (built-in)"
+                            : tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited()))
+                    + materialWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            if (screenshotRun != null && material == screenshotMaterial) {
+                ImGui.setNextWindowFocus();   // F-059: the screenshot shows this tab
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                panel.draw(material.host());
+                if (panel.focused()) {
+                    activeMaterial = material;
+                    activeAnimation = null;
+                    activeTable = null;
+                    activeMap = null;
+                    prefabActive = false;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = material;
+            }
+        }
+        if (close != null) {
+            requestCloseMaterial(close);
+        }
+    }
+
+    private boolean materialsDirty() {
+        for (OpenMaterial material : openMaterials) {
+            if (material.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void focusMaterial(OpenMaterial material) {
+        ImGui.setWindowFocus(materialWindowId(material.panel()));
+        activeMaterial = material;
+        activeAnimation = null;
+        activeTable = null;
+        activeMap = null;
+    }
+
+    /** Opens a game material in a tab (File › Open Material, Assets, the Inspector). */
+    private void openMaterial(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenMaterial material : openMaterials) {
+            if (normalized.equals(material.panel().file())) {
+                focusMaterial(material);
+                return;
+            }
+        }
+        MaterialPanel panel = MaterialPanel.open(normalized, game.builtInDemo() ? DEMO_NOT_SAVED : null,
+                GameManifest.assetsDirFor(game));
+        OpenMaterial material = new OpenMaterial(panel, game, materialHost(game));
+        openMaterials.add(material);
+        Log.get("editor.material").info("Opened material " + normalized);
+        focusMaterial(material);
+    }
+
+    /** Opens a built-in material read-only (File › Open Built-in Material, the Inspector). */
+    private void openBuiltInMaterial(ProjectInspector.GameProject game, String id) {
+        for (OpenMaterial material : openMaterials) {
+            if (id.equals(material.panel().builtInId())) {
+                focusMaterial(material);
+                return;
+            }
+        }
+        MaterialPanel panel = MaterialPanel.builtIn(id, game == null ? null : GameManifest.assetsDirFor(game));
+        OpenMaterial material = new OpenMaterial(panel, game, materialHost(game));
+        openMaterials.add(material);
+        Log.get("editor.material").info("Opened built-in material " + id);
+        focusMaterial(material);
+    }
+
+    /** Opens the material a {@code Sprite.materialId} names: built in, or a manifest entry of the game. */
+    private void openMaterialById(ProjectInspector.GameProject game, String id) {
+        if (MaterialTemplates.isBuiltIn(id)) {
+            openBuiltInMaterial(game, id);
+            return;
+        }
+        GameManifest manifest = materialManifest(game);
+        GameManifest.Entry entry = manifest == null ? null : manifest.entry(id);
+        if (entry == null) {
+            sceneProblem = "No material " + id + " in the game's manifest (run Update Manifest).";
+            return;
+        }
+        openMaterial(game, GameManifest.assetsDirFor(game).resolve(entry.path()));
+    }
+
+    private MaterialPanel.Host materialHost(ProjectInspector.GameProject game) {
+        return new MaterialPanel.Host() {
+            @Override
+            public Path assetsDir() {
+                return game == null ? null : GameManifest.assetsDirFor(game);
+            }
+
+            @Override
+            public String materialIdFor(Path file) {
+                Path assets = GameManifest.assetsDirFor(game).toAbsolutePath().normalize();
+                String rel = assets.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
+                GameManifest manifest = materialManifest(game);
+                if (manifest != null) {
+                    for (GameManifest.Entry e : manifest.entries()) {
+                        if (e.path().equals(rel)) {
+                            return e.id();
+                        }
+                    }
+                }
+                return dev.ember2d.tools.assets.ManifestTool.idFor(assets, rel, java.util.Set.of());
+            }
+
+            @Override
+            public Path fileFor(String assetId) {
+                GameManifest manifest = materialManifest(game);
+                GameManifest.Entry entry = manifest == null ? null : manifest.entry(assetId);
+                return entry == null ? null : GameManifest.assetsDirFor(game).resolve(entry.path());
+            }
+
+            @Override
+            public List<String> idsOfType(String type) {
+                GameManifest manifest = materialManifest(game);
+                return manifest == null ? List.of() : manifest.ids(type).stream().sorted().toList();
+            }
+
+            @Override
+            public String externalShaderEditor() {
+                return workspaceState.ui().externalShaderEditor();
+            }
+
+            @Override
+            public void saved(Path file) {
+                if (game != null && selectedEcsGame != null && game.root().equals(selectedEcsGame.root())) {
+                    sceneView.refresh();   // F-050: the Scene View draws the saved material
+                }
+            }
+
+            @Override
+            public void copyAsNew(String builtInId) {
+                startNewMaterial(game, MaterialTemplates.forBuiltIn(builtInId));
+            }
+
+            @Override
+            public float pixelsPerUnit() {
+                return game == null ? 16f : previewResolutionFor(game).pixelsPerUnit();
+            }
+        };
+    }
+
+    private void startNewMaterial(ProjectInspector.GameProject game, MaterialTemplates.Template template) {
+        if (game == null || game.builtInDemo()) {
+            return;
+        }
+        newMaterialGame = game;
+        newMaterialDialog.open(GameManifest.assetsDirFor(game), template);
+    }
+
+    private void drawMaterialDialogs() {
+        if (newMaterialGame != null) {
+            ProjectInspector.GameProject game = newMaterialGame;
+            newMaterialDialog.draw(created -> {
+                Log.get("editor.material").info("Created material " + created.material() + " ("
+                        + created.materialId() + ")");
+                updateManifestFor(game, "material");
+                openMaterial(game, created.material());
+            });
+        }
+    }
+
+    private void requestCloseMaterial(OpenMaterial material) {
+        if (material.panel().dirty()) {
+            pendingCloseMaterial = material;
+            openConfirmation(ConfirmationAction.CLOSE_MATERIAL);
+        } else {
+            closeMaterial(material);
+        }
+    }
+
+    private void closeMaterial(OpenMaterial material) {
+        material.panel().dispose();
+        openMaterials.remove(material);
+        if (activeMaterial == material) {
+            activeMaterial = null;
+        }
+    }
+
+    /** Under a Sprite's fields: Edit Material for its {@code materialId} (F-059). */
+    private void drawMaterialLink(List<TypedFieldEditor.Row> rows) {
+        if (!"Sprite".equals(selectedComponentType) || selectedEcsGame == null) {
+            return;
+        }
+        for (TypedFieldEditor.Row row : rows) {
+            if (!"materialId".equals(row.name()) || row.valueJson() == null) {
+                continue;
+            }
+            String v = row.valueJson().trim();
+            if (v.length() < 3 || !v.startsWith("\"") || !v.endsWith("\"")) {
+                return;
+            }
+            String id = v.substring(1, v.length() - 1);
+            boolean builtIn = MaterialTemplates.isBuiltIn(id);
+            if (ImGui.smallButton(Icons.label(Icons.LAYERS, builtIn ? "Open Material" : "Edit Material"))) {
+                openMaterialById(selectedEcsGame, id);
+            }
+            ImGui.setItemTooltip("Opens " + id + " in a Material tab");
+            return;
+        }
+    }
+
     // ---- F-057: Autotile tabs ----
 
     private static String tableWindowId(AutotilePanel panel) {
@@ -2218,6 +2584,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeTable = table;
                     activeMap = null;
                     activeAnimation = null;
+                    activeMaterial = null;
                 }
             }
             ImGui.end();
@@ -2352,6 +2719,12 @@ public final class EditorApplication implements ApplicationListener {
                 closeAnimation(animation);
             }
         }
+        for (OpenMaterial material : List.copyOf(openMaterials)) {
+            if (material.game() != null && material.game().root().equals(game.root())) {
+                closeMaterial(material);
+            }
+        }
+        materialManifests.remove(game.root().toAbsolutePath().normalize());
     }
 
     private void startNewMap(Path tileset) {
@@ -2441,6 +2814,11 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private ActiveDocument activeDocument() {
+        if (activeMaterial != null) {
+            OpenMaterial m = activeMaterial;
+            return new ActiveDocument(() -> m.panel().dirty(), () -> m.panel().requestSave(m.host()),
+                    m.panel()::canUndo, m.panel()::undo, m.panel()::canRedo, m.panel()::redo);
+        }
         if (activeAnimation != null) {
             AnimationPanel a = activeAnimation.panel();
             return new ActiveDocument(() -> a.dirty() && !a.readOnly(), a::requestSave, a::canUndo, a::undo,
@@ -3036,6 +3414,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.isWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) {
                 activeMap = null;   // F-056: shortcuts go to the scene again
                 activeTable = null;
+                activeMaterial = null;
                 activeAnimation = null;
                 prefabActive = inspectPrefab;
             }
@@ -3074,7 +3453,6 @@ public final class EditorApplication implements ApplicationListener {
                 }
                 ImGui.separator();
                 ImGui.text("Components");
-                ImGui.endDisabled();
                 drawComponentSchemaStatus();
                 for (String componentType : entity.components().keySet()) {
                     if (ImGui.selectable(componentType + "##component-" + componentType,
@@ -3140,6 +3518,7 @@ public final class EditorApplication implements ApplicationListener {
             try {
                 List<TypedFieldEditor.Row> rows = TypedFieldEditor.rows(type.get(), payload, prefabPayload);
                 TypedFieldsPanel.Edit edit = TypedFieldsPanel.draw(rows);
+                drawMaterialLink(rows);
                 if (edit != null) {
                     applyFieldEdit(entity, edit);
                 }
@@ -3332,6 +3711,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenAnimation animation : openAnimations) {
             candidates.addAll(animation.panel().problems());
+        }
+        for (OpenMaterial material : openMaterials) {
+            candidates.addAll(material.panel().problems());
         }
         if (prefabs != null) {
             candidates.addAll(prefabs.problems(componentSchema));
@@ -3536,6 +3918,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_MATERIAL -> {
+                MaterialPanel panel = pendingCloseMaterial == null ? null : pendingCloseMaterial.panel();
+                ImGui.text("The material has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.key());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save(pendingCloseMaterial.host()) == null) {
+                        closeMaterial(pendingCloseMaterial);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseMaterial != null) {
+                        closeMaterial(pendingCloseMaterial);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -3559,6 +3963,11 @@ public final class EditorApplication implements ApplicationListener {
                         ImGui.text("Unsaved animation: " + animation.panel().file());
                     }
                 }
+                for (OpenMaterial material : openMaterials) {
+                    if (material.panel().dirty()) {
+                        ImGui.text("Unsaved material: " + material.panel().file());
+                    }
+                }
                 if (prefabs != null) {
                     for (String id : prefabs.dirtyIds()) {
                         ImGui.text("Unsaved prefab: " + PrefabStore.label(id));
@@ -3567,7 +3976,7 @@ public final class EditorApplication implements ApplicationListener {
                 if (ImGui.button("Save and Exit")) {
                     saveAllDocuments();
                     finishConfirmation();
-                    if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || prefabsDirty()) {
+                    if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || prefabsDirty()) {
                         exitGuard.saveFailed();
                     } else {
                         exitGuard.saveSucceeded();
@@ -4037,6 +4446,10 @@ public final class EditorApplication implements ApplicationListener {
         if (assetBrowser != null) {
             assetBrowser.refreshQuietly();   // a task may have written files or manifest entries (F-054, F-055)
         }
+        materialManifests.clear();   // F-059: new shader and material entries
+        for (OpenMaterial material : openMaterials) {
+            material.panel().preview().reload();
+        }
         if (taskVersion == manifestTaskVersion && exitCode != 0) {
             manifestProblem = "assetManifest failed (exit code " + exitCode + "); see Task Output. The scene "
                     + "file was saved; fix the problem and run: gradlew assetManifest -Pgame=<game>";
@@ -4085,6 +4498,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenAnimation animation : openAnimations) {
             if (animation.panel().dirty() && !animation.panel().readOnly()) {
                 animation.panel().save();
+            }
+        }
+        for (OpenMaterial material : openMaterials) {
+            if (material.panel().dirty()) {
+                material.panel().save(material.host());
             }
         }
     }
@@ -4243,6 +4661,10 @@ public final class EditorApplication implements ApplicationListener {
                 animation.panel().dispose();
             }
             openAnimations.clear();
+            for (OpenMaterial material : openMaterials) {
+                material.panel().dispose();
+            }
+            openMaterials.clear();
             for (AnimationAssets assets : animationAssets.values()) {
                 assets.dispose();
             }

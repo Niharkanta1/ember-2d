@@ -362,7 +362,7 @@ public final class AssetReferenceIndex {
     }
 
     private static void material(JsonValue root, String path, List<Candidate> out) {
-        Opener opener = Opener.asset(path);
+        Opener opener = new Opener(Opener.Kind.MATERIAL, path, null);
         for (String key : List.of("fragment", "vertex")) {
             JsonValue v = root.get(key);
             if (v != null && v.isString()) {

@@ -26,4 +26,17 @@ class EditorMainArgsTest {
         assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--fast"}))
                 .hasMessageContaining("Unknown argument");
     }
+
+    @Test
+    void materialRunTakesOnePictureOfTheTab() {
+        ScreenshotRun run = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
+                "--game", "demo-materials", "--material", "material.glow"});
+        assertThat(run.material()).isEqualTo("material.glow");
+        assertThat(run.shots()).singleElement().extracting(ScreenshotRun.Shot::file)
+                .isEqualTo("material-material.glow.png");
+        assertThat(EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".", "--game", "g"})
+                .shots()).hasSize(4);
+        assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--material", "material.glow"}))
+                .hasMessageContaining("--project and --game");
+    }
 }

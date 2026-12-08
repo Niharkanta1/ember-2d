@@ -1,11 +1,14 @@
 package dev.ember2d.editor.sceneview;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.SerializationException;
 import dev.ember2d.editor.scene.ComponentSchemaDocument;
 import dev.ember2d.editor.scene.EcsSceneDocument;
 import dev.ember2d.editor.scene.TypedFieldEditor;
+import dev.ember2d.render.MaterialLibrary;
+import dev.ember2d.render.MaterialParams;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +34,7 @@ final class PreviewSceneBuilder {
 
     /** A sprite's drawing values; {@code missing} when its asset is not in the manifest (drawn as a magenta box). */
     record SpriteItem(String regionId, boolean flipX, boolean flipY, float originX, float originY, float[] tint,
-                      String layer, float z, boolean missing) {
+                      String layer, float z, boolean missing, String materialId, String paramsJson) {
     }
 
     /** A text's drawing values; {@code missing} when its font is not in the manifest. */
@@ -77,18 +80,54 @@ final class PreviewSceneBuilder {
         return items;
     }
 
-    /** Every asset ID the items need: region assets ({@code atlas} of {@code atlas/region}) and fonts. */
+    /**
+     * Every asset ID the items need: region assets ({@code atlas} of {@code atlas/region}), fonts and game materials
+     * (F-059; built-in materials are not assets).
+     */
     static List<String> assetIds(List<PreviewItem> items) {
         List<String> ids = new ArrayList<>();
         for (PreviewItem item : items) {
             if (item.sprite() != null && !item.sprite().missing()) {
                 add(ids, assetOf(item.sprite().regionId()));
+                String material = item.sprite().materialId();
+                if (material != null && !BUILT_IN_MATERIALS.contains(material)) {
+                    add(ids, material);
+                }
             }
             if (item.text() != null && !item.text().missing()) {
                 add(ids, item.text().font());
             }
         }
         return ids;
+    }
+
+    private static final java.util.Set<String> BUILT_IN_MATERIALS = java.util.Set.of(MaterialLibrary.WIND,
+            MaterialLibrary.DISSOLVE, MaterialLibrary.SCROLL, MaterialLibrary.WATER);
+
+    /** A sprite's {@code params} JSON as runtime values (numbers, 1 to 4 numbers, {@code "#rrggbbaa"}). */
+    static MaterialParams params(String json) {
+        MaterialParams params = new MaterialParams();
+        JsonValue root = json == null ? null : parse(json);
+        for (JsonValue v = root == null ? null : root.child; v != null; v = v.next) {
+            try {
+                if (v.isNumber()) {
+                    params.set(v.name, v.asFloat());
+                } else if (v.isString() && v.asString().startsWith("#")) {
+                    params.set(v.name, Color.valueOf(v.asString()));
+                } else if (v.isArray() && v.size >= 1 && v.size <= 4) {
+                    float[] f = v.asFloatArray();
+                    switch (f.length) {
+                        case 1 -> params.set(v.name, f[0]);
+                        case 2 -> params.set(v.name, f[0], f[1]);
+                        case 3 -> params.set(v.name, f[0], f[1], f[2]);
+                        default -> params.set(v.name, f[0], f[1], f[2], f[3]);
+                    }
+                }
+            } catch (RuntimeException e) {
+                // a value the runtime would not read either: left out
+            }
+        }
+        return params;
     }
 
     /** The asset ID of a region ID: the part before '/', or the whole ID for a texture. */
@@ -149,9 +188,13 @@ final class PreviewSceneBuilder {
         }
         float[] origin = vector(sprite.get("origin"));
         float[] tint = color(sprite.get("tint"));
+        String materialId = string(sprite, "materialId");
+        JsonValue params = sprite.get("params");
         return new SpriteItem(regionId, sprite.getBoolean("flipX", false), sprite.getBoolean("flipY", false),
                 origin == null ? 0f : origin[0], origin == null ? 0f : origin[1], tint,
-                layer(sprite), sprite.getFloat("z", 0f), missing);
+                layer(sprite), sprite.getFloat("z", 0f), missing,
+                materialId == null || materialId.isBlank() ? null : materialId,
+                params != null && params.isObject() ? TypedFieldEditor.json(params) : null);
     }
 
     private static TextItem text(JsonValue text, String label, Predicate<String> assetListed,

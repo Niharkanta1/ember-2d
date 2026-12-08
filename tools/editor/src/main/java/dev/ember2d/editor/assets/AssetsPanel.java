@@ -61,7 +61,7 @@ public final class AssetsPanel {
 
     /** Where a file that is not previewed here opens. */
     public enum OpenTarget {
-        MAP, ANIMATION, AUTOTILE, PREFAB
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL
     }
 
     /** Where {@code item} opens, or null when the Asset Preview shows it. */
@@ -71,6 +71,7 @@ public final class AssetsPanel {
             case ANIMATION -> OpenTarget.ANIMATION;
             case AUTOTILE -> OpenTarget.AUTOTILE;
             case PREFAB -> OpenTarget.PREFAB;
+            case MATERIAL -> OpenTarget.MATERIAL;
             default -> null;
         };
     }
@@ -632,6 +633,7 @@ public final class AssetsPanel {
             case ANIMATION -> "Open in Animation tab";
             case AUTOTILE -> "Open in Autotile tab";
             case PREFAB -> "Show in Prefabs";
+            case MATERIAL -> "Open in Material tab";
             default -> "Open";
         };
     }

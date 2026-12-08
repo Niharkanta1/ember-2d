@@ -96,6 +96,7 @@ public final class WorkspaceStore {
         JsonValue scale = value.get("scale");
         JsonValue panels = value.get("panels");
         JsonValue verbose = value.get("verboseLog");
+        JsonValue shaderEditor = value.get("externalShaderEditor");
         List<String> open = null;
         if (panels != null && panels.isArray()) {
             open = new ArrayList<>();
@@ -107,7 +108,8 @@ public final class WorkspaceStore {
         }
         return new UiSettings(theme != null && theme.isString() ? theme.asString() : UiSettings.DEFAULTS.theme(),
                 scale != null && scale.isNumber() ? scale.asInt() : UiSettings.DEFAULTS.scale(), open,
-                verbose != null && verbose.isBoolean() && verbose.asBoolean());
+                verbose != null && verbose.isBoolean() && verbose.asBoolean(),
+                shaderEditor != null && shaderEditor.isString() ? shaderEditor.asString() : null);
     }
 
     /**
@@ -249,6 +251,9 @@ public final class WorkspaceStore {
                 ui.addChild("panels", panels);
             }
             ui.addChild("verboseLog", new JsonValue(settings.verboseLog()));
+            if (settings.externalShaderEditor() != null) {
+                ui.addChild("externalShaderEditor", new JsonValue(settings.externalShaderEditor()));
+            }
             root.addChild("ui", ui);
         }
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
@@ -264,33 +269,37 @@ public final class WorkspaceStore {
     /**
      * The editor's look and logging (F-068, F-069). {@code theme} is {@code "dark"} or {@code "light"}; {@code scale}
      * a UI scale percent (80–150, other values become 100); {@code panels} the open panels' names, or null for the
-     * default set.
+     * default set. {@code externalShaderEditor} (F-059): the command that opens a shader file, such as
+     * {@code code -g {file}:{line}}, or null for the system's default program.
      */
-    public record UiSettings(String theme, int scale, List<String> panels, boolean verboseLog) {
+    public record UiSettings(String theme, int scale, List<String> panels, boolean verboseLog,
+                             String externalShaderEditor) {
         /** The UI scales the View menu offers (declared first: {@link #DEFAULTS} uses it). */
         public static final List<Integer> SCALES = List.of(80, 90, 100, 110, 125, 150);
-        public static final UiSettings DEFAULTS = new UiSettings("dark", 100, null, false);
+        public static final UiSettings DEFAULTS = new UiSettings("dark", 100, null, false, null);
 
         public UiSettings {
             theme = "light".equals(theme) ? "light" : "dark";
             scale = SCALES.contains(scale) ? scale : 100;
             panels = panels == null ? null : List.copyOf(panels);
+            externalShaderEditor = externalShaderEditor == null || externalShaderEditor.isBlank() ? null
+                    : externalShaderEditor.strip();
         }
 
         public UiSettings withTheme(String value) {
-            return new UiSettings(value, scale, panels, verboseLog);
+            return new UiSettings(value, scale, panels, verboseLog, externalShaderEditor);
         }
 
         public UiSettings withScale(int value) {
-            return new UiSettings(theme, value, panels, verboseLog);
+            return new UiSettings(theme, value, panels, verboseLog, externalShaderEditor);
         }
 
         public UiSettings withPanels(List<String> value) {
-            return new UiSettings(theme, scale, value, verboseLog);
+            return new UiSettings(theme, scale, value, verboseLog, externalShaderEditor);
         }
 
         public UiSettings withVerboseLog(boolean value) {
-            return new UiSettings(theme, scale, panels, value);
+            return new UiSettings(theme, scale, panels, value, externalShaderEditor);
         }
     }
 

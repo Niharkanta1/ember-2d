@@ -153,7 +153,7 @@ public final class SceneViewPanel implements Disposable {
     }
 
     /** Reloads every asset from disk on the next draw (changed textures and maps). */
-    void refresh() {
+    public void refresh() {
         reloadRequested = true;
         stopped = null;
     }
@@ -375,6 +375,7 @@ public final class SceneViewPanel implements Disposable {
                 problems.add("Scene View: asset group '" + group + "' did not load: " + e.getMessage());
             }
         }
+        loadMaterialInputs(needed, problems);
         for (String id : needed) {
             if (!failedIds.contains(id) && !assets.isLoaded(id)) {
                 failedIds.add(id);
@@ -401,6 +402,48 @@ public final class SceneViewPanel implements Disposable {
         loadedIds = PreviewSceneBuilder.assetIds(items);   // unlisted IDs are now left out: no second reload
         assetsVersion++;
         drawnKey = null;
+    }
+
+    /** Loads the groups of the loaded game materials' shaders and textures (F-059), as the runtime needs them. */
+    private void loadMaterialInputs(List<String> needed, List<String> problems) {
+        Set<String> groups = new LinkedHashSet<>();
+        for (String id : needed) {
+            if (!"material".equals(assets.typeOf(id)) || !assets.isLoaded(id)) {
+                continue;
+            }
+            try {
+                com.badlogic.gdx.utils.JsonValue json = assets.get(id, com.badlogic.gdx.utils.JsonValue.class);
+                List<String> inputs = new ArrayList<>();
+                for (String key : List.of("fragment", "vertex")) {
+                    String value = json.getString(key, null);
+                    if (value != null) {
+                        inputs.add(value);
+                    }
+                }
+                com.badlogic.gdx.utils.JsonValue textures = json.get("textures");
+                for (com.badlogic.gdx.utils.JsonValue t = textures == null ? null : textures.child; t != null;
+                        t = t.next) {
+                    if (t.isString()) {
+                        inputs.add(t.asString());
+                    }
+                }
+                for (String input : inputs) {
+                    List<String> of = assets.groupsOf(input);
+                    if (!of.isEmpty() && !assets.isLoaded(input)) {
+                        groups.add(of.get(0));
+                    }
+                }
+            } catch (RuntimeException e) {
+                problems.add("Scene View: material '" + id + "': " + e.getMessage());
+            }
+        }
+        for (String group : groups) {
+            try {
+                assets.loadGroup(group).finish();
+            } catch (RuntimeException e) {
+                problems.add("Scene View: asset group '" + group + "' did not load: " + e.getMessage());
+            }
+        }
     }
 
     private static List<MapLayer> leafLayers(MapLayers layers) {
@@ -544,9 +587,19 @@ public final class SceneViewPanel implements Disposable {
             float h = region.getRegionHeight() / ppu;
             float[] tint = sprite.tint();
             batch.setColor(tint[0], tint[1], tint[2], tint[3]);
+            dev.ember2d.render.Material material = material(sprite);
+            if (material != null) {   // F-059: as SpriteRenderSystem, with u_time at 0
+                batch.flush();
+                materials.bind(batch, material);
+                materials.applySprite(material, PreviewSceneBuilder.params(sprite.paramsJson()), null);
+            }
             batch.draw(region.getTexture(), x, y, originX, originY, w, h, item.scaleX(), item.scaleY(),
                     item.rotation(), region.getRegionX(), region.getRegionY(), region.getRegionWidth(),
                     region.getRegionHeight(), sprite.flipX() != region.isFlipX(), sprite.flipY() != region.isFlipY());
+            if (material != null) {
+                batch.flush();
+                batch.setShader(null);
+            }
             float left = x + originX - originX * item.scaleX();
             float bottom = y + originY - originY * item.scaleY();
             float sw = w * item.scaleX();
@@ -555,6 +608,15 @@ public final class SceneViewPanel implements Disposable {
                     Math.abs(sw), Math.abs(sh)));
         }
         batch.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /** The sprite's material with a shader, or null (none, wind, missing or not compiling). */
+    private dev.ember2d.render.Material material(PreviewSceneBuilder.SpriteItem sprite) {
+        if (sprite.materialId() == null || materials == null) {
+            return null;
+        }
+        dev.ember2d.render.Material m = materials.get(sprite.materialId());
+        return m == null || m.shader() == null ? null : m;
     }
 
     private TextureRegion region(PreviewSceneBuilder.SpriteItem sprite) {

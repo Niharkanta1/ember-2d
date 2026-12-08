@@ -7,7 +7,9 @@ import java.util.Objects;
 
 /**
  * {@code EditorMain --screenshot} (F-068): opens a game, then writes one picture per theme and scale, each after the
- * editor drew a few frames with it, and exits. Settings and the dock layout are not read or written.
+ * editor drew a few frames with it, and exits. Settings and the dock layout are not read or written. With
+ * {@code --material <id>} (F-059) it opens that material's tab, holds its preview at {@code u_time} 1 s and writes one
+ * picture, {@code material-<id>.png}.
  */
 public final class ScreenshotRun {
 
@@ -26,13 +28,34 @@ public final class ScreenshotRun {
     private final Path folder;
     private final Path project;
     private final String game;
+    private final String material;
+    private final List<Shot> shots;
     private int index;
     private int frames;
 
     public ScreenshotRun(Path folder, Path project, String game) {
+        this(folder, project, game, null);
+    }
+
+    /** {@code material}: a material ID to capture in its tab, or null for the look pictures. */
+    public ScreenshotRun(Path folder, Path project, String game, String material) {
         this.folder = Objects.requireNonNull(folder, "folder");
         this.project = Objects.requireNonNull(project, "project");
         this.game = Objects.requireNonNull(game, "game");
+        this.material = material;
+        this.shots = material == null ? SHOTS
+                : List.of(new Shot("material-" + material.replaceAll("[^A-Za-z0-9_.-]", "_") + ".png",
+                        Theme.Kind.DARK, 100));
+    }
+
+    /** The material to capture, or null. */
+    public String material() {
+        return material;
+    }
+
+    /** The pictures this run writes, in order. */
+    public List<Shot> shots() {
+        return shots;
     }
 
     public Path folder() {
@@ -49,7 +72,7 @@ public final class ScreenshotRun {
 
     /** The picture being prepared, or null when all are written. */
     Shot current() {
-        return index < SHOTS.size() ? SHOTS.get(index) : null;
+        return index < shots.size() ? shots.get(index) : null;
     }
 
     /** Whether this frame starts the current shot (its look must be applied). */

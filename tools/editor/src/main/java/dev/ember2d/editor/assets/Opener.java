@@ -10,7 +10,7 @@ package dev.ember2d.editor.assets;
 public record Opener(Kind kind, String file, String key) {
 
     /** What to open. */
-    public enum Kind { SCENE_ENTITY, PREFAB, MAP, ANIMATION, ASSET }
+    public enum Kind { SCENE_ENTITY, PREFAB, MAP, ANIMATION, MATERIAL, ASSET }
 
     public static Opener asset(String file) {
         return new Opener(Kind.ASSET, file, null);
