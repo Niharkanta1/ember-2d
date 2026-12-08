@@ -1,0 +1,12 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "tex.barrel", "path": "gfx/barrel.png", "type": "texture", "group": "global"},
+  {"id": "tex.barrel_n", "path": "gfx/barrel_n.png", "type": "texture", "group": "global"},
+  {"id": "tex.crate", "path": "gfx/crate.png", "type": "texture", "group": "global"},
+  {"id": "tex.crate_n", "path": "gfx/crate_n.png", "type": "texture", "group": "global"},
+  {"id": "tex.lantern", "path": "gfx/lantern.png", "type": "texture", "group": "global"},
+  {"id": "tex.tiles_n", "path": "gfx/tiles_n.png", "type": "texture", "group": "global"},
+  {"id": "map.cellar", "path": "maps/cellar.tmx", "type": "map", "group": "cellar"},
+  {"id": "scene.main", "path": "scenes/main.scene.json", "type": "scene", "group": "global"}
+] }

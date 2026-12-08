@@ -1,0 +1,9 @@
+Lighting - asset credits
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).
+
+List every asset you add here with its author and licence.
+
+gfx/barrel.png, gfx/barrel_n.png, gfx/crate.png, gfx/crate_n.png, gfx/lantern.png, gfx/tiles_n.png and
+maps/tiles.png were drawn for this demo by a script (original pixel art, no outside source); the *_n.png files are
+their normal maps (OpenGL convention: green is up). They are under the repository's licence.

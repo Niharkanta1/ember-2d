@@ -1,0 +1,79 @@
+{
+"version": 1,
+"settings": {
+	"map": "map.cellar",
+	"camera": { "position": [ 10, 6 ], "bounds": "map" },
+	"lighting": {
+		"ambient": "#2a2840ff",
+		"ambientIntensity": 1,
+		"sun": { "enabled": false },
+		"normalMaps": true,
+		"mode": "MULTIPLY",
+		"compositeLayer": "lighting",
+		"normalMapPairs": { "tex.crate": "tex.crate_n", "tex.barrel": "tex.barrel_n" }
+	}
+},
+"entities": [
+	{
+		"id": "c1a2b3d4-0001-4e5f-8a9b-1c2d3e4f5a01",
+		"name": "Warm lamp",
+		"position": [ 4, 8 ],
+		"components": {
+			"Sprite": { "regionId": "tex.lantern", "origin": [ 4, 4 ], "layer": "overlay" },
+			"Light": { "color": "#ffb060", "radius": 7, "intensity": 1.2, "sourceRadius": 0.2 }
+		}
+	},
+	{
+		"id": "c1a2b3d4-0002-4e5f-8a9b-1c2d3e4f5a02",
+		"name": "Cool lamp",
+		"position": [ 16, 7.5 ],
+		"components": {
+			"Sprite": { "regionId": "tex.lantern", "origin": [ 4, 4 ], "layer": "overlay" },
+			"Light": { "color": "#70a0ff", "radius": 6, "intensity": 1.1, "sourceRadius": 0.2 }
+		}
+	},
+	{
+		"id": "c1a2b3d4-0003-4e5f-8a9b-1c2d3e4f5a03",
+		"name": "Green glow",
+		"position": [ 10, 2.5 ],
+		"components": {
+			"Light": { "color": "#60ff90", "radius": 3.5, "intensity": 0.9, "castShadows": false }
+		}
+	},
+	{
+		"id": "c1a2b3d4-0004-4e5f-8a9b-1c2d3e4f5a04",
+		"name": "Spotlight",
+		"position": [ 1.5, 1.5 ],
+		"components": {
+			"Light": { "type": "SPOT", "color": "#fff4e0", "radius": 13, "intensity": 1.6, "angle": 25,
+				"innerAngle": 12, "outerAngle": 22 }
+		}
+	},
+	{
+		"id": "c1a2b3d4-0005-4e5f-8a9b-1c2d3e4f5a05",
+		"name": "Crate",
+		"position": [ 7, 7 ],
+		"components": {
+			"Sprite": { "regionId": "tex.crate", "origin": [ 16, 16 ] },
+			"LightOccluder": { "shape": "BOX", "box": { "x": -0.875, "y": -0.875, "width": 1.75, "height": 1.75 } }
+		}
+	},
+	{
+		"id": "c1a2b3d4-0006-4e5f-8a9b-1c2d3e4f5a06",
+		"name": "Barrel",
+		"position": [ 13, 5 ],
+		"components": {
+			"Sprite": { "regionId": "tex.barrel", "origin": [ 16, 16 ] },
+			"LightOccluder": { "shape": "CIRCLE", "radius": 0.9 }
+		}
+	},
+	{
+		"id": "c1a2b3d4-0007-4e5f-8a9b-1c2d3e4f5a07",
+		"name": "Inner wall",
+		"position": [ 8, 6 ],
+		"components": {
+			"LightOccluder": { "shape": "POLYLINE", "points": [ 0, 0, 4, 0, 4, 1, 0, 1, 0, 0 ], "isStatic": true }
+		}
+	}
+]
+}

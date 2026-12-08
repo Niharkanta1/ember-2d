@@ -111,3 +111,8 @@ include 'demos:demo-editor-features:android'
 include 'demos:demo-materials:core'
 include 'demos:demo-materials:desktop'
 include 'demos:demo-materials:android'
+
+// demo-lighting (created by newGame, F-027)
+include 'demos:demo-lighting:core'
+include 'demos:demo-lighting:desktop'
+include 'demos:demo-lighting:android'
