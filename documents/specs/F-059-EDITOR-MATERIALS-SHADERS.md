@@ -1,6 +1,6 @@
 # F-059 — Editor Materials and Shaders
 
-- Status: Approved 2026-12-08 (options 1A, 2A, 3A, 4A, 5A, 6A, 7A; I-1362)
+- Status: Implemented (approved 2026-12-08, options 1A–7A; I-1362 done 2026-12-08)
 - Phase: 7 (editor Phase F)
 - Module / package: `tools/editor` — new `dev.ember2d.editor.material`; `app` (window, menus,
   Inspector button), `assets` (open target); one small public addition in `ember-core`
@@ -320,3 +320,21 @@ public String compileLog(String id);
    - Option A (**recommended**): in the centre dock, like Map, Autotile and Animation tabs. Ctrl+S,
      undo and the toolbar act on the focused one.
    - Option B: a single Material Inspector panel on the right, one material at a time.
+
+## Implementation notes (I-1362, 2026-12-08)
+Where the code differs from the API sketch above:
+- **Shader IDs** are the manifest's `shader.<name>.frag` / `shader.<name>.vert` (from
+  `ManifestTool.idFor`), not `shader.<name>`. New Material checks them against the manifest and never
+  overwrites a file.
+- **The Scene View now draws sprite materials** (`Sprite.materialId` and `params`) as well as tile-layer
+  materials, so a saved edit shows there; saving calls `SceneViewPanel.refresh()`.
+- **The tile-layer subject draws the layer itself** with `OrthogonalTiledMapRenderer` in world units
+  (the game's pixels per unit), not the full map.
+- **The preview redraws every frame** while the tab is visible; Pause stops time, not drawing.
+- **`material.water` is previewed with `u_reflectivity` 0**; the reflection needs `WaterReflection`.
+- **Built-ins** show the shipped template copies (`resources/.../material/templates/`), which a test
+  keeps equal to `MaterialSources`.
+- **No "reloaded in the game" note:** the running game's hot reload already reloads materials; the tab
+  does not talk to the live link.
+- **The external editor command** is `ui.externalShaderEditor` in `workspace.json` (no settings UI yet).
+- **`EditorMain --material <id>`** opens one Material tab for `--screenshot` runs.

@@ -28,7 +28,7 @@ The release manager comes in a later Phase 7 task.
 
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
 > I-1346 (F-042 to F-051), I-1354 (F-056, maps), I-1355 (F-057, autotile) and
-> I-1361 (F-058, animation), I-1351 (F-053, prefabs), I-1352 (F-054, assets) and I-1353 (F-055, references and health).
+> I-1361 (F-058, animation), I-1362 (F-059, materials), I-1351 (F-053, prefabs), I-1352 (F-054, assets) and I-1353 (F-055, references and health).
 
 ## 1. Start the editor
 ```sh
@@ -42,7 +42,7 @@ the open panels and Verbose Logging; the dock layout is kept beside it in `layou
 | Place | Panel | What it is for |
 | --- | --- | --- |
 | Left | **Workspace** / **World** / **Prefabs** / **Assets** tabs | Repositories and games; the open scene's entities; the game's prefabs (§12); the game's files (§13) |
-| Centre | **Scene** / **Scene View** / **Map** tabs, **Asset Preview** | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it; one tab per open map (§9); the selected file (§13) |
+| Centre | **Scene** / **Scene View** / **Map** tabs, **Asset Preview** | The open scene: file, state, Play/Stop, Scene Settings; the scene drawn as the game draws it; one tab per open map (§9) or material (§11a); the selected file (§13) |
 | Right | **Inspector** | The selected entity (name, tags, prefab, position, components), or the selected prefab |
 | Bottom | **Task Output** / **Problems** / **Project Health** tabs | Gradle output (and the running game's log); problems in the open documents; the whole game's broken references, unused assets and build prerequisites (§13) |
 | Top | Toolbar | Save, Undo, Redo (for the scene, map, table, animation or prefab you are working on); Play, Pause, Step, Stop; the open game and the running task |
@@ -601,6 +601,59 @@ one-line arrays, and keys the game does not use stay.
 If the file changes on disk (Make Clips, another editor), the tab reloads when you return to it.
 If the tab has unsaved edits, it asks: **Reload (lose my edits)** or **Keep mine**.
 
+## 11a. Materials and shaders
+A material (chapter 06) is a `*.material.json` file: a fragment shader, an optional vertex shader,
+uniform values and extra textures. A **Material** tab, docked in the centre like Map and Animation
+tabs, edits one material and draws it live. The sample game is `demos/demo-materials`: three game
+materials (`material.glow`, `material.outline`, `material.stripe`, files under `materials/`), a scene whose sprites use them
+and the built-ins, and a map whose `water` layer uses `material.water`. In the running game a `WaterReflection`
+pass mirrors the stones above the water (the layer's `renderLayer` property puts it in its own render layer), and
+the gem's `u_progress` loops from 0 to 1 and back.
+
+**Open one:**
+- **File › Open Material** lists the game's `*.material.json` files.
+- **File › Open Built-in Material** opens `material.dissolve`, `material.wind`, `material.scroll` or
+  `material.water` read-only. Use **Copy as New Material...** to get an editable copy in your game.
+- **Assets:** select a `.material.json` and press **Open in Material tab** in the Asset Preview.
+- **Inspector:** a `Sprite` with a `materialId` shows **Edit Material** (a game material) or **Open
+  Material** (a built-in).
+
+**New Material...** (File menu) asks for a template, a folder (default `materials`) and a name, then
+writes `<name>.frag` and `<name>.material.json` and runs `assetManifest`. Templates: Blank, Tint
+Flash, Outline, and copies of the built-in Dissolve, Scroll and Water shaders. It never overwrites a
+file. Built-in demos cannot create materials.
+
+**The tab, top to bottom:**
+- **Save, Undo, Redo, Copy as New Material..., Open in External Editor.** `Ctrl+S`, `Ctrl+Z` and
+  `Ctrl+Y` act on the focused Material tab. One drag of a slider is one undo step.
+- **Shaders:** pick the fragment and vertex shader from the game's `shader.*` IDs (vertex: none for the
+  engine's default).
+- **Uniforms:** one row per value in the file. Colours (a `"#rrggbbaa"` string, or 3–4 numbers for a
+  `vec3`/`vec4`) get a colour picker; other numbers get drag fields. The **...** button switches a row
+  between colour and numbers (only the widget changes, not the file) or removes it. **In the shader
+  but not in the file** lists uniforms the shader declares that the file does not set, with **Add**.
+- **Textures:** extra sampler uniforms and their texture IDs.
+- **Errors:** the driver's compile log, one line per error, with **Open at line N**. While a shader
+  does not compile, the preview keeps drawing the last good version and says **Using the last good
+  shader**.
+- **Preview:** **Play/Pause**, a `u_time` slider, **Zoom** and **Background**. **Subject**: the test
+  card (a checker, a gradient and a circle with a transparent margin), a sprite or atlas region by ID,
+  or a tile layer of one of the game's maps. `material.water` is drawn without its reflection, which
+  needs a `WaterReflection` in the game.
+- **Source:** the fragment or vertex shader, read-only, with error lines marked.
+
+**Live reload.** The tab checks the material and its shader files every half second. Edit the `.frag`
+in your own editor and the preview recompiles; if the tab has unsaved edits of the material file, it
+asks before reloading. Saving refreshes the Scene View, which draws sprite and tile-layer materials.
+
+**External editor.** Set `ui.externalShaderEditor` in `~/.ember2d/editor/workspace.json` to a command
+such as `code -g {file}:{line}`. Without it, the system's default program opens the file (no line).
+
+**Android.** The preview compiles with the desktop GL driver. Android GLES can be stricter (precision
+qualifiers, implicit casts), so run the game on a device before you ship a new shader.
+
+**Built-in demos** (`demo-*` games): values can be changed to try them, but nothing is saved.
+
 ## 12. Prefabs
 A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
 02). Its ID is its path under `prefabs/` without `.json`, so `prefabs/enemies/slime.json` is
@@ -937,7 +990,7 @@ editor) does not open: Problems shows why, and the file is left untouched.
 ## 17. Shortcuts
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+S` | Save the scene, or the focused map, autotile table, animation or prefab |
+| `Ctrl+S` | Save the scene, or the focused map, autotile table, animation, material or prefab |
 | `Ctrl+Z` | Undo (outside text fields) |
 | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |

@@ -417,7 +417,7 @@ through Ember2D and verify tile positions, layers, animation and collision.
   serialization/runtime contract is not approved.
 - **I-1361 (spec F-058 Draft, amended 2026-12-07, awaiting approval; third in the delivery order):** clip and ASM editors with preview and a
   simulator driven by the runtime state machine.
-- **I-1362 (spec F-059 Approved 2026-12-08, options 1A–7A; in progress):** material editor, runtime-renderer preview,
+- **I-1362 (spec F-059 Approved 2026-12-08, options 1A–7A; done 2026-12-08, feature demo `demo-materials`):** material editor, runtime-renderer preview,
   external shader editing with compile diagnostics, templates.
 - **I-1363 (spec F-060 Draft, awaiting approval):** lighting in the Scene View with the runtime
   `Lighting`, gizmos, budgets, validation; authored scene lighting is an open question.
