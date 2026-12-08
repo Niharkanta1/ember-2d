@@ -1,0 +1,48 @@
+{
+"version": 1,
+"settings": {
+	"camera": { "position": [ 10, 5.625 ] }
+},
+"entities": [
+	{
+		"id": "d2b3c4e5-0001-4a6b-9c7d-2e3f4a5b6c01",
+		"name": "Rain",
+		"position": [ 0, 11.75 ],
+		"components": {
+			"ParticleSource": { "effect": "fx.rain" }
+		}
+	},
+	{
+		"id": "d2b3c4e5-0002-4a6b-9c7d-2e3f4a5b6c02",
+		"name": "Chimney smoke",
+		"position": [ 16, 2 ],
+		"components": {
+			"ParticleSource": { "effect": "fx.smoke" }
+		}
+	},
+	{
+		"id": "d2b3c4e5-0003-4a6b-9c7d-2e3f4a5b6c03",
+		"name": "Spark fountain",
+		"position": [ 4, 2.5 ],
+		"components": {
+			"ParticleSource": { "effect": "fx.sparks" }
+		}
+	},
+	{
+		"id": "d2b3c4e5-0004-4a6b-9c7d-2e3f4a5b6c04",
+		"name": "Dust puff",
+		"position": [ 10, 1.5 ],
+		"components": {
+			"ParticleSource": { "effect": "fx.dust" }
+		}
+	},
+	{
+		"id": "d2b3c4e5-0005-4a6b-9c7d-2e3f4a5b6c05",
+		"name": "Comet",
+		"position": [ 13, 6.5 ],
+		"components": {
+			"ParticleSource": { "effect": "fx.smoke", "offsetY": -0.25 }
+		}
+	}
+]
+}

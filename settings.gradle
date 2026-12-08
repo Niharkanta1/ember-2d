@@ -116,3 +116,8 @@ include 'demos:demo-materials:android'
 include 'demos:demo-lighting:core'
 include 'demos:demo-lighting:desktop'
 include 'demos:demo-lighting:android'
+
+// demo-particles (created by newGame, F-027)
+include 'demos:demo-particles:core'
+include 'demos:demo-particles:desktop'
+include 'demos:demo-particles:android'

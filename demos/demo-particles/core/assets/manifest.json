@@ -1,0 +1,9 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "fx.dust", "path": "fx/dust.p", "type": "particle", "group": "global"},
+  {"id": "fx.rain", "path": "fx/rain.p", "type": "particle", "group": "global"},
+  {"id": "fx.smoke", "path": "fx/smoke.p", "type": "particle", "group": "global"},
+  {"id": "fx.sparks", "path": "fx/sparks.p", "type": "particle", "group": "global"},
+  {"id": "scene.main", "path": "scenes/main.scene.json", "type": "scene", "group": "global"}
+] }

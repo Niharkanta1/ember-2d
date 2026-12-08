@@ -1,0 +1,9 @@
+Particles - asset credits
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).
+
+List every asset you add here with its author and licence.
+
+fx/sparks.p, fx/smoke.p, fx/dust.p, fx/rain.p and the images fx/spark.png, fx/puff.png, fx/speck.png and
+fx/streak.png are the editor's particle presets (F-061), made for this repository by
+assets-src/editor-particles/MakePresets.java. License: CC0 1.0 (public domain dedication).
