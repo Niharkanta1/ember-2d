@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "language": "de",
+  "strings": {
+    "title.heading": "UI Layout",
+    "title.subtitle": "Bildschirme aus Daten",
+    "title.play": "Spielen",
+    "title.options": "Optionen",
+    "title.language": "Sprache",
+    "title.quit": "Beenden",
+    "options.heading": "Optionen",
+    "options.audio": "Audio",
+    "options.display": "Anzeige",
+    "options.language": "Sprache",
+    "options.music": "Musik",
+    "options.volume": "Lautstärke",
+    "options.effects": "Effekte",
+    "options.fullscreen": "Vollbild",
+    "options.display_hint": "Die UI behält ihre Größe von 720p bis 4K.",
+    "options.back": "Zurück",
+    "hud.health": "LP",
+    "hud.hint": "Klick: Münze  Esc: zurück"
+  }
+}

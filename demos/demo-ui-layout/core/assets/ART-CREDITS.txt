@@ -1,0 +1,9 @@
+UI Layout - asset credits
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).
+
+List every asset you add here with its author and licence.
+
+gfx/panel.png, gfx/button.png, gfx/button_over.png, gfx/button_down.png and gfx/coin.png were drawn for this demo by
+a script (original pixel art, no outside source). The panel and buttons are nine-patches: the layouts in ui/ give
+their splits (5 px for the panel, 4 px for the buttons). They are under the repository's licence.

@@ -121,3 +121,8 @@ include 'demos:demo-lighting:android'
 include 'demos:demo-particles:core'
 include 'demos:demo-particles:desktop'
 include 'demos:demo-particles:android'
+
+// demo-ui-layout (created by newGame, F-027)
+include 'demos:demo-ui-layout:core'
+include 'demos:demo-ui-layout:desktop'
+include 'demos:demo-ui-layout:android'

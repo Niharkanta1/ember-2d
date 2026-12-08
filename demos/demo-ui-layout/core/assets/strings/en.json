@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "language": "en",
+  "strings": {
+    "title.heading": "UI Layout",
+    "title.subtitle": "Screens from data",
+    "title.play": "Play",
+    "title.options": "Options",
+    "title.language": "Language",
+    "title.quit": "Quit",
+    "options.heading": "Options",
+    "options.audio": "Audio",
+    "options.display": "Display",
+    "options.language": "Language",
+    "options.music": "Music",
+    "options.volume": "Volume",
+    "options.effects": "Effects",
+    "options.fullscreen": "Fullscreen",
+    "options.display_hint": "The UI keeps its size from 720p to 4K.",
+    "options.back": "Back",
+    "hud.health": "HP",
+    "hud.hint": "Click: coin  Esc: back"
+  }
+}

@@ -1,0 +1,14 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "tex.button", "path": "gfx/button.png", "type": "texture", "group": "global"},
+  {"id": "tex.button_down", "path": "gfx/button_down.png", "type": "texture", "group": "global"},
+  {"id": "tex.button_over", "path": "gfx/button_over.png", "type": "texture", "group": "global"},
+  {"id": "tex.coin", "path": "gfx/coin.png", "type": "texture", "group": "global"},
+  {"id": "tex.panel", "path": "gfx/panel.png", "type": "texture", "group": "global"},
+  {"id": "strings.de", "path": "strings/de.json", "type": "json", "group": "global"},
+  {"id": "strings.en", "path": "strings/en.json", "type": "json", "group": "global"},
+  {"id": "ui.hud", "path": "ui/hud.ui.json", "type": "ui", "group": "global"},
+  {"id": "ui.options", "path": "ui/options.ui.json", "type": "ui", "group": "global"},
+  {"id": "ui.title", "path": "ui/title.ui.json", "type": "ui", "group": "global"}
+] }

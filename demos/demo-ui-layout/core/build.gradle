@@ -1,0 +1,27 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'UI Layout: game code shared by the desktop and Android launchers.'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    // UiLayoutSmokeTest builds the layouts headless, with the demo's own art.
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+    api project(':ember-core')
+    // Add the kits your game uses, for example:
+    // api project(':kits:kit-common')
+    // api project(':kits:kit-platformer')
+}
+
+// Tiled custom types (F-009): writes every registered component and prefab into a Tiled project, so maps can place
+// prefabs as object classes and override their fields per object. Run it after adding a component or prefab, then
+// open assets/maps/demo-ui-layout.tiled-project in Tiled: ./gradlew :demos:demo-ui-layout:core:tiledTypes
+tasks.register('tiledTypes', JavaExec) {
+    description = 'Writes prefab and component types into assets/maps/demo-ui-layout.tiled-project (F-009).'
+    group = 'ember2d'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember2d.data.TiledTypes'
+    args 'dev.ember2d.demo.uilayout.DemoUiLayoutComponents', file('assets').path, file('assets/maps/demo-ui-layout.tiled-project').path
+}

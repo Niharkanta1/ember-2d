@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "skin": {"pixel": "font.pixel"},
+  "root": {
+    "type": "Table",
+    "name": "options",
+    "pad": 8,
+    "children": [
+      {
+        "type": "Label",
+        "name": "heading",
+        "style": "title",
+        "text": {"key": "options.heading"},
+        "cell": {"padBottom": 6, "row": true}
+      },
+      {
+        "type": "Tabs",
+        "name": "tabs",
+        "orientation": "vertical",
+        "side": "left",
+        "event": "tab",
+        "tabs": [
+          {
+            "title": {"key": "options.audio"},
+            "page": {
+              "type": "Table",
+              "name": "audio",
+              "background": {"ninePatch": "tex.panel", "split": [5, 5, 5, 5]},
+              "pad": 8,
+              "align": "topLeft",
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "name": "music",
+                  "text": {"key": "options.music"},
+                  "checked": true,
+                  "event": "music",
+                  "cell": {"colspan": 2, "align": "left", "padBottom": 8, "row": true}
+                },
+                {
+                  "type": "Label",
+                  "name": "volume_label",
+                  "text": {"key": "options.volume"},
+                  "cell": {"align": "left", "padRight": 6}
+                },
+                {
+                  "type": "Slider",
+                  "name": "volume",
+                  "min": 0,
+                  "max": 100,
+                  "step": 5,
+                  "value": 80,
+                  "event": "volume",
+                  "cell": {"width": 90, "row": true}
+                },
+                {
+                  "type": "Label",
+                  "name": "effects_label",
+                  "text": {"key": "options.effects"},
+                  "cell": {"align": "left", "padTop": 8, "padRight": 6}
+                },
+                {
+                  "type": "Slider",
+                  "name": "effects",
+                  "vertical": true,
+                  "min": 0,
+                  "max": 10,
+                  "step": 1,
+                  "value": 6,
+                  "event": "effects",
+                  "cell": {"height": 48, "padTop": 8, "align": "left"}
+                }
+              ]
+            }
+          },
+          {
+            "title": {"key": "options.display"},
+            "page": {
+              "type": "Table",
+              "name": "display",
+              "background": {"ninePatch": "tex.panel", "split": [5, 5, 5, 5]},
+              "pad": 8,
+              "align": "topLeft",
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "name": "fullscreen",
+                  "text": {"key": "options.fullscreen"},
+                  "action": "fullscreen",
+                  "cell": {"align": "left", "padBottom": 8, "row": true}
+                },
+                {
+                  "type": "Label",
+                  "name": "display_hint",
+                  "style": "dim",
+                  "text": {"key": "options.display_hint"},
+                  "wrap": true,
+                  "cell": {"width": 150, "align": "left"}
+                }
+              ]
+            }
+          },
+          {
+            "title": {"key": "options.language"},
+            "page": {
+              "type": "Table",
+              "name": "languages",
+              "background": {"ninePatch": "tex.panel", "split": [5, 5, 5, 5]},
+              "pad": 8,
+              "align": "topLeft",
+              "children": [
+                {
+                  "type": "TextButton",
+                  "name": "english",
+                  "text": "English",
+                  "event": "lang_en",
+                  "look": {
+                    "up": {"ninePatch": "tex.button", "split": [4, 4, 4, 4]},
+                    "over": {"ninePatch": "tex.button_over", "split": [4, 4, 4, 4]},
+                    "down": {"ninePatch": "tex.button_down", "split": [4, 4, 4, 4]}
+                  },
+                  "cell": {"width": 90, "height": 18, "padBottom": 4, "row": true}
+                },
+                {
+                  "type": "TextButton",
+                  "name": "german",
+                  "text": "Deutsch",
+                  "event": "lang_de",
+                  "look": {
+                    "up": {"ninePatch": "tex.button", "split": [4, 4, 4, 4]},
+                    "over": {"ninePatch": "tex.button_over", "split": [4, 4, 4, 4]},
+                    "down": {"ninePatch": "tex.button_down", "split": [4, 4, 4, 4]}
+                  },
+                  "cell": {"width": 90, "height": 18}
+                }
+              ]
+            }
+          }
+        ],
+        "cell": {"grow": true, "row": true}
+      },
+      {
+        "type": "TextButton",
+        "name": "back",
+        "text": {"key": "options.back"},
+        "event": "back",
+        "look": {
+          "up": {"ninePatch": "tex.button", "split": [4, 4, 4, 4]},
+          "over": {"ninePatch": "tex.button_over", "split": [4, 4, 4, 4]},
+          "down": {"ninePatch": "tex.button_down", "split": [4, 4, 4, 4]}
+        },
+        "cell": {"width": 80, "height": 18, "padTop": 6, "align": "right"}
+      }
+    ]
+  }
+}

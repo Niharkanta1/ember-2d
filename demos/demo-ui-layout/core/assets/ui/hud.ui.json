@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "skin": {"pixel": "font.pixel"},
+  "root": {
+    "type": "Table",
+    "name": "hud",
+    "pad": 6,
+    "align": "topLeft",
+    "children": [
+      {
+        "type": "Container",
+        "name": "bar",
+        "background": {"ninePatch": "tex.panel", "split": [5, 5, 5, 5]},
+        "pad": 5,
+        "child": {
+          "type": "Table",
+          "name": "row",
+          "children": [
+            {"type": "Image", "name": "coin", "image": "tex.coin", "cell": {"padRight": 4}},
+            {
+              "type": "Label",
+              "name": "score",
+              "text": "0",
+              "cell": {"width": 32, "align": "left", "padRight": 8}
+            },
+            {"type": "Label", "name": "health_label", "text": {"key": "hud.health"}, "cell": {"padRight": 4}},
+            {
+              "type": "ProgressBar",
+              "name": "health",
+              "min": 0,
+              "max": 10,
+              "step": 1,
+              "value": 10,
+              "cell": {"width": 60}
+            }
+          ]
+        },
+        "cell": {"align": "left", "row": true}
+      },
+      {
+        "type": "Label",
+        "name": "hint",
+        "style": "dim",
+        "text": {"key": "hud.hint"},
+        "cell": {"expandY": true, "align": "bottomLeft", "padTop": 4}
+      }
+    ]
+  }
+}

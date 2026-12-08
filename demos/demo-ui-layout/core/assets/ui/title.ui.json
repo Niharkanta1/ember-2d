@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "skin": {"pixel": "font.pixel"},
+  "root": {
+    "type": "Table",
+    "name": "title",
+    "children": [
+      {
+        "type": "Label",
+        "name": "heading",
+        "style": "title",
+        "text": {"key": "title.heading"},
+        "fontScale": 2,
+        "cell": {"padBottom": 4, "row": true}
+      },
+      {
+        "type": "Label",
+        "name": "subtitle",
+        "style": "dim",
+        "text": {"key": "title.subtitle"},
+        "cell": {"padBottom": 12, "row": true}
+      },
+      {
+        "type": "Container",
+        "name": "panel",
+        "background": {"ninePatch": "tex.panel", "split": [5, 5, 5, 5]},
+        "pad": 8,
+        "fill": true,
+        "child": {
+          "type": "Menu",
+          "name": "main",
+          "back": "quit",
+          "items": [
+            {"type": "TextButton", "name": "play", "text": {"key": "title.play"}, "event": "play"},
+            {"type": "TextButton", "name": "options", "text": {"key": "title.options"}, "event": "options"},
+            {"type": "TextButton", "name": "language", "text": {"key": "title.language"}, "event": "language"},
+            {"type": "TextButton", "name": "quit", "text": {"key": "title.quit"}, "event": "quit"}
+          ]
+        },
+        "cell": {"width": 136}
+      }
+    ]
+  }
+}
