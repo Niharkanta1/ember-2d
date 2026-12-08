@@ -54,6 +54,18 @@ class MaterialsTest {
         region = new TextureRegion(t, 0, 0, 16, 32);
     }
 
+    static final MaterialLibrary.Frame FRAME = new MaterialLibrary.Frame() {
+        @Override
+        public float time() {
+            return 0f;
+        }
+
+        @Override
+        public com.badlogic.gdx.math.Rectangle screen(com.badlogic.gdx.math.Rectangle out) {
+            return out.set(0f, 0f, 1f, 1f);
+        }
+    };
+
     /** A material with an (uncompiled, headless) shader. */
     Material material(String id) {
         Material m = new Material(id);
@@ -158,6 +170,17 @@ class MaterialsTest {
     private static float sway(RenderTestKit.Call draw) {
         float[] v = (float[]) draw.args()[1];
         return v[5] - v[0];
+    }
+
+    @Test
+    void compileLogHoldsTheLastFailedCompile() {
+        // the headless GL never compiles: every build fails and keeps its driver log
+        MaterialLibrary failing = new MaterialLibrary(FRAME);
+        assertThat(failing.compileLog(MaterialLibrary.DISSOLVE)).isNull();
+        assertThat(failing.get(MaterialLibrary.DISSOLVE)).isNull();
+        assertThat(failing.compileLog(MaterialLibrary.DISSOLVE)).isNotNull();
+        assertThat(failing.compileLog(MaterialLibrary.SCROLL)).isNull();
+        assertThat(failing.compileLog("material.unknown")).isNull();
     }
 
     @Test

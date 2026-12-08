@@ -57,6 +57,7 @@ public final class MaterialLibrary implements Disposable {
     private final Frame frame;
     private final ObjectMap<String, Material> materials = new ObjectMap<>();
     private final ObjectSet<String> warned = new ObjectSet<>();
+    private final ObjectMap<String, String> compileLogs = new ObjectMap<>();
     private final Rectangle screen = new Rectangle();
     private Assets assets;
 
@@ -90,6 +91,14 @@ public final class MaterialLibrary implements Disposable {
         }
         materials.put(id, m);
         return m;
+    }
+
+    /**
+     * The driver log of the material's last failed shader compile, or null when its last compile succeeded or it
+     * was never built (F-059: the editor shows it with file and line).
+     */
+    public String compileLog(String id) {
+        return compileLogs.get(id);
     }
 
     /** Tests: adds a ready material under its ID. */
@@ -277,10 +286,12 @@ public final class MaterialLibrary implements Disposable {
         ShaderProgram s = new ShaderProgram(vertex, fragment);
         if (!s.isCompiled()) {
             String log = s.getLog();
+            compileLogs.put(id, log);
             s.dispose();
             LOG.error("Material " + id + " shader does not compile; keeping the default or last good shader:\n" + log);
             return null;
         }
+        compileLogs.remove(id);
         return s;
     }
 
