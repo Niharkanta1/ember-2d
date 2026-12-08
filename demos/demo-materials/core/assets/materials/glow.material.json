@@ -1,0 +1,9 @@
+{
+  "fragment": "shader.glow.frag",
+  "uniforms": {
+    "u_glowColor": "#ffd27aff",
+    "u_strength": 0.6,
+    "u_speed": 3
+  },
+  "textures": {}
+}

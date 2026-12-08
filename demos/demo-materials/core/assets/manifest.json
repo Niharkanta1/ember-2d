@@ -1,0 +1,17 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "tex.coin", "path": "gfx/coin.png", "type": "texture", "group": "global"},
+  {"id": "tex.crate", "path": "gfx/crate.png", "type": "texture", "group": "global"},
+  {"id": "tex.gem", "path": "gfx/gem.png", "type": "texture", "group": "global"},
+  {"id": "tex.plant", "path": "gfx/plant.png", "type": "texture", "group": "global"},
+  {"id": "tex.stripe", "path": "gfx/stripe.png", "type": "texture", "group": "global"},
+  {"id": "map.garden", "path": "maps/garden.tmx", "type": "map", "group": "garden"},
+  {"id": "shader.glow.frag", "path": "materials/glow.frag", "type": "shader", "group": "global"},
+  {"id": "shader.outline.frag", "path": "materials/outline.frag", "type": "shader", "group": "global"},
+  {"id": "shader.stripe.frag", "path": "materials/stripe.frag", "type": "shader", "group": "global"},
+  {"id": "material.glow", "path": "materials/glow.material.json", "type": "material", "group": "global"},
+  {"id": "material.outline", "path": "materials/outline.material.json", "type": "material", "group": "global"},
+  {"id": "material.stripe", "path": "materials/stripe.material.json", "type": "material", "group": "global"},
+  {"id": "scene.main", "path": "scenes/main.scene.json", "type": "scene", "group": "global"}
+] }

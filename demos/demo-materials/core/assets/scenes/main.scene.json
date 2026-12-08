@@ -1,0 +1,58 @@
+{
+"version": 1,
+"settings": {
+	"map": "map.garden",
+	"camera": { "position": [ 10, 6 ], "bounds": "map" }
+},
+"entities": [
+	{
+		"id": "b0a1c2d3-0001-4e5f-8a9b-0c1d2e3f4a01",
+		"name": "Glowing coin",
+		"position": [ 2.5, 4 ],
+		"components": {
+			"Sprite": { "regionId": "tex.coin", "origin": [ 16, 0 ], "materialId": "material.glow" }
+		}
+	},
+	{
+		"id": "b0a1c2d3-0002-4e5f-8a9b-0c1d2e3f4a02",
+		"name": "Outlined crate",
+		"position": [ 5.5, 3.75 ],
+		"components": {
+			"Sprite": { "regionId": "tex.crate", "origin": [ 16, 0 ], "materialId": "material.outline" }
+		}
+	},
+	{
+		"id": "b0a1c2d3-0003-4e5f-8a9b-0c1d2e3f4a03",
+		"name": "Stripe banner",
+		"position": [ 10, 8 ],
+		"components": {
+			"Sprite": { "regionId": "tex.stripe", "origin": [ 32, 8 ], "materialId": "material.stripe" }
+		}
+	},
+	{
+		"id": "b0a1c2d3-0004-4e5f-8a9b-0c1d2e3f4a04",
+		"name": "Dissolving gem",
+		"position": [ 14.5, 4 ],
+		"components": {
+			"Sprite": { "regionId": "tex.gem", "origin": [ 16, 0 ], "materialId": "material.dissolve",
+				"params": { "u_progress": 0.45 } }
+		}
+	},
+	{
+		"id": "b0a1c2d3-0005-4e5f-8a9b-0c1d2e3f4a05",
+		"name": "Swaying plant",
+		"position": [ 17.5, 3.75 ],
+		"components": {
+			"Sprite": { "regionId": "tex.plant", "origin": [ 16, 0 ], "materialId": "material.wind" }
+		}
+	},
+	{
+		"id": "b0a1c2d3-0006-4e5f-8a9b-0c1d2e3f4a06",
+		"name": "Title",
+		"position": [ 10, 10.5 ],
+		"components": {
+			"Text": { "font": "font.pixel", "text": "Materials", "align": "CENTER" }
+		}
+	}
+]
+}

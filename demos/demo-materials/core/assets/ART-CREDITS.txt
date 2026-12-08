@@ -1,0 +1,11 @@
+Materials - asset credits
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).
+
+List every asset you add here with its author and licence.
+
+gfx/coin.png, gfx/crate.png, gfx/gem.png, gfx/plant.png, gfx/stripe.png and maps/tiles.png were drawn for this
+demo by a script (original pixel art, no outside source); they are under the repository's licence.
+
+materials/glow.frag and materials/stripe.frag were written for this demo; materials/outline.frag is the editor's
+Outline template (F-059).

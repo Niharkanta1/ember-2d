@@ -1,0 +1,9 @@
+{
+  "fragment": "shader.outline.frag",
+  "uniforms": {
+    "u_outlineColor": "#7fdbffff",
+    "u_thickness": 1,
+    "u_texelSize": [0.03125, 0.03125]
+  },
+  "textures": {}
+}
