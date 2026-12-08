@@ -45,6 +45,111 @@ public final class ManifestTool {
     public record Result(List<String> added, List<String> missing, List<String> removed, boolean written) {
     }
 
+    /**
+     * What {@link #update} would do with a file the manifest does not list (F-054, read-only): the ID and type it would
+     * add, or the asset file that loads it ({@code loadedBy}), or neither when the file is not an asset of its own.
+     */
+    public record Suggestion(String path, String id, String type, String loadedBy) {
+    }
+
+    /**
+     * For every file under {@code assetsDir} that the manifest does not list, what {@link #update} would add, in path
+     * order. Writes nothing.
+     */
+    public static Map<String, Suggestion> suggest(Path assetsDir) throws IOException {
+        if (!Files.isDirectory(assetsDir)) {
+            throw new IOException("Assets folder not found: " + assetsDir);
+        }
+        List<JsonValue> entries = new ArrayList<>();
+        readManifest(assetsDir.resolve(MANIFEST), entries);
+        List<String> files = files(assetsDir);
+        Map<String, String> loadedBy = loadedBy(assetsDir, files);
+        Set<String> known = new HashSet<>();
+        Set<String> ids = new HashSet<>();
+        for (JsonValue e : entries) {
+            known.add(e.getString("path", ""));
+            ids.add(e.getString("id", ""));
+        }
+        Map<String, Map<String, Object>> added = newEntries(assetsDir, files, known, loadedBy.keySet(), ids, false);
+        Map<String, Suggestion> out = new LinkedHashMap<>();
+        for (String path : files) {
+            if (known.contains(path)) {
+                continue;
+            }
+            Map<String, Object> entry = added.get(path);
+            out.put(path, new Suggestion(path, entry == null ? null : (String) entry.get("id"),
+                    entry == null ? null : (String) entry.get("type"), loadedBy.get(path)));
+        }
+        return out;
+    }
+
+    /** Reads the manifest's entries into {@code entries}; returns its version (1 when the file does not exist). */
+    private static int readManifest(Path manifestFile, List<JsonValue> entries) throws IOException {
+        if (!Files.exists(manifestFile)) {
+            return 1;
+        }
+        JsonValue root;
+        try {
+            root = new JsonReader().parse(Files.readString(manifestFile, StandardCharsets.UTF_8));
+        } catch (RuntimeException e) {
+            throw new IOException(MANIFEST + " cannot be read (" + e.getMessage() + "); fix it first", e);
+        }
+        JsonValue assets = root.get("assets");
+        if (assets != null) {
+            for (JsonValue e = assets.child; e != null; e = e.next) {
+                entries.add(e);
+            }
+        }
+        return root.getInt("version", 1);
+    }
+
+    /**
+     * The ID {@link #update} would give a file at {@code path} (relative, with '/'), made unique against {@code taken}
+     * as {@code update} does; null for a file it ignores. Reads nothing but, for {@code .json}, whether a matching
+     * {@code .atlas} exists (skins). For the editor's rename (F-055).
+     */
+    public static String idFor(Path assetsDir, String path, Set<String> taken) {
+        Map<String, Object> entry = entryFor(assetsDir, path);
+        if (entry == null) {
+            return null;
+        }
+        String id = (String) entry.get("id");
+        String unique = id;
+        for (int n = 2; taken.contains(unique); n++) {
+            unique = id + "_" + n;
+        }
+        return unique;
+    }
+
+    /** The entries {@link #update} adds for files it does not know, by path, with IDs made unique against {@code ids}. */
+    private static Map<String, Map<String, Object>> newEntries(Path assetsDir, List<String> files, Set<String> known,
+            Set<String> loadedByOthers, Set<String> ids, boolean warn) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        for (String path : files) {
+            if (known.contains(path) || loadedByOthers.contains(path)) {
+                continue;
+            }
+            Map<String, Object> entry = entryFor(assetsDir, path);
+            if (entry == null) {
+                continue;
+            }
+            String id = (String) entry.get("id");
+            String unique = id;
+            for (int n = 2; ids.contains(unique); n++) {
+                unique = id + "_" + n;
+            }
+            if (!unique.equals(id)) {
+                if (warn) {
+                    System.out.println("warning: ID " + id + " is taken; " + path + " gets " + unique);
+                }
+                entry.put("id", unique);
+            }
+            ids.add(unique);
+            out.put(path, entry);
+        }
+        return out;
+    }
+
     /** Adds new files to {@code assetsDir/manifest.json}; with {@code prune} removes entries whose file is gone. */
     public static Result update(Path assetsDir, boolean prune) throws IOException {
         if (!Files.isDirectory(assetsDir)) {
@@ -52,22 +157,7 @@ public final class ManifestTool {
         }
         Path manifestFile = assetsDir.resolve(MANIFEST);
         List<JsonValue> entries = new ArrayList<>();
-        int version = 1;
-        if (Files.exists(manifestFile)) {
-            JsonValue root;
-            try {
-                root = new JsonReader().parse(Files.readString(manifestFile, StandardCharsets.UTF_8));
-            } catch (RuntimeException e) {
-                throw new IOException(MANIFEST + " cannot be read (" + e.getMessage() + "); fix it first", e);
-            }
-            version = root.getInt("version", 1);
-            JsonValue assets = root.get("assets");
-            if (assets != null) {
-                for (JsonValue e = assets.child; e != null; e = e.next) {
-                    entries.add(e);
-                }
-            }
-        }
+        int version = readManifest(manifestFile, entries);
 
         List<String> files = files(assetsDir);
         Set<String> loadedByOthers = loadedByOthers(assetsDir, files);
@@ -95,27 +185,10 @@ public final class ManifestTool {
         }
 
         List<String> added = new ArrayList<>();
-        List<Map<String, Object>> newEntries = new ArrayList<>();
-        for (String path : files) {
-            if (known.contains(path) || loadedByOthers.contains(path)) {
-                continue;
-            }
-            Map<String, Object> entry = entryFor(assetsDir, path);
-            if (entry == null) {
-                continue;
-            }
-            String id = (String) entry.get("id");
-            String unique = id;
-            for (int n = 2; ids.contains(unique); n++) {
-                unique = id + "_" + n;
-            }
-            if (!unique.equals(id)) {
-                System.out.println("warning: ID " + id + " is taken; " + path + " gets " + unique);
-                entry.put("id", unique);
-            }
-            ids.add(unique);
-            newEntries.add(entry);
-            added.add(unique + " (" + path + ", " + entry.get("type") + ")");
+        List<Map<String, Object>> newEntries = new ArrayList<>(
+                newEntries(assetsDir, files, known, loadedByOthers, ids, true).values());
+        for (Map<String, Object> entry : newEntries) {
+            added.add(entry.get("id") + " (" + entry.get("path") + ", " + entry.get("type") + ")");
         }
 
         boolean changed = !added.isEmpty() || !removed.isEmpty() || !Files.exists(manifestFile);
@@ -287,7 +360,12 @@ public final class ManifestTool {
 
     /** Images another asset loads itself: atlas pages, particle images, map and tileset images, skin atlases. */
     static Set<String> loadedByOthers(Path assetsDir, List<String> files) throws IOException {
-        Set<String> out = new HashSet<>();
+        return loadedBy(assetsDir, files).keySet();
+    }
+
+    /** {@link #loadedByOthers} with the file that loads each image (the first one, in path order). */
+    static Map<String, String> loadedBy(Path assetsDir, List<String> files) throws IOException {
+        Map<String, String> out = new LinkedHashMap<>();
         for (String path : files) {
             String lower = path.toLowerCase(Locale.ROOT);
             String folder = path.contains("/") ? path.substring(0, path.lastIndexOf('/') + 1) : "";
@@ -295,7 +373,7 @@ public final class ManifestTool {
                 for (String line : Files.readAllLines(assetsDir.resolve(path), StandardCharsets.UTF_8)) {
                     String t = line.trim();
                     if (!t.contains(":") && IMAGES.contains(extension(t.toLowerCase(Locale.ROOT)))) {
-                        out.add(normalise(folder + t));
+                        out.putIfAbsent(normalise(folder + t), path);
                     }
                 }
             } else if (lower.endsWith(".p")) {
@@ -306,18 +384,18 @@ public final class ManifestTool {
                         images = t.startsWith("- Image Path");
                     } else if (images && !t.isEmpty()) {
                         String image = t.replace('\\', '/');
-                        out.add(normalise(folder + image.substring(image.lastIndexOf('/') + 1)));
+                        out.putIfAbsent(normalise(folder + image.substring(image.lastIndexOf('/') + 1)), path);
                     }
                 }
             } else if (lower.endsWith(".fnt")) {   // a bitmap font loads its page images
                 Matcher m = FNT_PAGE.matcher(Files.readString(assetsDir.resolve(path), StandardCharsets.UTF_8));
                 while (m.find()) {
-                    out.add(normalise(folder + m.group(1)));
+                    out.putIfAbsent(normalise(folder + m.group(1)), path);
                 }
             } else if (lower.endsWith(".tmx") || lower.endsWith(".tsx")) {
                 Matcher m = XML_IMAGE.matcher(Files.readString(assetsDir.resolve(path), StandardCharsets.UTF_8));
                 while (m.find()) {
-                    out.add(normalise(folder + m.group(1)));
+                    out.putIfAbsent(normalise(folder + m.group(1)), path);
                 }
             }
         }
