@@ -45,12 +45,31 @@ public final class GradleTaskRunner implements AutoCloseable {
      */
     public synchronized void runDesktop(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
             Map<String, String> environment) throws IOException {
+        runDesktop(project, game, environment, null);
+    }
+
+    /**
+     * As {@link #runDesktop(ProjectInspector.Inspection, ProjectInspector.GameProject, Map)}, with a Gradle init script
+     * (F-047: a demo played with its unsaved scene edits), or none when {@code initScript} is null.
+     */
+    public synchronized void runDesktop(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            Map<String, String> environment, Path initScript) throws IOException {
         requireSupportedProject(project);
         Objects.requireNonNull(game, "game");
         if (!project.games().contains(game)) {
             throw new IllegalArgumentException("The selected game is not a supported project in this repository.");
         }
-        start(project.root(), List.of(":demos:" + game.name() + ":desktop:run"), environment);
+        start(project.root(), desktopArguments(game, initScript), environment);
+    }
+
+    static List<String> desktopArguments(ProjectInspector.GameProject game, Path initScript) {
+        List<String> arguments = new ArrayList<>();
+        if (initScript != null) {
+            arguments.add("--init-script");
+            arguments.add(initScript.toAbsolutePath().normalize().toString());
+        }
+        arguments.add(":demos:" + game.name() + ":desktop:run");
+        return List.copyOf(arguments);
     }
 
     /** Runs {@code assetManifest -Pgame=<game>} so new asset files (such as a first scene) get manifest entries. */

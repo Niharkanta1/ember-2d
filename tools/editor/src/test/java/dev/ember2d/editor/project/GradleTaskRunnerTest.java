@@ -57,6 +57,19 @@ class GradleTaskRunnerTest {
     }
 
     @Test
+    void desktopRunPassesAnInitScriptOnlyWhenGiven() {
+        ProjectInspector.GameProject game = new ProjectInspector.GameProject("demo-lighting",
+                tempDirectory.resolve("demos/demo-lighting"));
+        Path script = tempDirectory.resolve("play copy/play-edits.init.gradle");
+
+        assertThat(GradleTaskRunner.desktopArguments(game, null))
+                .containsExactly(":demos:demo-lighting:desktop:run");
+        assertThat(GradleTaskRunner.desktopArguments(game, script))
+                .containsExactly("--init-script", script.toAbsolutePath().normalize().toString(),
+                        ":demos:demo-lighting:desktop:run");
+    }
+
+    @Test
     void acceptsGeneratedGameNamesFromProjectInspection() {
         ProjectInspector.GameProject game = new ProjectInspector.GameProject(
                 "my-game", tempDirectory.resolve("demos/my-game"));

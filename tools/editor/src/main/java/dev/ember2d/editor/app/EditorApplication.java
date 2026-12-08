@@ -20,6 +20,7 @@ import dev.ember2d.editor.map.MapEditorPanel;
 import dev.ember2d.editor.map.MapFiles;
 import dev.ember2d.editor.map.NewMapDialog;
 import dev.ember2d.editor.map.NewTilesetDialog;
+import dev.ember2d.editor.play.DemoPlayCopy;
 import dev.ember2d.editor.play.GameLink;
 import dev.ember2d.editor.play.LinkMessage;
 import dev.ember2d.editor.play.LinkProtocol;
@@ -449,6 +450,11 @@ public final class EditorApplication implements ApplicationListener {
     private long refreshedTaskVersion;
     private long manifestTaskVersion = -1;
     private ProjectInspector.GameProject playGame;
+    /** F-047 amendment: the init script that plays a demo's unsaved scene edits, or null to run as saved. */
+    private Path playInitScript;
+    /** The game whose temporary play copy exists (deleted on the next Play and on exit), or null. */
+    private String playCopyGame;
+    private String playEditsProblem;
     // ---- F-051: the link to the game started by Play ----
     private final LiveSession live = new LiveSession();
     private final ImString liveFilterInput = new ImString(256);
@@ -499,17 +505,19 @@ public final class EditorApplication implements ApplicationListener {
                 LINK_LOG.warn(linkProblem, e);
             }
             if (gameLink == null) {
-                taskRunner.runDesktop(projectInspection, playGame);
+                taskRunner.runDesktop(projectInspection, playGame, Map.of(), playInitScript);
+                notePlayEdits();
                 taskRunner.note(linkProblem);
                 return;
             }
             try {
                 taskRunner.runDesktop(projectInspection, playGame,
-                        Map.of(LinkProtocol.ENVIRONMENT, gameLink.environmentValue()));
+                        Map.of(LinkProtocol.ENVIRONMENT, gameLink.environmentValue()), playInitScript);
             } catch (IOException | RuntimeException e) {
                 closeLink();
                 throw e;
             }
+            notePlayEdits();
         }
 
         @Override
@@ -2853,7 +2861,49 @@ public final class EditorApplication implements ApplicationListener {
         }
         playGame = selectedEcsGame;
         PLAY_LOG.info("Play " + selectedEcsGame.name() + (sceneDirty ? " (saving the scene first)" : ""));
+        prepareDemoEdits();
         playFlow.play(selectedEcsGame.name(), sceneDirty, sceneSaveBlocked());
+    }
+
+    /**
+     * F-047 amendment: a built-in demo with scene edits plays them from a temporary copy of its assets (demos are
+     * never saved). Without edits, or for other games, Play runs the files on disk.
+     */
+    private void prepareDemoEdits() {
+        playInitScript = null;
+        playEditsProblem = null;
+        if (playCopyGame != null) {
+            DemoPlayCopy.delete(DemoPlayCopy.defaultTempRoot(), playCopyGame);
+            playCopyGame = null;
+        }
+        if (!sceneSaveBlocked() || activeSceneFile == null || !history.dirty(sceneDocument)) {
+            return;
+        }
+        if (!DemoPlayCopy.inManifest(sceneManifest, activeSceneFile)) {
+            playEditsProblem = "the scene edits could not be played: " + activeSceneFile
+                    + " is not in the asset manifest, so the demo runs as saved.";
+            PLAY_LOG.warn(playEditsProblem);
+            return;
+        }
+        try {
+            playCopyGame = selectedEcsGame.name();
+            DemoPlayCopy.Prepared prepared = DemoPlayCopy.prepare(DemoPlayCopy.defaultTempRoot(), selectedEcsGame,
+                    activeSceneFile, sceneDocument, ecsSceneStore);
+            playInitScript = prepared.initScript();
+            PLAY_LOG.info("Playing " + selectedEcsGame.name() + " with unsaved scene edits from " + prepared.assetsDir());
+        } catch (IOException | RuntimeException e) {
+            playEditsProblem = "the scene edits could not be played (" + e.getMessage() + "), so the demo runs as saved.";
+            PLAY_LOG.warn(playEditsProblem, e);
+        }
+    }
+
+    private void notePlayEdits() {
+        if (playInitScript != null) {
+            taskRunner.note("Playing the demo with your unsaved scene edits from a temporary copy of its assets; "
+                    + "the demo's own files are unchanged.");
+        } else if (playEditsProblem != null) {
+            taskRunner.note("Play: " + playEditsProblem);
+        }
     }
 
     /** The document the toolbar's Save, Undo and Redo act on: as Ctrl+S and Ctrl+Z choose it. */
@@ -2980,7 +3030,9 @@ public final class EditorApplication implements ApplicationListener {
         } else if (!playFlow.canPlay()) {
             ImGui.textDisabled("A task is running; Play waits for it to finish.");
         } else {
-            ImGui.textDisabled(sceneSaveBlocked() ? "F5 runs the demo as saved" : "F5 saves and runs the game");
+            ImGui.textDisabled(!sceneSaveBlocked() ? "F5 saves and runs the game"
+                    : history.dirty(sceneDocument) ? "F5 runs the demo with your edits (not saved)"
+                    : "F5 runs the demo");
         }
     }
 
@@ -3736,6 +3788,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (playFlow.problem() != null) {
             candidates.add("Play: " + playFlow.problem());
+        }
+        if (playEditsProblem != null) {
+            candidates.add("Play: " + playEditsProblem);
         }
         if (selectedEcsGame != null && sceneManifestProblem != null) {
             candidates.add("Scene Settings: " + sceneManifestProblem);
@@ -4798,6 +4853,10 @@ public final class EditorApplication implements ApplicationListener {
             newTilesetDialog.dispose();
             closeLink();
             taskRunner.close();
+            if (playCopyGame != null) {
+                DemoPlayCopy.delete(DemoPlayCopy.defaultTempRoot(), playCopyGame);
+                playCopyGame = null;
+            }
         } finally {
             if (gl3Initialized) {
                 gl3.shutdown();
