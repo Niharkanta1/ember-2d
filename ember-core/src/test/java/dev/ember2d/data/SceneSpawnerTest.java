@@ -210,6 +210,8 @@ class SceneSpawnerTest {
         assertThat(plain.map()).isNull();
         assertThat(plain.cameraPosition()).isNull();
         assertThat(plain.music()).isNull();
+        assertThat(plain.lighting()).isNull();
+        assertThat(full.lighting()).isNull();
     }
 
     @Test
@@ -243,5 +245,67 @@ class SceneSpawnerTest {
                 () -> spawner.settings("scene.mapless"));
         assertThat(mapless.problems()).anySatisfy(p -> assertThat(p).contains("\"map\" needs settings.map"));
         assertThat(mapless.problems()).anySatisfy(p -> assertThat(p).contains("unknown music \"music.gone\""));
+    }
+
+    // ---- lighting block (F-060) ----
+
+    @Test
+    void lightingBlockIsReadInFileOrder() {
+        assets.put("tex.bricks", "{}");
+        assets.put("tex.bricks_n", "{}");
+        assets.put("tex.stone", "{}");
+        assets.put("tex.stone_n", "{}");
+        assets.put("scene.lit", """
+                { "version": 1, "settings": { "lighting": {
+                    "ambient": "#4a4670ff", "ambientIntensity": 0.8, "normalMaps": true, "bands": 3,
+                    "mode": "MULTIPLY", "lightmapScale": 0.25, "compositeLayer": "lighting",
+                    "sun": { "enabled": true, "color": "#fff2d9", "intensity": 0.5, "angle": 225, "castShadows": false,
+                             "shadowLength": 2, "sourceSpread": 0.2, "shadowLayers": 3, "elevation": 0.4 },
+                    "normalMapPairs": { "tex.stone": "tex.stone_n", "tex.bricks": "tex.bricks_n" } } },
+                  "entities": [] }
+                """);
+
+        SceneLightingData l = spawner.settings("scene.lit").lighting();
+
+        assertThat(l.ambient()).isEqualTo(com.badlogic.gdx.graphics.Color.valueOf("4a4670ff"));
+        assertThat(l.ambientIntensity()).isEqualTo(0.8f);
+        assertThat(l.normalMaps()).isTrue();
+        assertThat(l.bands()).isEqualTo(3);
+        assertThat(l.mode()).isEqualTo("MULTIPLY");
+        assertThat(l.lightmapScale()).isEqualTo(0.25f);
+        assertThat(l.compositeLayer()).isEqualTo("lighting");
+        assertThat(l.sunEnabled()).isTrue();
+        assertThat(l.sunColor()).isEqualTo(com.badlogic.gdx.graphics.Color.valueOf("fff2d9ff"));
+        assertThat(l.sunCastShadows()).isFalse();
+        assertThat(l.sunShadowLayers()).isEqualTo(3);
+        assertThat(l.sunElevation()).isEqualTo(0.4f);
+        assertThat(l.normalMapPairs()).containsExactly(java.util.Map.entry("tex.stone", "tex.stone_n"),
+                java.util.Map.entry("tex.bricks", "tex.bricks_n"));
+    }
+
+    @Test
+    void lightingBlockProblemsAreReported() {
+        assets.put("tex.bricks", "{}");
+        assets.put("scene.badlit", """
+                { "version": 1, "settings": { "lighting": {
+                    "ambient": "dark", "ambientIntensity": 9, "bands": 1.5, "mode": "ADD", "lightmapScale": 0.3,
+                    "compositeLayer": "", "glow": true, "sun": { "angle": "up", "moon": 1 },
+                    "normalMapPairs": { "tex.bricks": "tex.missing", "tex.gone": "tex.bricks" } } },
+                  "entities": [] }
+                """);
+
+        SceneDataException e = catchThrowableOfType(SceneDataException.class, () -> spawner.settings("scene.badlit"));
+
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("lighting.ambient").contains("colour"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("lighting.ambientIntensity"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("lighting.bands").contains("whole number"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("lighting.mode").contains("MULTIPLY_2X"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("lighting.lightmapScale"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("lighting.compositeLayer"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("lighting").contains("\"glow\""));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("sun.angle"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("sun").contains("\"moon\""));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("tex.missing"));
+        assertThat(e.problems()).anySatisfy(p -> assertThat(p).contains("unknown texture \"tex.gone\""));
     }
 }

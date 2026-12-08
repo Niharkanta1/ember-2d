@@ -49,7 +49,7 @@ public final class SceneSpawner {
     public static final int VERSION = 1;
 
     private static final Set<String> TOP_LEVEL = Set.of("version", "settings", "entities");
-    private static final Set<String> SETTINGS_KEYS = Set.of("map", "camera", "music");
+    private static final Set<String> SETTINGS_KEYS = Set.of("map", "camera", "music", "lighting");
     private static final Set<String> CAMERA_KEYS = Set.of("position", "zoom", "bounds");
     private static final Set<String> MUSIC_KEYS = Set.of("id", "fade", "loop");
     private static final Set<String> ENTITY_KEYS = Set.of("id", "name", "tags", "prefab", "position", "components");
@@ -196,7 +196,7 @@ public final class SceneSpawner {
         }
         String where = file + ": settings";
         if (!s.isObject()) {
-            problems.add(where + ": must be an object with map, camera, music");
+            problems.add(where + ": must be an object with map, camera, music, lighting");
             return SceneSettings.NONE;
         }
         unknownKeys(where, s, SETTINGS_KEYS, problems);
@@ -290,7 +290,12 @@ public final class SceneSpawner {
                 }
             }
         }
-        return new SceneSettings(map, position, zoom, boundsFromMap, bounds, music, fade, loop);
+        SceneLightingData lighting = null;
+        JsonValue l = s.get("lighting");
+        if (l != null && !l.isNull()) {
+            lighting = SceneLightingData.parse(where + ".lighting", l, assets, problems);
+        }
+        return new SceneSettings(map, position, zoom, boundsFromMap, bounds, music, fade, loop, lighting);
     }
 
     private String manifestId(String where, JsonValue value, String kind, List<String> problems) {

@@ -5,14 +5,14 @@ import com.badlogic.gdx.math.Vector2;
 import dev.ember2d.core.PublicApi;
 
 /**
- * The validated {@code settings} of a scene file (F-046): the map to load, the camera's start, zoom and bounds, and
- * the music. Every part is optional; null (or false) means "not set". Read with {@link SceneSpawner#settings} and
+ * The validated {@code settings} of a scene file (F-046): the map to load, the camera's start, zoom and bounds, the
+ * music, and the scene's lighting (F-060). Every part is optional; null (or false) means "not set". Read with {@link SceneSpawner#settings} and
  * applied by {@code ember.scene.SceneLoader}.
  */
 @PublicApi
 public final class SceneSettings {
 
-    static final SceneSettings NONE = new SceneSettings(null, null, null, false, null, null, 0f, true);
+    static final SceneSettings NONE = new SceneSettings(null, null, null, false, null, null, 0f, true, null);
 
     private final String map;
     private final Vector2 cameraPosition;
@@ -22,9 +22,11 @@ public final class SceneSettings {
     private final String music;
     private final float musicFade;
     private final boolean musicLoop;
+    private final SceneLightingData lighting;
 
     SceneSettings(String map, Vector2 cameraPosition, Float cameraZoom, boolean cameraBoundsFromMap,
-                  Rectangle cameraBounds, String music, float musicFade, boolean musicLoop) {
+                  Rectangle cameraBounds, String music, float musicFade, boolean musicLoop,
+                  SceneLightingData lighting) {
         this.map = map;
         this.cameraPosition = cameraPosition == null ? null : new Vector2(cameraPosition);
         this.cameraZoom = cameraZoom;
@@ -33,6 +35,7 @@ public final class SceneSettings {
         this.music = music;
         this.musicFade = musicFade;
         this.musicLoop = musicLoop;
+        this.lighting = lighting;
     }
 
     /** Manifest ID of the Tiled map to load, or null. */
@@ -73,6 +76,14 @@ public final class SceneSettings {
     /** Whether the music loops (default true). */
     public boolean musicLoop() {
         return musicLoop;
+    }
+
+    /**
+     * The scene's {@code lighting} block (F-060), or null when the file has none. Apply it with
+     * {@code ember.light.SceneLighting}.
+     */
+    public SceneLightingData lighting() {
+        return lighting;
     }
 
     @Override
