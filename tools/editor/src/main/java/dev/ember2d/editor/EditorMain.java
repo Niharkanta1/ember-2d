@@ -43,7 +43,8 @@ public final class EditorMain {
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name> "
-                    + "[--material <id> | --particle <id> | --scene-view-lighting] [--scene-view-particles]]");
+                    + "[--material <id> | --particle <id> | --ui-layout <id> [--profile <id>] | --scene-view-lighting] "
+                    + "[--scene-view-particles]]");
             System.exit(2);
             return;
         }
@@ -99,6 +100,8 @@ public final class EditorMain {
         String game = null;
         String material = null;
         String particle = null;
+        String uiLayout = null;
+        String profile = null;
         boolean lit = false;
         boolean particles = false;
         for (int i = 0; i < args.length; i++) {
@@ -117,23 +120,28 @@ public final class EditorMain {
                 case "--game" -> game = required(args[i], value);
                 case "--material" -> material = required(args[i], value);
                 case "--particle" -> particle = required(args[i], value);
+                case "--ui-layout" -> uiLayout = required(args[i], value);
+                case "--profile" -> profile = required(args[i], value);
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
             i++;
         }
         if (folder == null && project == null && game == null && material == null && particle == null && !lit
-                && !particles) {
+                && !particles && uiLayout == null && profile == null) {
             return null;
         }
         if (folder == null || project == null || game == null) {
             throw new IllegalArgumentException("--screenshot needs --project and --game");
         }
-        if ((material != null ? 1 : 0) + (particle != null ? 1 : 0) + (lit ? 1 : 0) > 1) {
+        if ((material != null ? 1 : 0) + (particle != null ? 1 : 0) + (uiLayout != null ? 1 : 0) + (lit ? 1 : 0) > 1) {
             throw new IllegalArgumentException(
-                    "--material, --particle and --scene-view-lighting take different pictures; give one");
+                    "--material, --particle, --ui-layout and --scene-view-lighting take different pictures; give one");
+        }
+        if (profile != null && uiLayout == null) {
+            throw new IllegalArgumentException("--profile needs --ui-layout");
         }
         return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game, material,
-                lit, particle, particles);
+                lit, particle, particles, uiLayout, profile);
     }
 
     private static String required(String option, String value) {

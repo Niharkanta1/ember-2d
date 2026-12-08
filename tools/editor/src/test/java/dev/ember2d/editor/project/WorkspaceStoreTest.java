@@ -40,6 +40,27 @@ class WorkspaceStoreTest {
     }
 
     @Test
+    void uiLayoutPreviewsRoundTripPerGameAndAreKeptByOtherChanges() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        Path game = tempDirectory.resolve("demos/demo-ui-layout");
+        WorkspaceStore.UiLayoutPreview phone = new WorkspaceStore.UiLayoutPreview("phone", true, "de", 1024, 600);
+        store.save(WorkspaceStore.WorkspaceState.empty().withUiLayoutPreview(game, phone)
+                .withUi(WorkspaceStore.UiSettings.DEFAULTS.withScale(125)).withTiledPath("tiled")
+                .withSceneViewLighting(game, WorkspaceStore.SceneViewLighting.DEFAULTS).addRecent(tempDirectory));
+        WorkspaceStore.WorkspaceState loaded = store.load();
+        assertThat(loaded.uiLayoutPreview(game)).isEqualTo(phone);
+        assertThat(loaded.uiLayoutPreview(tempDirectory)).isEqualTo(WorkspaceStore.UiLayoutPreview.DEFAULTS);
+        assertThat(Files.readString(store.file())).contains("\"uiLayoutPreviews\"");
+
+        Files.writeString(store.file(), """
+                { "schemaVersion": 1, "recentProjects": [],
+                  "uiLayoutPreviews": { "g": { "profile": 3, "portrait": "yes", "freeWidth": 1 }, "h": 7 } }""");
+        WorkspaceStore.UiLayoutPreview odd = store.load().uiLayoutPreviews().get("g");
+        assertThat(odd).isEqualTo(new WorkspaceStore.UiLayoutPreview("desktop", false, "", 64, 720));
+        assertThat(store.load().uiLayoutPreviews()).doesNotContainKey("h");
+    }
+
+    @Test
     void sceneViewParticlesRoundTripsPerGameAndDefaultsToOff() throws IOException {
         WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
         Path game = tempDirectory.resolve("demos/demo-particles");

@@ -52,11 +52,12 @@ final class AssetPreviews {
     /** How a file is previewed. */
     enum Kind {
         TEXTURE, ATLAS, BITMAP_FONT, FREETYPE, SOUND, MUSIC, PARTICLE, TEXT,
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, NONE;
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, UI_LAYOUT, NONE;
 
         /** Whether the file opens in its own tab or panel rather than in the Asset Preview. */
         boolean opensElsewhere() {
-            return this == MAP || this == ANIMATION || this == AUTOTILE || this == PREFAB || this == MATERIAL;
+            return this == MAP || this == ANIMATION || this == AUTOTILE || this == PREFAB || this == MATERIAL
+                    || this == UI_LAYOUT;
         }
     }
 
@@ -81,6 +82,9 @@ final class AssetPreviews {
         }
         if (lower.endsWith(".material.json")) {
             return Kind.MATERIAL;
+        }
+        if (lower.endsWith(".ui.json") || "ui".equals(item.type())) {
+            return Kind.UI_LAYOUT;   // F-062
         }
         if ("prefab".equals(item.type()) || (lower.startsWith("prefabs/") && ext.equals("json"))) {
             return Kind.PREFAB;

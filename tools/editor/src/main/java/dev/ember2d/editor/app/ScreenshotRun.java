@@ -13,6 +13,9 @@ import java.util.Objects;
  * preview and writes one picture, {@code scene-view-lit.png}. With {@code --particle <id>} (F-061) it opens that
  * effect's Particle tab and writes {@code particle-<id>.png}; with {@code --scene-view-particles} it turns on the Scene
  * View's particles and writes {@code scene-view-particles.png} (or {@code scene-view-lit.png} with the lighting too).
+ * With {@code --ui-layout <id>} (F-062) it opens that layout's UI Layout tab, optionally at {@code --profile <id>}
+ * ({@code desktop}, {@code desktop1080}, {@code fullscreen}, {@code phone}, {@code tablet}), and writes
+ * {@code ui-<id>.png} (or {@code ui-<id>-<profile>.png}).
  */
 public final class ScreenshotRun {
 
@@ -35,6 +38,8 @@ public final class ScreenshotRun {
     private final boolean sceneViewLighting;
     private final String particle;
     private final boolean sceneViewParticles;
+    private final String uiLayout;
+    private final String profile;
     private final List<Shot> shots;
     private int index;
     private int frames;
@@ -62,6 +67,14 @@ public final class ScreenshotRun {
      */
     public ScreenshotRun(Path folder, Path project, String game, String material, boolean sceneViewLighting,
             String particle, boolean sceneViewParticles) {
+        this(folder, project, game, material, sceneViewLighting, particle, sceneViewParticles, null, null);
+    }
+
+    /** As above, plus {@code uiLayout}: a UI layout ID to capture in its tab, at {@code profile} (or the saved one). */
+    public ScreenshotRun(Path folder, Path project, String game, String material, boolean sceneViewLighting,
+            String particle, boolean sceneViewParticles, String uiLayout, String profile) {
+        this.uiLayout = uiLayout;
+        this.profile = profile;
         this.folder = Objects.requireNonNull(folder, "folder");
         this.project = Objects.requireNonNull(project, "project");
         this.game = Objects.requireNonNull(game, "game");
@@ -72,6 +85,9 @@ public final class ScreenshotRun {
         if (material != null) {
             this.shots = List.of(new Shot("material-" + material.replaceAll("[^A-Za-z0-9_.-]", "_") + ".png",
                     Theme.Kind.DARK, 100));
+        } else if (uiLayout != null) {
+            this.shots = List.of(new Shot("ui-" + (uiLayout + (profile == null ? "" : "-" + profile))
+                    .replaceAll("[^A-Za-z0-9_.-]", "_") + ".png", Theme.Kind.DARK, 100));
         } else if (particle != null) {
             this.shots = List.of(new Shot("particle-" + particle.replaceAll("[^A-Za-z0-9_.-]", "_") + ".png",
                     Theme.Kind.DARK, 100));
@@ -97,6 +113,16 @@ public final class ScreenshotRun {
     /** The particle effect to capture in its tab, or null. */
     public String particle() {
         return particle;
+    }
+
+    /** The UI layout to capture in its tab, or null (F-062). */
+    public String uiLayout() {
+        return uiLayout;
+    }
+
+    /** The UI Layout preview's profile for the picture, or null for the saved one. */
+    public String profile() {
+        return profile;
     }
 
     /** The material to capture, or null. */

@@ -84,7 +84,33 @@ public final class WorkspaceStore {
         String tiledPath = tiled != null && tiled.isString() && !tiled.asString().isBlank() ? tiled.asString() : null;
         return new WorkspaceState(SCHEMA_VERSION, recentProjects, previewResolutions(root.get("previewResolutions")),
                 tiledPath, stringMap(root.get("autotileTilesets")), graphPositions(root.get("asmGraphPositions")),
-                ui(root.get("ui")), sceneViewLighting(root.get("sceneViewLighting")));
+                ui(root.get("ui")), sceneViewLighting(root.get("sceneViewLighting")),
+                uiLayoutPreviews(root.get("uiLayoutPreviews")));
+    }
+
+    /** Optional (F-062): the UI Layout tab's preview settings per game root; bad values use the defaults. */
+    private static Map<String, UiLayoutPreview> uiLayoutPreviews(JsonValue value) {
+        Map<String, UiLayoutPreview> result = new LinkedHashMap<>();
+        if (value == null || !value.isObject()) {
+            return result;
+        }
+        for (JsonValue game = value.child; game != null; game = game.next) {
+            if (!game.isObject()) {
+                continue;
+            }
+            UiLayoutPreview d = UiLayoutPreview.DEFAULTS;
+            JsonValue profile = game.get("profile");
+            JsonValue portrait = game.get("portrait");
+            JsonValue language = game.get("language");
+            JsonValue width = game.get("freeWidth");
+            JsonValue height = game.get("freeHeight");
+            result.put(game.name, new UiLayoutPreview(profile != null && profile.isString() ? profile.asString()
+                    : d.profile(), portrait != null && portrait.isBoolean() && portrait.asBoolean(),
+                    language != null && language.isString() ? language.asString() : d.language(),
+                    width != null && width.isNumber() ? width.asInt() : d.freeWidth(),
+                    height != null && height.isNumber() ? height.asInt() : d.freeHeight()));
+        }
+        return result;
     }
 
     /** Optional (F-068, F-069): theme, scale, open panels and verbose logging; unknown values use the defaults. */
@@ -304,6 +330,19 @@ public final class WorkspaceStore {
             }
             root.addChild("sceneViewLighting", games);
         }
+        if (!state.uiLayoutPreviews().isEmpty()) {
+            JsonValue games = new JsonValue(JsonValue.ValueType.object);
+            for (Map.Entry<String, UiLayoutPreview> e : state.uiLayoutPreviews().entrySet()) {
+                JsonValue game = new JsonValue(JsonValue.ValueType.object);
+                game.addChild("profile", new JsonValue(e.getValue().profile()));
+                game.addChild("portrait", new JsonValue(e.getValue().portrait()));
+                game.addChild("language", new JsonValue(e.getValue().language()));
+                game.addChild("freeWidth", new JsonValue(e.getValue().freeWidth()));
+                game.addChild("freeHeight", new JsonValue(e.getValue().freeHeight()));
+                games.addChild(e.getKey(), game);
+            }
+            root.addChild("uiLayoutPreviews", games);
+        }
         return root.prettyPrint(JsonWriter.OutputType.json, 100) + System.lineSeparator();
     }
 
@@ -369,19 +408,38 @@ public final class WorkspaceStore {
     }
 
     /**
+     * The UI Layout tab's preview for one game (F-062): the screen profile, portrait or landscape, the language of
+     * keyed text ("" for the first), and the free size in pixels.
+     */
+    public record UiLayoutPreview(String profile, boolean portrait, String language, int freeWidth, int freeHeight) {
+        public static final UiLayoutPreview DEFAULTS = new UiLayoutPreview("desktop", false, "", 1280, 720);
+
+        public UiLayoutPreview {
+            profile = profile == null || profile.isBlank() ? "desktop" : profile;
+            language = language == null ? "" : language;
+            freeWidth = Math.max(64, Math.min(8192, freeWidth));
+            freeHeight = Math.max(64, Math.min(8192, freeHeight));
+        }
+    }
+
+    /**
      * {@code previewResolutions}: the Scene View resolution per game root path (F-050). {@code tiledPath}: the Tiled
      * executable for "Open in Tiled" (F-056), or null to look for {@code tiled} on the PATH.
      * {@code autotileTilesets}: the tileset each bitmask table's ids refer to (F-057), absolute table path → absolute
      * TSX path. {@code asmGraphPositions}: the Animation tab's graph box positions (F-058), absolute
      * {@code .asm.json} path → state name → [x, y]. {@code ui}: theme, scale, open panels and verbose logging
      * (F-068, F-069). {@code sceneViewLighting}: the Scene View's Lighting and Light gizmos toggles and the lit
-     * preview's layers per game root path (F-060).
+     * preview's layers per game root path (F-060). {@code uiLayoutPreviews}: the UI Layout tab's preview settings per
+     * game root path (F-062).
      */
     public record WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
                           Map<String, PreviewResolution> previewResolutions, String tiledPath,
                           Map<String, String> autotileTilesets, Map<String, Map<String, float[]>> asmGraphPositions,
-                          UiSettings ui, Map<String, SceneViewLighting> sceneViewLighting) {
+                          UiSettings ui, Map<String, SceneViewLighting> sceneViewLighting,
+                          Map<String, UiLayoutPreview> uiLayoutPreviews) {
         public WorkspaceState {
+            uiLayoutPreviews = Collections.unmodifiableMap(new LinkedHashMap<>(
+                    uiLayoutPreviews == null ? Map.of() : uiLayoutPreviews));
             ui = ui == null ? UiSettings.DEFAULTS : ui;
             sceneViewLighting = Collections.unmodifiableMap(new LinkedHashMap<>(
                     sceneViewLighting == null ? Map.of() : sceneViewLighting));
@@ -415,12 +473,34 @@ public final class WorkspaceStore {
                     ui, Map.of());
         }
 
+        public WorkspaceState(int schemaVersion, List<RecentProject> recentProjects,
+                Map<String, PreviewResolution> previewResolutions, String tiledPath,
+                Map<String, String> autotileTilesets, Map<String, Map<String, float[]>> asmGraphPositions,
+                UiSettings ui, Map<String, SceneViewLighting> sceneViewLighting) {
+            this(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets, asmGraphPositions,
+                    ui, sceneViewLighting, Map.of());
+        }
+
+        /** Remembers the UI Layout tab's preview settings for a game (F-062). */
+        public WorkspaceState withUiLayoutPreview(Path gameRoot, UiLayoutPreview value) {
+            Map<String, UiLayoutPreview> updated = new LinkedHashMap<>(uiLayoutPreviews);
+            updated.put(gameRoot.toAbsolutePath().normalize().toString(), value);
+            return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets,
+                    asmGraphPositions, ui, sceneViewLighting, updated);
+        }
+
+        /** The UI Layout tab's preview settings for a game, or {@link UiLayoutPreview#DEFAULTS}. */
+        public UiLayoutPreview uiLayoutPreview(Path gameRoot) {
+            UiLayoutPreview p = uiLayoutPreviews.get(gameRoot.toAbsolutePath().normalize().toString());
+            return p == null ? UiLayoutPreview.DEFAULTS : p;
+        }
+
         /** Remembers the Scene View's lighting state for a game (F-060). */
         public WorkspaceState withSceneViewLighting(Path gameRoot, SceneViewLighting value) {
             Map<String, SceneViewLighting> updated = new LinkedHashMap<>(sceneViewLighting);
             updated.put(gameRoot.toAbsolutePath().normalize().toString(), value);
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets,
-                    asmGraphPositions, ui, updated);
+                    asmGraphPositions, ui, updated, uiLayoutPreviews);
         }
 
         /** The Scene View's lighting state for a game, or {@link SceneViewLighting#DEFAULTS}. */
@@ -431,7 +511,7 @@ public final class WorkspaceStore {
 
         public WorkspaceState withUi(UiSettings value) {
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets,
-                    asmGraphPositions, value, sceneViewLighting);
+                    asmGraphPositions, value, sceneViewLighting, uiLayoutPreviews);
         }
 
         /** Remembers the graph positions of a state machine's states; an empty map forgets them. */
@@ -446,7 +526,7 @@ public final class WorkspaceStore {
                 updated.put(key, copy);
             }
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, autotileTilesets,
-                    updated, ui, sceneViewLighting);
+                    updated, ui, sceneViewLighting, uiLayoutPreviews);
         }
 
         /** The remembered graph positions of a state machine (empty when none). */
@@ -471,7 +551,7 @@ public final class WorkspaceStore {
 
         public WorkspaceState withTiledPath(String path) {
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, path, autotileTilesets,
-                    asmGraphPositions, ui, sceneViewLighting);
+                    asmGraphPositions, ui, sceneViewLighting, uiLayoutPreviews);
         }
 
         /** Remembers the tileset of a bitmask table; null forgets it. */
@@ -484,7 +564,7 @@ public final class WorkspaceStore {
                 updated.put(key, tileset.toAbsolutePath().normalize().toString());
             }
             return new WorkspaceState(schemaVersion, recentProjects, previewResolutions, tiledPath, updated,
-                    asmGraphPositions, ui, sceneViewLighting);
+                    asmGraphPositions, ui, sceneViewLighting, uiLayoutPreviews);
         }
 
         /** The remembered tileset of a bitmask table, or null. */
@@ -501,7 +581,7 @@ public final class WorkspaceStore {
             Map<String, PreviewResolution> updated = new LinkedHashMap<>(previewResolutions);
             updated.put(gameRoot.toAbsolutePath().normalize().toString(), resolution);
             return new WorkspaceState(schemaVersion, recentProjects, updated, tiledPath, autotileTilesets,
-                    asmGraphPositions, ui, sceneViewLighting);
+                    asmGraphPositions, ui, sceneViewLighting, uiLayoutPreviews);
         }
 
         public PreviewResolution previewResolution(Path gameRoot) {
@@ -524,14 +604,15 @@ public final class WorkspaceStore {
             String displayName = fileName == null ? normalizedRoot.toString() : fileName.toString();
             updated.add(0, new RecentProject(normalizedRoot, displayName));
             return new WorkspaceState(SCHEMA_VERSION, updated, previewResolutions, tiledPath, autotileTilesets,
-                    asmGraphPositions, ui, sceneViewLighting);
+                    asmGraphPositions, ui, sceneViewLighting, uiLayoutPreviews);
         }
 
         public WorkspaceState removeRecent(Path root) {
             Path normalizedRoot = root.toAbsolutePath().normalize();
             return new WorkspaceState(SCHEMA_VERSION,
                     recentProjects.stream().filter(project -> !project.root().equals(normalizedRoot)).toList(),
-                    previewResolutions, tiledPath, autotileTilesets, asmGraphPositions, ui, sceneViewLighting);
+                    previewResolutions, tiledPath, autotileTilesets, asmGraphPositions, ui, sceneViewLighting,
+                    uiLayoutPreviews);
         }
     }
 }

@@ -64,6 +64,8 @@ import dev.ember2d.editor.ui.Fonts;
 import dev.ember2d.editor.ui.Icons;
 import dev.ember2d.editor.ui.Theme;
 import dev.ember2d.editor.ui.Toolbar;
+import dev.ember2d.editor.uilayout.UiLayoutPanel;
+import dev.ember2d.editor.uilayout.UiLayoutTemplates;
 import dev.ember2d.tools.newgame.NewGame;
 import imgui.ImGui;
 import imgui.ImGuiIO;
@@ -149,7 +151,7 @@ public final class EditorApplication implements ApplicationListener {
         public void saveAllAndExit() {
             saveAllDocuments();
             if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || particlesDirty()
-                    || prefabsDirty()) {
+                    || uiLayoutsDirty() || prefabsDirty()) {
                 LOG.warn("Save All and Exit: some documents could not be saved; the editor stays open");
             } else {
                 exitGuard.saveSucceeded();
@@ -428,6 +430,18 @@ public final class EditorApplication implements ApplicationListener {
     private final imgui.type.ImInt newParticlePreset = new imgui.type.ImInt();
     private final ImString newParticleName = new ImString(64);
     private String newParticleProblem;
+    // ---- F-062: UI Layout tabs ----
+    private record OpenUiLayout(UiLayoutPanel panel, ProjectInspector.GameProject game, UiLayoutPanel.Host host) {
+    }
+
+    private final List<OpenUiLayout> openUiLayouts = new ArrayList<>();
+    private OpenUiLayout activeUiLayout;
+    private OpenUiLayout pendingCloseUiLayout;
+    private OpenUiLayout screenshotUiLayout;
+    private ProjectInspector.GameProject newUiLayoutGame;
+    private final imgui.type.ImInt newUiLayoutTemplate = new imgui.type.ImInt(1);
+    private final ImString newUiLayoutName = new ImString(64);
+    private String newUiLayoutProblem;
     private ProjectInspector.GameProject newMapGame;
     private boolean tilesetForNewMap;
     private int sceneDockId;
@@ -573,6 +587,7 @@ public final class EditorApplication implements ApplicationListener {
         CLOSE_ANIMATION,
         CLOSE_MATERIAL,
         CLOSE_PARTICLE,
+        CLOSE_UI_LAYOUT,
         EXIT
     }
 
@@ -647,6 +662,13 @@ public final class EditorApplication implements ApplicationListener {
             screenshotParticle = activeParticle;
             if (activeParticle != null) {
                 activeParticle.panel().preview().warmUp(2f);
+            }
+        }
+        if (run.uiLayout() != null) {
+            openUiLayoutById(game, run.uiLayout());
+            screenshotUiLayout = activeUiLayout;
+            if (activeUiLayout != null) {
+                activeUiLayout.panel().setProfileOverride(run.profile());
             }
         }
         if (run.material() != null) {
@@ -846,6 +868,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Animations", this::drawAnimations);
         frameGuard.panel("Materials", this::drawMaterials);
         frameGuard.panel("Particle Effects", this::drawParticles);
+        frameGuard.panel("UI Layouts", this::drawUiLayouts);
         frameGuard.panel("Inspector", this::drawInspector);
         frameGuard.panel("System Pipeline", this::drawSystemPipeline);
         frameGuard.panel("Task Output", this::drawTaskOutput);
@@ -866,6 +889,7 @@ public final class EditorApplication implements ApplicationListener {
             drawAnimationDialogs();
             drawMaterialDialogs();
             drawParticleDialog();
+            drawUiLayoutDialog();
             if (focusWorldRequested) {
                 ImGui.setWindowFocus(WORLD_WINDOW);
                 focusWorldRequested = false;
@@ -893,7 +917,7 @@ public final class EditorApplication implements ApplicationListener {
      */
     public boolean closeRequested() {
         return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
-                || particlesDirty() || prefabsDirty())
+                || particlesDirty() || uiLayoutsDirty() || prefabsDirty())
                 == ExitGuard.Decision.ALLOW;
     }
 
@@ -919,7 +943,9 @@ public final class EditorApplication implements ApplicationListener {
             setScale(100);
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeParticle != null) {
+            if (activeUiLayout != null) {
+                activeUiLayout.panel().requestSave(activeUiLayout.host());
+            } else if (activeParticle != null) {
                 activeParticle.panel().requestSave(activeParticle.host());
             } else if (activeMaterial != null) {
                 activeMaterial.panel().requestSave(activeMaterial.host());
@@ -935,7 +961,17 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
-        if (activeParticle != null) {
+        if (activeUiLayout != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeUiLayout.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeUiLayout.panel().redo();
+                }
+            }
+        } else if (activeParticle != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeParticle.panel().undo();
@@ -1184,6 +1220,30 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseParticle(activeParticle);
             }
             ImGui.separator();
+            if (ImGui.beginMenu("Open UI Layout", selectedEcsGame != null)) {
+                Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> files = uiLayoutFiles(assets);
+                for (Path f : files) {
+                    if (ImGui.menuItem(AnimationFiles.relative(assets, f))) {
+                        openUiLayout(selectedEcsGame, f);
+                    }
+                }
+                if (files.isEmpty()) {
+                    ImGui.textDisabled("No *.ui.json files in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.menuItem("New UI Layout...", "", false, canCreateMaps)) {
+                startNewUiLayout(selectedEcsGame);
+            }
+            boolean uiLayoutSavable = activeUiLayout != null && activeUiLayout.panel().dirty();
+            if (ImGui.menuItem("Save UI Layout", "Ctrl+S", false, uiLayoutSavable)) {
+                activeUiLayout.panel().requestSave(activeUiLayout.host());
+            }
+            if (ImGui.menuItem("Close UI Layout", "", false, activeUiLayout != null)) {
+                requestCloseUiLayout(activeUiLayout);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Import Assets...", "", false, assetBrowser != null && !assetBrowser.writeBlocked())) {
                 assetsOpen.set(true);
                 assetBrowser.startImport();
@@ -1194,7 +1254,20 @@ public final class EditorApplication implements ApplicationListener {
             }
             ImGui.endMenu();
         }
-        if (activeParticle != null && ImGui.beginMenu("Edit")) {
+        if (activeUiLayout != null && ImGui.beginMenu("Edit")) {
+            UiLayoutPanel layout = activeUiLayout.panel();
+            String undoLabel = layout.undoLabel();
+            String redoLabel = layout.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false,
+                    layout.canUndo())) {
+                layout.undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false,
+                    layout.canRedo())) {
+                layout.redo();
+            }
+            ImGui.endMenu();
+        } else if (activeUiLayout == null && activeParticle != null && ImGui.beginMenu("Edit")) {
             ParticlePanel particle = activeParticle.panel();
             String undoLabel = particle.undoLabel();
             String redoLabel = particle.redoLabel();
@@ -1470,6 +1543,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenParticle particle : openParticles) {
             imgui.internal.ImGui.dockBuilderDockWindow(particleWindowId(particle.panel()), sceneNode.get());
         }
+        for (OpenUiLayout layout : openUiLayouts) {
+            imgui.internal.ImGui.dockBuilderDockWindow(uiLayoutWindowId(layout.panel()), sceneNode.get());
+        }
         imgui.internal.ImGui.dockBuilderDockWindow(INSPECTOR_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PIPELINE_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(TASK_OUTPUT_WINDOW, bottomNode.get());
@@ -1584,6 +1660,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1647,6 +1724,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1699,6 +1777,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1727,6 +1806,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1754,6 +1834,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1779,6 +1860,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1827,6 +1909,7 @@ public final class EditorApplication implements ApplicationListener {
             case ANIMATION -> openAnimation(game, file);
             case MATERIAL -> openMaterial(game, file);
             case PARTICLE -> openParticle(game, file);
+            case UI_LAYOUT -> openUiLayout(game, file);
             case AUTOTILE -> openTable(game, file);
             case PREFAB -> {
                 String path = item.path();
@@ -1864,6 +1947,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenParticle particle : openParticles) {
             n += particle.panel().dirty() ? 1 : 0;
+        }
+        for (OpenUiLayout layout : openUiLayouts) {
+            n += layout.panel().dirty() ? 1 : 0;
         }
         return n + (prefabsDirty() ? 1 : 0);
     }
@@ -1944,8 +2030,8 @@ public final class EditorApplication implements ApplicationListener {
             return "A task or the game is running.";
         }
         if (dirtyDocuments() > 0) {
-            return "Save or revert the open scene, prefabs, maps, tables, animations, materials and particle effects "
-                    + "first.";
+            return "Save or revert the open scene, prefabs, maps, tables, animations, materials, particle effects and "
+                    + "UI layouts first.";
         }
         Path file = GameManifest.assetsDirFor(selectedEcsGame).resolve(item.path()).toAbsolutePath().normalize();
         for (OpenMap map : openMaps) {
@@ -1971,6 +2057,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenParticle particle : openParticles) {
             if (file.equals(particle.panel().file())) {
                 return "Close its Particle tab first.";
+            }
+        }
+        for (OpenUiLayout layout : openUiLayouts) {
+            if (file.equals(layout.panel().file())) {
+                return "Close its UI Layout tab first.";
             }
         }
         return null;
@@ -2156,6 +2247,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeTable = null;
                     activeMaterial = null;
                     activeParticle = null;
+                    activeUiLayout = null;
                     activeAnimation = null;
                 }
             }
@@ -2295,6 +2387,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeTable = null;
                     activeMaterial = null;
                     activeParticle = null;
+                    activeUiLayout = null;
                     activeMap = null;
                 }
             }
@@ -2326,6 +2419,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeMap = null;
                 return;
             }
@@ -2342,6 +2436,7 @@ public final class EditorApplication implements ApplicationListener {
         activeTable = null;
         activeMaterial = null;
         activeParticle = null;
+        activeUiLayout = null;
         activeMap = null;
     }
 
@@ -2518,6 +2613,7 @@ public final class EditorApplication implements ApplicationListener {
                 if (panel.focused()) {
                     activeMaterial = material;
                     activeParticle = null;
+                    activeUiLayout = null;
                     activeAnimation = null;
                     activeTable = null;
                     activeMap = null;
@@ -2547,6 +2643,7 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.setWindowFocus(materialWindowId(material.panel()));
         activeMaterial = material;
         activeParticle = null;
+        activeUiLayout = null;
         activeAnimation = null;
         activeTable = null;
         activeMap = null;
@@ -2755,6 +2852,7 @@ public final class EditorApplication implements ApplicationListener {
                 panel.draw(particle.host());
                 if (panel.focused()) {
                     activeParticle = particle;
+                    activeUiLayout = null;
                     activeMaterial = null;
                     activeAnimation = null;
                     activeTable = null;
@@ -2784,6 +2882,7 @@ public final class EditorApplication implements ApplicationListener {
     private void focusParticle(OpenParticle particle) {
         ImGui.setWindowFocus(particleWindowId(particle.panel()));
         activeParticle = particle;
+        activeUiLayout = null;
         activeMaterial = null;
         activeAnimation = null;
         activeTable = null;
@@ -2978,6 +3077,250 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    // ---- F-062: UI Layout tabs ----
+
+    private static String uiLayoutWindowId(UiLayoutPanel panel) {
+        return "###uilayout:" + panel.file();
+    }
+
+    private static List<Path> uiLayoutFiles(Path assets) {
+        try (java.util.stream.Stream<Path> walk = Files.walk(assets)) {
+            return walk.filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+                            .endsWith(UiLayoutTemplates.SUFFIX))
+                    .filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+        } catch (IOException | java.io.UncheckedIOException e) {
+            return List.of();
+        }
+    }
+
+    private void drawUiLayouts() {
+        OpenUiLayout close = null;
+        for (OpenUiLayout layout : List.copyOf(openUiLayouts)) {
+            UiLayoutPanel panel = layout.panel();
+            String title = Icons.label(Icons.LAYERS, "UI: ") + panel.title() + (panel.dirty() ? " *" : "")
+                    + tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited())
+                    + uiLayoutWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            if (screenshotRun != null && layout == screenshotUiLayout) {
+                ImGui.setNextWindowFocus();   // F-062: the screenshot shows this tab
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                panel.draw(layout.host());
+                if (panel.focused()) {
+                    activeUiLayout = layout;
+                    activeParticle = null;
+                    activeMaterial = null;
+                    activeAnimation = null;
+                    activeTable = null;
+                    activeMap = null;
+                    prefabActive = false;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = layout;
+            }
+        }
+        if (close != null) {
+            requestCloseUiLayout(close);
+        }
+    }
+
+    private boolean uiLayoutsDirty() {
+        for (OpenUiLayout layout : openUiLayouts) {
+            if (layout.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void focusUiLayout(OpenUiLayout layout) {
+        ImGui.setWindowFocus(uiLayoutWindowId(layout.panel()));
+        activeUiLayout = layout;
+        activeParticle = null;
+        activeMaterial = null;
+        activeAnimation = null;
+        activeTable = null;
+        activeMap = null;
+    }
+
+    /** Opens a UI layout in a tab (File › Open UI Layout, Assets, New UI Layout). */
+    private void openUiLayout(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenUiLayout layout : openUiLayouts) {
+            if (normalized.equals(layout.panel().file())) {
+                focusUiLayout(layout);
+                return;
+            }
+        }
+        UiLayoutPanel panel = UiLayoutPanel.open(normalized, game.builtInDemo() ? DEMO_NOT_SAVED : null);
+        OpenUiLayout layout = new OpenUiLayout(panel, game, uiLayoutHost(game));
+        openUiLayouts.add(layout);
+        Log.get("editor.uilayout").info("Opened UI layout " + normalized);
+        focusUiLayout(layout);
+    }
+
+    /** Opens the layout with a manifest ID ({@code ui.<name>}); the screenshot run. */
+    private void openUiLayoutById(ProjectInspector.GameProject game, String id) {
+        GameManifest manifest = materialManifest(game);
+        GameManifest.Entry entry = manifest == null ? null : manifest.entry(id);
+        if (entry == null || !"ui".equals(entry.type())) {
+            sceneProblem = "No UI layout " + id + " in the game's manifest (run Update Manifest).";
+            return;
+        }
+        openUiLayout(game, GameManifest.assetsDirFor(game).resolve(entry.path()));
+    }
+
+    private UiLayoutPanel.Host uiLayoutHost(ProjectInspector.GameProject game) {
+        return new UiLayoutPanel.Host() {
+            @Override
+            public Path assetsDir() {
+                return GameManifest.assetsDirFor(game);
+            }
+
+            @Override
+            public Path gameRoot() {
+                return game.root();
+            }
+
+            @Override
+            public String layoutIdFor(Path file) {
+                Path assets = GameManifest.assetsDirFor(game).toAbsolutePath().normalize();
+                String rel = assets.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
+                GameManifest manifest = materialManifest(game);
+                if (manifest != null) {
+                    for (GameManifest.Entry e : manifest.entries()) {
+                        if (e.path().equals(rel)) {
+                            return e.id();
+                        }
+                    }
+                }
+                return null;
+            }
+
+            @Override
+            public UiLayoutPanel.PreviewSettings settings() {
+                WorkspaceStore.UiLayoutPreview p = workspaceState.uiLayoutPreview(game.root());
+                return new UiLayoutPanel.PreviewSettings(p.profile(), p.portrait(), p.language(), p.freeWidth(),
+                        p.freeHeight());
+            }
+
+            @Override
+            public void settingsChanged(UiLayoutPanel.PreviewSettings s) {
+                saveUiLayoutPreview(game, new WorkspaceStore.UiLayoutPreview(s.profile(), s.portrait(), s.language(),
+                        s.freeWidth(), s.freeHeight()));
+            }
+
+            @Override
+            public void saved(Path file) {
+                Log.get("editor.uilayout").info("UI layout saved; a running game restarts its scene (hot reload)");
+            }
+        };
+    }
+
+    /** F-062: the UI Layout tab's profile, orientation and language, remembered per game. */
+    private void saveUiLayoutPreview(ProjectInspector.GameProject game, WorkspaceStore.UiLayoutPreview value) {
+        WorkspaceStore.WorkspaceState updated = workspaceState.withUiLayoutPreview(game.root(), value);
+        workspaceState = updated;
+        if (workspaceProblem != null || !keepSettings) {
+            return;   // never overwrite a workspace file that could not be read
+        }
+        try {
+            workspaceStore.save(updated);
+        } catch (IOException | SecurityException e) {
+            workspaceProblem = "Could not save the UI layout preview settings: " + e.getMessage();
+            LOG.warn(workspaceProblem, e);
+        }
+    }
+
+    private void startNewUiLayout(ProjectInspector.GameProject game) {
+        if (game == null || game.builtInDemo()) {
+            return;
+        }
+        newUiLayoutGame = game;
+        newUiLayoutName.set("");
+        newUiLayoutProblem = null;   // the dialog opens on the next frame, outside the menu
+    }
+
+    /** File › New UI Layout… (F-062): a template written to {@code ui/<name>.ui.json}, then the manifest. */
+    private void drawUiLayoutDialog() {
+        if (newUiLayoutGame != null && !ImGui.isPopupOpen("New UI Layout###newUiLayout")) {
+            ImGui.openPopup("New UI Layout###newUiLayout");
+        }
+        if (!ImGui.beginPopupModal("New UI Layout###newUiLayout", imgui.flag.ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        ProjectInspector.GameProject game = newUiLayoutGame;
+        if (game == null) {
+            ImGui.closeCurrentPopup();
+            ImGui.endPopup();
+            return;
+        }
+        Path assets = GameManifest.assetsDirFor(game);
+        ImGui.text("Writes " + UiLayoutTemplates.FOLDER + "/<name>" + UiLayoutTemplates.SUFFIX
+                + " and adds it to the manifest as ui.<name>.");
+        ImGui.setNextItemWidth(ImGui.getFontSize() * 10f);
+        ImGui.combo("Template", newUiLayoutTemplate, UiLayoutTemplates.names().toArray(new String[0]));
+        ImGui.setNextItemWidth(ImGui.getFontSize() * 14f);
+        ImGui.inputTextWithHint("Name", "main_menu", newUiLayoutName);
+        String name = newUiLayoutName.get().trim();
+        String problem = name.isEmpty() ? null : UiLayoutTemplates.nameProblem(name, assets);
+        if (problem != null) {
+            Theme.warning(problem);
+        } else if (!name.isEmpty()) {
+            ImGui.textDisabled(UiLayoutTemplates.FOLDER + "/" + name + UiLayoutTemplates.SUFFIX + "  ->  ui." + name);
+        }
+        if (newUiLayoutProblem != null) {
+            Theme.error(newUiLayoutProblem);
+        }
+        ImGui.beginDisabled(name.isEmpty() || problem != null);
+        if (ImGui.button("Create")) {
+            String template = UiLayoutTemplates.names().get(newUiLayoutTemplate.get());
+            try {
+                Path created = UiLayoutTemplates.create(template, name, assets);
+                Log.get("editor.uilayout").info("Created UI layout " + created + " from template " + template);
+                newUiLayoutGame = null;
+                ImGui.closeCurrentPopup();
+                updateManifestFor(game, "UI layout");
+                openUiLayout(game, created);
+            } catch (IOException | RuntimeException e) {
+                newUiLayoutProblem = "Not created: " + e.getMessage();
+                Log.get("editor.uilayout").warn(newUiLayoutProblem, e);
+            }
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            newUiLayoutGame = null;
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    private void requestCloseUiLayout(OpenUiLayout layout) {
+        if (layout.panel().dirty()) {
+            pendingCloseUiLayout = layout;
+            openConfirmation(ConfirmationAction.CLOSE_UI_LAYOUT);
+        } else {
+            closeUiLayout(layout);
+        }
+    }
+
+    private void closeUiLayout(OpenUiLayout layout) {
+        layout.panel().dispose();
+        openUiLayouts.remove(layout);
+        if (activeUiLayout == layout) {
+            activeUiLayout = null;
+        }
+    }
+
     // ---- F-057: Autotile tabs ----
 
     private static String tableWindowId(AutotilePanel panel) {
@@ -3006,6 +3349,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeAnimation = null;
                     activeMaterial = null;
                     activeParticle = null;
+                    activeUiLayout = null;
                 }
             }
             ImGui.end();
@@ -3148,6 +3492,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenParticle particle : List.copyOf(openParticles)) {
             if (particle.game().root().equals(game.root())) {
                 closeParticle(particle);
+            }
+        }
+        for (OpenUiLayout layout : List.copyOf(openUiLayouts)) {
+            if (layout.game().root().equals(game.root())) {
+                closeUiLayout(layout);
             }
         }
         materialManifests.remove(game.root().toAbsolutePath().normalize());
@@ -3897,6 +4246,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeTable = null;
                 activeMaterial = null;
                 activeParticle = null;
+                activeUiLayout = null;
                 activeAnimation = null;
                 prefabActive = inspectPrefab;
             }
@@ -4204,6 +4554,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenParticle particle : openParticles) {
             candidates.addAll(particle.panel().problems());
         }
+        for (OpenUiLayout layout : openUiLayouts) {
+            candidates.addAll(layout.panel().problems());
+        }
         if (prefabs != null) {
             candidates.addAll(prefabs.problems(componentSchema));
         }
@@ -4451,6 +4804,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_UI_LAYOUT -> {
+                UiLayoutPanel panel = pendingCloseUiLayout == null ? null : pendingCloseUiLayout.panel();
+                ImGui.text("The UI layout has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save(pendingCloseUiLayout.host()) == null) {
+                        closeUiLayout(pendingCloseUiLayout);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseUiLayout != null) {
+                        closeUiLayout(pendingCloseUiLayout);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -4484,6 +4859,11 @@ public final class EditorApplication implements ApplicationListener {
                         ImGui.text("Unsaved particle effect: " + particle.panel().file());
                     }
                 }
+                for (OpenUiLayout layout : openUiLayouts) {
+                    if (layout.panel().dirty()) {
+                        ImGui.text("Unsaved UI layout: " + layout.panel().file());
+                    }
+                }
                 if (prefabs != null) {
                     for (String id : prefabs.dirtyIds()) {
                         ImGui.text("Unsaved prefab: " + PrefabStore.label(id));
@@ -4493,7 +4873,7 @@ public final class EditorApplication implements ApplicationListener {
                     saveAllDocuments();
                     finishConfirmation();
                     if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
-                            || particlesDirty() || prefabsDirty()) {
+                            || particlesDirty() || uiLayoutsDirty() || prefabsDirty()) {
                         exitGuard.saveFailed();
                     } else {
                         exitGuard.saveSucceeded();
@@ -5037,6 +5417,11 @@ public final class EditorApplication implements ApplicationListener {
                 particle.panel().save(particle.host());
             }
         }
+        for (OpenUiLayout layout : openUiLayouts) {
+            if (layout.panel().dirty()) {
+                layout.panel().save(layout.host());
+            }
+        }
     }
 
     /** F-060: the Scene View's Lighting and Light gizmos toggles and preview layers, as remembered for the game. */
@@ -5264,6 +5649,10 @@ public final class EditorApplication implements ApplicationListener {
                 particle.panel().dispose();
             }
             openParticles.clear();
+            for (OpenUiLayout layout : openUiLayouts) {
+                layout.panel().dispose();
+            }
+            openUiLayouts.clear();
             for (AnimationAssets assets : animationAssets.values()) {
                 assets.dispose();
             }

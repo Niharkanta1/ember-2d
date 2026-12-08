@@ -74,4 +74,20 @@ class EditorMainArgsTest {
         assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".",
                 "--game", "g", "--particle", "p", "--material", "m"})).hasMessageContaining("give one");
     }
+
+    @Test
+    void uiLayoutRunTakesOnePictureOfTheTabAtAProfile() {
+        ScreenshotRun run = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
+                "--game", "demo-ui-layout", "--ui-layout", "ui.options", "--profile", "phone"});
+        assertThat(run.uiLayout()).isEqualTo("ui.options");
+        assertThat(run.profile()).isEqualTo("phone");
+        assertThat(run.shots()).singleElement().extracting(ScreenshotRun.Shot::file).isEqualTo("ui-ui.options-phone.png");
+        assertThat(EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".", "--game", "g",
+                "--ui-layout", "ui.hud"}).shots()).singleElement().extracting(ScreenshotRun.Shot::file)
+                .isEqualTo("ui-ui.hud.png");
+        assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".",
+                "--game", "g", "--profile", "phone"})).hasMessageContaining("--profile needs --ui-layout");
+        assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".",
+                "--game", "g", "--ui-layout", "ui.hud", "--particle", "fx.smoke"})).hasMessageContaining("give one");
+    }
 }
