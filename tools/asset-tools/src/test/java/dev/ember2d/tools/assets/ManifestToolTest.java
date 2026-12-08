@@ -102,6 +102,21 @@ class ManifestToolTest {
         assertThat(ManifestTool.idFor(assets, "NOTES.txt", Set.of())).isNull();
     }
 
+    @Test
+    void uiLayoutsGetTheUiType() throws IOException {
+        Path assets = dir.resolve("assets");
+        Files.createDirectories(assets.resolve("ui/menus"));
+        Files.writeString(assets.resolve("manifest.json"), "{ \"version\": 1, \"assets\": [] }", StandardCharsets.UTF_8);
+        Files.writeString(assets.resolve("ui/menus/Title.ui.json"), "{}", StandardCharsets.UTF_8);
+        Files.writeString(assets.resolve("ui/hud.ui.json"), "{}", StandardCharsets.UTF_8);
+
+        Map<String, ManifestTool.Suggestion> suggested = ManifestTool.suggest(assets);
+        assertThat(suggested.get("ui/menus/Title.ui.json").id()).isEqualTo("ui.title");
+        assertThat(suggested.get("ui/menus/Title.ui.json").type()).isEqualTo("ui");
+        assertThat(suggested.get("ui/hud.ui.json").id()).isEqualTo("ui.hud");
+        assertThat(ManifestTool.idFor(assets, "ui/hud.ui.json", Set.of())).isEqualTo("ui.hud");
+    }
+
     private Path copy(Path from) throws IOException {
         Path to = dir.resolve("assets");
         try (Stream<Path> walk = Files.walk(from)) {

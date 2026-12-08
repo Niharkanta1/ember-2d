@@ -238,6 +238,9 @@ public final class ManifestTool {
         } else if (lower.endsWith(".material.json")) {
             type = "material";   // F-035
             id = "material." + name(file, ".material.json");
+        } else if (lower.endsWith(".ui.json")) {
+            type = "ui";   // F-062: UI layouts
+            id = "ui." + name(file, ".ui.json");
         } else if (ext.equals("frag") || ext.equals("vert") || ext.equals("glsl")) {
             type = "shader";
             id = "shader." + file;

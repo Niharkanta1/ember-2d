@@ -92,6 +92,23 @@ class SceneUiTest {
     }
 
     @Test
+    void aReferenceHeightKeepsTheScreenUiInProportionAtEverySize() {
+        EngineConfig config = new EngineConfig();
+        config.uiMode = UiMode.SCREEN;
+        config.uiReferenceHeight = 720f;
+        // 720p, 1080p (window or fullscreen) and 4K all show a UI area 720 units high: the same layout, sharper.
+        assertLayout(config, 1280, 720, RenderMode.PIXEL_PERFECT, 1280f, 720f, 0, 0, 1280, 720);
+        assertLayout(config, 1920, 1080, RenderMode.PIXEL_PERFECT, 1280f, 720f, 0, 0, 1920, 1080);
+        assertLayout(config, 3840, 2160, RenderMode.PIXEL_PERFECT, 1280f, 720f, 0, 0, 3840, 2160);
+        assertLayout(config, 2400, 1080, RenderMode.PIXEL_PERFECT_FILL, 1600f, 720f, 0, 0, 2400, 1080);
+        config.uiScale = 2f;   // an explicit scale wins
+        assertLayout(config, 1920, 1080, RenderMode.PIXEL_PERFECT, 960f, 540f, 0, 0, 1920, 1080);
+        config.uiScale = 0f;
+        config.uiReferenceHeight = -1f;
+        assertThatThrownBy(config::validate).hasMessageContaining("uiReferenceHeight must be 0 (off)");
+    }
+
+    @Test
     void safeInsetsPadTheUiAndTouchSizesFollowTheDensity() {
         EngineConfig config = new EngineConfig();
         config.uiMode = UiMode.SCREEN;

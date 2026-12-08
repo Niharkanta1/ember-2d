@@ -503,7 +503,7 @@ public final class GdxAssets implements Assets, Disposable {
             case FREETYPE -> fallbackFont();
             case SKIN -> new Skin();
             case PARTICLE -> new ParticleEffect();
-            case PREFAB, SCENE, CLIPS, ASM, MATERIAL -> new JsonValue(JsonValue.ValueType.object);
+            case PREFAB, SCENE, CLIPS, ASM, MATERIAL, UI -> new JsonValue(JsonValue.ValueType.object);
             case SHADER, TEXT -> "";
         };
     }

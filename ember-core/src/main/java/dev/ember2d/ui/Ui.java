@@ -32,6 +32,7 @@ public final class Ui implements Disposable {
     private Insets safeInsets = Insets.NONE;
     private float pixelsPerDp = 1f;
     private float pixelsPerUnit = 1f;
+    private final Array<Disposable> owned = new Array<>(false, 2);
 
     /** Engine and tests: a UI drawing with this batch (shared, not owned) and reading menus from this input. */
     public Ui(Batch batch, Input input) {
@@ -76,6 +77,17 @@ public final class Ui implements Disposable {
     /** Uses a skin owned by someone else (for example an asset). */
     public void setSkin(Skin skin) {
         setSkin(skin, false);
+    }
+
+    /**
+     * Disposes {@code resource} with this UI when the scene exits (F-062: skins that {@link UiLayouts} builds). A
+     * resource added twice is disposed once.
+     */
+    public void disposeWithUi(Disposable resource) {
+        Objects.requireNonNull(resource, "resource");
+        if (!owned.contains(resource, true)) {
+            owned.add(resource);
+        }
     }
 
     /** Width of the UI area in UI units (virtual pixels in {@link UiMode#VIRTUAL}). */
@@ -153,6 +165,10 @@ public final class Ui implements Disposable {
     public void dispose() {
         stage.dispose();
         disposeSkin();
+        for (Disposable resource : owned) {
+            resource.dispose();
+        }
+        owned.clear();
     }
 
     private void disposeSkin() {

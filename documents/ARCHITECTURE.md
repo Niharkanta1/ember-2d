@@ -46,7 +46,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher, window config, Construo packaging config. |
 | `ember-android` | Platform | Android | Android launcher, lifecycle wiring, context-loss handling, safe areas, R8 rules, APK/AAB build (F-022). |
 | `ember-devtools` | Optional, dev | No | Dear ImGui panels via imgui-java, inspector, hot reload driver. Desktop dev builds only. |
-| `tools/editor` | Build-time desktop application | No | Standalone authoring workbench. Orchestrates project/content workflows and launches existing tools; never a game/runtime dependency (ADR-027, F-041). Packages by feature under `dev.ember2d.editor`: `app`, `project`, `scene`, `sceneview`, `lighting` (lit Scene View, gizmos, Lighting panel, F-060), `particles` (Particle tabs for `.p` effects, F-061), `play`, `map`, `autotile`, `animation`, `prefab`, `assets`, `health`, `io`, `log` (session log and frame guard, F-069), `ui` (theme, fonts, icons, toolbar, F-068); dependencies point one way (`app` → features → `project`), see the root `package-info.java`. |
+| `tools/editor` | Build-time desktop application | No | Standalone authoring workbench. Orchestrates project/content workflows and launches existing tools; never a game/runtime dependency (ADR-027, F-041). Packages by feature under `dev.ember2d.editor`: `app`, `project`, `scene`, `sceneview`, `lighting` (lit Scene View, gizmos, Lighting panel, F-060), `particles` (Particle tabs for `.p` effects, F-061), `uilayout` (UI Layout tabs for `*.ui.json`, F-062), `play`, `map`, `autotile`, `animation`, `prefab`, `assets`, `health`, `io`, `log` (session log and frame guard, F-069), `ui` (theme, fonts, icons, toolbar, F-068); dependencies point one way (`app` → features → `project`), see the root `package-info.java`. |
 | `ember-box2d` | Optional | No | Rigid-body physics through the libGDX Box2D extension (ADR-005, F-006B). |
 | `ember-spine` | Optional | No | Spine skeletal animation adapter; created only when adopted; requires a Spine license (ADR-021). |
 | `kit-common` | Shared kit | No | Health, damage, hit/hurt boxes, triggers, pools, spawners, Ink `DialogueRunner` (F-021). |
@@ -78,7 +78,7 @@ Base package `dev.ember2d` (chosen in I-000). Package names in the documents are
 | `ember.scene` | Scene data (level sidecar files) and transitions; the scene lifecycle itself is in `ember.app` (ADR-022) | F-010 |
 | `ember.data` | Component registry, JSON schemas, prefabs, validation, version migration | F-010 |
 | `ember.audio` | Music and SFX playback and volumes | F-011 |
-| `ember.ui` | Scene2D.ui integration, skin, HUD/menu/dialogue widgets, on-screen controls | F-012, F-022 |
+| `ember.ui` | Scene2D.ui integration, skin, HUD/menu/dialogue widgets, tabs, on-screen controls, UI layouts from `*.ui.json` data (`UiLayouts`) | F-012, F-022, F-062 |
 | `ember.save` | Save slots, world flags, global data, settings store | F-013 |
 | `ember.debug` | Debug overlay: frame metrics, collider and ray drawing (no ImGui) | F-014 |
 | `ember.particles` | Wrapper over libGDX `ParticleEffect` | F-014 |
@@ -91,7 +91,7 @@ Enforced by ArchUnit tests that run in CI (`ember-core/src/test/.../Architecture
 
 1. `ember.core` depends on no other engine package.
 2. `ember.event`, `ember.ecs`, `ember.assets`, `ember.input` depend only on `ember.core` (and `ember.event`).
-3. `ember.render`, `ember.camera`, `ember.animation`, `ember.collision`, `ember.audio`, `ember.ui`, `ember.particles`, `ember.debug`, `ember.i18n` (I-440) depend only on packages in rules 1–2 (`ember.render` may use `ember.camera`; `ember.ui` may use `ember.render`; `ember.collision` may use `ember.debug` and `ember.render` for its debug view, I-120; `ember.animation` may use `ember.render` to write `Sprite` frames, I-130; `ember.particles` may use `ember.render` to draw in a render layer, I-510).
+3. `ember.render`, `ember.camera`, `ember.animation`, `ember.collision`, `ember.audio`, `ember.ui`, `ember.particles`, `ember.debug`, `ember.i18n` (I-440) depend only on packages in rules 1–2 (`ember.render` may use `ember.camera`; `ember.ui` may use `ember.render`, and `ember.i18n` for string keys in UI layouts, F-062, ADR-028; `ember.collision` may use `ember.debug` and `ember.render` for its debug view, I-120; `ember.animation` may use `ember.render` to write `Sprite` frames, I-130; `ember.particles` may use `ember.render` to draw in a render layer, I-510).
 4. `ember.tilemap` may depend on `render` and `collision`. `ember.scene`, `ember.data` and `ember.save` may depend on anything in `ember-core` except `ember.app`.
 4b. `ember.light` (F-031, ADR-023) may depend on rules 1–2 and on `render`, `camera`, `collision`, `tilemap` and `data`; no engine package except `ember.app` depends on it. Since F-039 (I-1100): `ember.light` may also depend on `ember.climate` (for the `SkyLighting` bridge, I-1110).
 4c. Since F-039 (I-1100): `ember.climate` may depend on rules 1–2 and on `assets`, `data`, `save`, `render`, `tilemap` and `audio`; no engine package except `ember.app` and `ember.light` depends on it.

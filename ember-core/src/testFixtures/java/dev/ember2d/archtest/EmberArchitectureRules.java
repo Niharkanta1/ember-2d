@@ -122,7 +122,7 @@ public final class EmberArchitectureRules {
             allowed.put(p, lower);
         }
         allowed.put("render", concat(lower, List.of("camera")));
-        allowed.put("ui", concat(lower, List.of("render")));
+        allowed.put("ui", concat(lower, List.of("render", "i18n")));          // string keys in layouts (F-062, ADR-028)
         allowed.put("collision", concat(lower, List.of("debug", "render")));   // debug view (I-120)
         allowed.put("animation", concat(lower, List.of("render")));            // writes Sprite frames (I-130)
         allowed.put("particles", concat(lower, List.of("render")));            // draws in a render layer (I-510)

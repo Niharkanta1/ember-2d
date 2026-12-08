@@ -31,6 +31,7 @@ Full records for new or changed decisions are in `adr/`. Revision 2 changes come
 | D-025 | AI behaviours in a new shared kit `kit-ai` with our own behaviour trees (no reflection); gdx-ai stays in `kit-topdown` for steering and A* | Accepted (new; not implemented) | `adr/ADR-025-KIT-AI.md` |
 | D-026 | Procedural level generation in a new shared kit `kit-procgen`; Wang sets read with libGDX `XmlReader`; own seeded random generator | Accepted (new; not implemented) | `adr/ADR-026-KIT-PROCGEN.md` |
 | D-027 | Standalone desktop editor workbench alongside in-game dev tools and existing authoring tools | Accepted | `adr/ADR-027-EDITOR-WORKBENCH.md` |
+| D-028 | UI layouts as versioned `*.ui.json` data built by `ember.ui.UiLayouts` (no reflection); `ember.ui` may use `ember.i18n` | Accepted (new) | `adr/ADR-028-UI-LAYOUT-DATA.md` |
 
 ## Change policy
 A decision change requires an ADR (`templates/ADR_TEMPLATE.md`) with context, alternatives, consequences, migration impact and approval before implementation.

@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.PixmapTextureData;
+import com.badlogic.gdx.scenes.scene2d.ui.CheckBox;
 import com.badlogic.gdx.scenes.scene2d.ui.ImageButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
@@ -27,9 +28,11 @@ import java.util.Objects;
  * The font is used, not owned: disposing the skin leaves it alone.
  *
  * <p>Drawables: {@code white}, {@code panel}, {@code button}, {@code button-over}, {@code button-down},
- * {@code button-focused}, {@code button-disabled}, {@code bar-bg}, {@code bar-fill}. Styles: {@code Label} (default,
- * {@code title}, {@code dim}), {@code TextButton} (default, {@code focused}), {@code ImageButton}, {@code Slider} and
- * {@code ProgressBar} ({@code default-horizontal}), {@code Window}, {@code ScrollPane}.
+ * {@code button-focused}, {@code button-disabled}, {@code bar-bg}, {@code bar-fill}, {@code knob}, {@code check-off},
+ * {@code check-on}. Styles: {@code Label} (default, {@code title}, {@code dim}), {@code TextButton} (default,
+ * {@code focused}, and {@code tab} with a checked look for {@link TabPane}), {@code ImageButton}, {@code CheckBox},
+ * {@code Slider} and {@code ProgressBar} ({@code default-horizontal}, and {@code default-vertical} since F-062),
+ * {@code Window}, {@code ScrollPane}.
  */
 @PublicApi
 public final class UiSkins {
@@ -79,6 +82,11 @@ public final class UiSkins {
         focusedText.over = focused;
         focusedText.fontColor = new Color(palette.accent);
         skin.add("focused", focusedText);
+        TextButton.TextButtonStyle tab = new TextButton.TextButtonStyle(text);   // F-062: the selected tab is checked
+        tab.checked = focused;
+        tab.checkedOver = focused;
+        tab.checkedFontColor = new Color(palette.accent);
+        skin.add("tab", tab);
 
         ImageButton.ImageButtonStyle image = new ImageButton.ImageButtonStyle(button, down, null, null, null, null);
         image.over = over;
@@ -91,6 +99,19 @@ public final class UiSkins {
         ProgressBar.ProgressBarStyle bar = new ProgressBar.ProgressBarStyle(barBg, null);
         bar.knobBefore = barFill;
         skin.add("default-horizontal", bar);
+        skin.add("default-vertical", new Slider.SliderStyle(barBg, knob));   // F-062
+        ProgressBar.ProgressBarStyle verticalBar = new ProgressBar.ProgressBarStyle(barBg, null);
+        verticalBar.knobBefore = barFill;
+        skin.add("default-vertical", verticalBar);
+
+        Drawable checkOff = box(skin, "check-off", palette.buttonDown, palette.dim);   // F-062
+        Drawable checkOn = box(skin, "check-on", palette.accent, palette.text);
+        skin.add("check-off", checkOff, Drawable.class);
+        skin.add("check-on", checkOn, Drawable.class);
+        CheckBox.CheckBoxStyle check = new CheckBox.CheckBoxStyle(checkOff, checkOn, font, palette.text);
+        check.overFontColor = new Color(palette.accent);
+        check.disabledFontColor = new Color(palette.disabled);
+        skin.add("default", check);
 
         skin.add("default", new Window.WindowStyle(font, palette.text, skin.getDrawable("panel")));
         skin.add("default", new ScrollPane.ScrollPaneStyle(null, null, null, barBg, knob));
@@ -150,6 +171,16 @@ public final class UiSkins {
         NinePatch patch = new NinePatch(new TextureRegion(texture(skin, name, pixmap)), 2, 2, 2, 2);
         patch.setPadding(4, 4, 3, 3);
         return new NinePatchDrawable(patch);
+    }
+
+    /** An 8×8 square with a 1 px border (check boxes). */
+    private static Drawable box(Skin skin, String name, Color fill, Color border) {
+        Pixmap pixmap = new Pixmap(8, 8, Pixmap.Format.RGBA8888);
+        pixmap.setColor(fill);
+        pixmap.fill();
+        pixmap.setColor(border);
+        pixmap.drawRectangle(0, 0, 8, 8);
+        return new TextureRegionDrawable(new TextureRegion(texture(skin, name, pixmap)));
     }
 
     /** A plain square of one colour. */

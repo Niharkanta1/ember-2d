@@ -92,6 +92,13 @@ public final class EngineConfig {
     public float uiScale = 0f;
 
     /**
+     * {@link UiMode#SCREEN} with {@link #uiScale} 0 only (F-062): when above 0, the UI is scaled by
+     * {@code screen height / uiReferenceHeight}, so it keeps its proportions from 720p through 1080p and fullscreen to
+     * 4K (720 is a good value). 0 (default) keeps the density rule.
+     */
+    public float uiReferenceHeight = 0f;
+
+    /**
      * Dev builds only (ignored unless {@link #devMode}): fake safe-area insets in window pixels, to test notch layouts
      * on desktop (I-225). {@code null} uses the device's insets.
      */
@@ -193,6 +200,9 @@ public final class EngineConfig {
         }
         if (!(uiScale >= 0f) || Float.isInfinite(uiScale)) {
             problems.add("uiScale must be 0 (from density) or a finite number > 0 (was " + uiScale + ")");
+        }
+        if (!(uiReferenceHeight >= 0f) || Float.isInfinite(uiReferenceHeight)) {
+            problems.add("uiReferenceHeight must be 0 (off) or a finite number > 0 (was " + uiReferenceHeight + ")");
         }
         if (assetsDir != null && assetsDir.isBlank()) {
             problems.add("assetsDir must be null or an absolute folder (was " + quote(assetsDir) + ")");

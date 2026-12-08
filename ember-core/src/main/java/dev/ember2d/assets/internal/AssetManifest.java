@@ -56,7 +56,9 @@ public final class AssetManifest {
         /** Any text file, as a string: Tiled tilesets ({@code .tsx}) for Wang-set painting (F-040), notes, CSV. */
         TEXT("text", String.class),
         /** A sprite material JSON file: shaders, uniforms and textures by asset ID (F-035). */
-        MATERIAL("material", JsonValue.class);
+        MATERIAL("material", JsonValue.class),
+        /** A UI layout ({@code *.ui.json}) built by {@code UiLayouts} (F-062). */
+        UI("ui", JsonValue.class);
 
         final String manifestName;
         final Class<?> assetClass;

@@ -6,6 +6,7 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
@@ -67,7 +68,15 @@ public final class MenuList extends Table {
     private float nextRepeat;
 
     public MenuList(Ui ui) {
-        super(ui.skin());
+        this(ui, ui.skin());
+    }
+
+    /**
+     * A menu with its own skin (F-062: a layout's skin); the skin needs the {@code TextButton} styles
+     * {@code default} and {@code focused}.
+     */
+    public MenuList(Ui ui, Skin skin) {
+        super(Objects.requireNonNull(skin, "skin"));
         this.ui = ui;
         this.input = ui.input();
         defaults().growX().minHeight(Math.max(24f, ui.dp(MIN_TOUCH_DP))).pad(2f, 0f, 2f, 0f);

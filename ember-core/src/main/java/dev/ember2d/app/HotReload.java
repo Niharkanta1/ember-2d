@@ -85,10 +85,11 @@ final class HotReload {
         return !reloaded.isEmpty();
     }
 
-    /** Maps and scene files (F-047) are applied by building the scene again. */
+    /** Maps, scene files (F-047) and UI layouts (F-062) are applied by building the scene again. */
     private static boolean restartsScene(String type) {
         return type.equals(AssetManifest.Type.MAP.manifestName())
-                || type.equals(AssetManifest.Type.SCENE.manifestName());
+                || type.equals(AssetManifest.Type.SCENE.manifestName())
+                || type.equals(AssetManifest.Type.UI.manifestName());
     }
 
     private void applyBindings(AssetReloaded event) {

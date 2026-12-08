@@ -499,7 +499,8 @@ public class EmberGame implements ApplicationListener {
 
     /**
      * {@link UiMode#VIRTUAL}: the world's virtual size in the world's screen rectangle (same integer scale, same bars).
-     * {@link UiMode#SCREEN}: the whole window in screen pixels divided by {@code uiScale} (0: the density, at least 1).
+     * {@link UiMode#SCREEN}: the whole window in screen pixels divided by {@code uiScale} (0: screen height /
+     * {@code uiReferenceHeight} when that is set, F-062; otherwise the density, at least 1).
      * The safe-area insets (window pixels) become UI units; in {@code VIRTUAL} the black bars already count towards
      * them.
      */
@@ -516,7 +517,9 @@ public class EmberGame implements ApplicationListener {
                     (insetsPx.right() - barRight) / scale, (insetsPx.bottom() - layout.y()) / scale);
             ui.setScreenMetrics(insets, pixelsPerDp, scale);
         } else {
-            float scale = config.uiScale > 0f ? config.uiScale : Math.max(1f, pixelsPerDp);
+            float scale = config.uiScale > 0f ? config.uiScale
+                    : config.uiReferenceHeight > 0f && screenHeight > 0 ? screenHeight / config.uiReferenceHeight
+                    : Math.max(1f, pixelsPerDp);
             ui.layout(screenWidth / scale, screenHeight / scale, 0, 0, screenWidth, screenHeight);
             ui.setScreenMetrics(new Insets(insetsPx.left() / scale, insetsPx.top() / scale,
                     insetsPx.right() / scale, insetsPx.bottom() / scale), pixelsPerDp, scale);
