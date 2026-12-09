@@ -131,3 +131,8 @@ include 'demos:demo-ui-layout:android'
 include 'demos:demo-scenes:core'
 include 'demos:demo-scenes:desktop'
 include 'demos:demo-scenes:android'
+
+// demo-input (created by newGame, F-027)
+include 'demos:demo-input:core'
+include 'demos:demo-input:desktop'
+include 'demos:demo-input:android'

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "quit": ["ESCAPE", "BACK", "PAD_BACK"],
+        "jump": ["SPACE", "J", "PAD_A"],
+        "dash": ["L_SHIFT", "K", "PAD_X"]
+      },
+      "axes": {
+        "move": {"left": ["A", "LEFT", "PAD_LEFT", "PAD_LSTICK_LEFT"], "right": ["D", "RIGHT", "PAD_RIGHT", "PAD_LSTICK_RIGHT"], "up": ["W", "UP", "PAD_UP", "PAD_LSTICK_UP"], "down": ["S", "DOWN", "PAD_DOWN", "PAD_LSTICK_DOWN"]}
+      }
+    },
+    "ui": {
+      "actions": {
+        "ui_back": ["ESCAPE", "BACK", "PAD_B"],
+        "ui_confirm": ["ENTER", "SPACE", "PAD_A"]
+      },
+      "axes": {
+        "ui_nav": {"left": ["LEFT", "A", "PAD_LEFT"], "right": ["RIGHT", "D", "PAD_RIGHT"], "up": ["UP", "W", "PAD_UP"], "down": ["DOWN", "S", "PAD_DOWN"]}
+      }
+    }
+  },
+  "touchControls": {
+    "opacity": 0.35,
+    "joystick": {"axis": "move", "mode": "floating", "x": 96, "y": 96, "radius": 56, "deadZone": 0.2},
+    "buttons": [
+      {"action": "jump", "label": "J", "x": 48, "y": 48, "radius": 34},
+      {"action": "dash", "label": "D", "x": 128, "y": 40, "radius": 28}
+    ]
+  }
+}
