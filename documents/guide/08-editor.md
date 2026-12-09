@@ -62,7 +62,7 @@ The editor reopens with the panels where you left them. View › Reset Layout pu
 
 ## 3. Workspace: repositories and games
 1. **Open a repository.** Type its path in the Workspace panel and press **Open Repository**, or
-   click it under Recent Projects. Every game under `demos/` is listed:
+   click it under Recent Projects. Every game under `demos/` and `projects/` is listed:
    - `built-in demo` for `demo-*` games;
    - `generated` for games made with `newGame`.
 2. **Run a game.** **Run** starts `:projects:<game>:desktop:run` (`:demos:<game>:...` for a built-in demo; the same
