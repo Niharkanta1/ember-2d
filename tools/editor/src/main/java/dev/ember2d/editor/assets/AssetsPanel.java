@@ -61,7 +61,9 @@ public final class AssetsPanel {
 
     /** Where a file that is not previewed here opens. */
     public enum OpenTarget {
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE, UI_LAYOUT, SCENE, INPUT
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE, UI_LAYOUT, SCENE, INPUT,
+        /** F-064: a sound or music asset, shown in the Audio panel (it is still previewed here). */
+        AUDIO
     }
 
     /** Where {@code item} opens, or null when the Asset Preview shows it. */
@@ -559,6 +561,10 @@ public final class AssetsPanel {
         ImGui.separator();
         if (kind == AssetPreviews.Kind.PARTICLE && ImGui.button(openLabel(kind))) {   // F-061
             host.open(item, openTarget(item));
+        }
+        if ((kind == AssetPreviews.Kind.SOUND || kind == AssetPreviews.Kind.MUSIC) && item.id() != null
+                && item.status() == AssetStatus.OK && ImGui.button("Open in Audio panel")) {   // F-064
+            host.open(item, OpenTarget.AUDIO);
         }
         AssetPreview preview = preview();
         if (preview != null) {

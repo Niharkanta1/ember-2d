@@ -30,7 +30,13 @@ import dev.ember2d.editor.play.LinkProtocol;
 import dev.ember2d.editor.play.LiveSession;
 import dev.ember2d.editor.play.SystemPipelinePanel;
 import dev.ember2d.editor.play.PlayFlow;
+import dev.ember2d.editor.assets.AssetIndex;
 import dev.ember2d.editor.assets.AssetItem;
+import dev.ember2d.editor.assets.AssetRef;
+import dev.ember2d.editor.assets.AssetReferenceIndex;
+import dev.ember2d.editor.audio.AudioItem;
+import dev.ember2d.editor.audio.AudioPanel;
+import dev.ember2d.editor.audio.AudioPlayer;
 import dev.ember2d.editor.assets.AssetRename;
 import dev.ember2d.editor.assets.Opener;
 import dev.ember2d.editor.assets.AssetsPanel;
@@ -117,6 +123,7 @@ public final class EditorApplication implements ApplicationListener {
     private static final String ASSET_PREVIEW_WINDOW = "###Asset Preview";
     private static final String HEALTH_WINDOW_ID = "###ProjectHealth";
     private static final String LIGHTING_WINDOW_ID = "###Lighting";
+    private static final String AUDIO_WINDOW = "###Audio";
     private static final String SCENE_WINDOW = "###Scene";
     private static final String INSPECTOR_WINDOW = "###Inspector";
     private static final String TASK_OUTPUT_WINDOW = "###Task Output";
@@ -269,6 +276,35 @@ public final class EditorApplication implements ApplicationListener {
     private final ImBoolean healthOpen = new ImBoolean(true);
     // F-060: the Lighting panel and the Scene View's lighting state last written to workspace.json
     private final ImBoolean lightingPanelOpen = new ImBoolean(true);
+    private final ImBoolean audioOpen = new ImBoolean(false);   // F-064
+    private boolean audioFocusPending;
+    private final AudioPanel audioPanel = new AudioPanel(new AudioPlayer());
+    private final AudioPanel.Host audioHost = new AudioPanel.Host() {
+        @Override
+        public Path gameRoot() {
+            return selectedEcsGame == null || assetBrowser == null ? null : selectedEcsGame.root();
+        }
+
+        @Override
+        public AssetIndex assets() {
+            return assetBrowser == null ? null : assetBrowser.assets();
+        }
+
+        @Override
+        public AssetReferenceIndex references() {
+            return assetBrowser == null ? null : assetBrowser.references();
+        }
+
+        @Override
+        public void drawAssetUses(List<AssetRef> uses) {
+            for (int i = 0; i < uses.size(); i++) {
+                AssetRef r = uses.get(i);
+                if (ImGui.selectable(r.location() + "##audioUser" + i)) {
+                    openUser(r.opener());
+                }
+            }
+        }
+    };
     private final LightingPanel lightingPanel = new LightingPanel();
     private WorkspaceStore.SceneViewLighting savedSceneViewLighting;
     private ProjectHealthPanel health;
@@ -711,6 +747,12 @@ public final class EditorApplication implements ApplicationListener {
                 activeUiLayout.panel().setProfileOverride(run.profile());
             }
         }
+        if (run.audio()) {   // F-064
+            audioOpen.set(true);
+            audioPanel.refresh(audioHost);
+            audioPanel.select(run.audioSelect());
+            audioFocusPending = true;
+        }
         if (run.input()) {
             openInput(game, inputFile(game));
             screenshotInput = activeInput;
@@ -797,6 +839,7 @@ public final class EditorApplication implements ApplicationListener {
         panels.put("Problems", problemsOpen);
         panels.put("Project Health", healthOpen);
         panels.put("Lighting", lightingPanelOpen);
+        panels.put("Audio", audioOpen);
         return panels;
     }
 
@@ -920,6 +963,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Problems", this::drawProblems);
         frameGuard.panel("Project Health", this::drawHealth);
         frameGuard.panel("Lighting", this::drawLightingPanel);
+        frameGuard.panel("Audio", this::drawAudioPanel);
         frameGuard.panel("Status Bar", this::drawStatusBar);
         frameGuard.panel("Dialogs", () -> {
             drawAbout();
@@ -1507,6 +1551,7 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.menuItem("Problems", "", problemsOpen);
             ImGui.menuItem("Project Health", "", healthOpen);
             ImGui.menuItem("Lighting", "", lightingPanelOpen);
+            ImGui.menuItem("Audio", "", audioOpen);
             if (activeMap != null) {
                 ImGui.separator();
                 MapEditorPanel map = activeMap.panel();
@@ -1660,6 +1705,7 @@ public final class EditorApplication implements ApplicationListener {
         imgui.internal.ImGui.dockBuilderDockWindow(PROBLEMS_WINDOW_ID, bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(HEALTH_WINDOW_ID, bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(LIGHTING_WINDOW_ID, bottomNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(AUDIO_WINDOW, bottomNode.get());
         imgui.internal.ImGui.dockBuilderFinish(dockspaceId);
         dockLayoutInitialized = true;
         resetLayoutRequested = false;
@@ -2027,6 +2073,12 @@ public final class EditorApplication implements ApplicationListener {
             case PARTICLE -> openParticle(game, file);
             case UI_LAYOUT -> openUiLayout(game, file);
             case INPUT -> openInput(game, file);   // F-063
+            case AUDIO -> {   // F-064
+                audioOpen.set(true);
+                audioPanel.refresh(audioHost);
+                audioPanel.select(item.id());
+                audioFocusPending = true;
+            }
             case SCENE -> requestOpenScene(file);   // F-070
             case AUTOTILE -> openTable(game, file);
             case PREFAB -> {
@@ -4389,6 +4441,7 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.checkbox("Loop", loop)) {
                 updateSettings(settings.withMusic(settings.music(), settings.musicFade(), loop.get()), "Edit Music Loop", null);
             }
+            drawSceneMusicPreview(settings.music(), settings.musicFade(), settings.musicLoop());   // F-064
         }
         // F-060: the scene's lighting block
         SceneLightingSection.Edit lightingEdit = sceneLightingSection.draw(settings.lighting(),
@@ -4871,6 +4924,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenInput input : openInputs) {
             candidates.addAll(input.panel().problems());
+        }
+        if (audioOpen.get() && selectedEcsGame != null) {   // F-064: while the Audio panel is open
+            candidates.addAll(audioPanel.problems());
         }
         if (prefabs != null) {
             candidates.addAll(prefabs.problems(componentSchema));
@@ -6170,6 +6226,48 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    /** The Audio panel (F-064): the game's sounds and music, preview playback and a crossfade test. */
+    private void drawAudioPanel() {
+        audioPanel.update();   // fades run while the panel is hidden too
+        if (!audioOpen.get()) {
+            return;
+        }
+        if (audioFocusPending || screenshotRun != null && screenshotRun.audio()) {   // the screenshot shows this tab
+            ImGui.setNextWindowFocus();
+            audioFocusPending = false;
+        }
+        if (ImGui.begin(Icons.title(Icons.AUDIO, "Audio", AUDIO_WINDOW), audioOpen)) {
+            audioPanel.draw(audioHost);
+        }
+        ImGui.end();
+    }
+
+    /** Scene Settings › Music › Preview (F-064, decision 4A): the scene's track with its fade and loop. */
+    private void drawSceneMusicPreview(String id, float fade, boolean loop) {
+        audioPanel.refresh(audioHost);
+        AudioItem item = audioPanel.catalog().item(id);
+        AudioPlayer player = audioPanel.player();
+        boolean playing = id.equals(player.currentMusic());
+        ImGui.beginDisabled(item == null || !player.available());
+        if (ImGui.button(playing ? Icons.label(Icons.STOP, "Stop##sceneMusic")
+                : Icons.label(Icons.PLAY, "Preview##sceneMusic"))) {
+            if (playing) {
+                player.stopMusic();
+            } else {
+                player.playMusic(item.id(), item.file(), fade, loop);
+            }
+        }
+        ImGui.endDisabled();
+        ImGui.setItemTooltip(item == null ? "No music asset " + id
+                : !player.available() ? "Audio output is not available"
+                : "Plays the track in the editor with this fade and loop, at the Audio panel's volumes");
+        if (playing) {
+            ImGui.sameLine();
+            ImGui.progressBar(player.levels()[0], ImGui.getFontSize() * 8f, 0f, String.format(java.util.Locale.ROOT,
+                    "%.1f s", player.musicPosition()));
+        }
+    }
+
     /** The Lighting panel (F-060): budgets, preview layers and checks of the lit Scene View. */
     private void drawLightingPanel() {
         if (!lightingPanelOpen.get()) {
@@ -6335,6 +6433,7 @@ public final class EditorApplication implements ApplicationListener {
     @Override
     public void dispose() {
         try {
+            audioPanel.player().dispose();   // F-064
             sceneView.dispose();
             prefabPreview.dispose();
             if (assetBrowser != null) {

@@ -16,7 +16,8 @@ import java.util.Objects;
  * With {@code --ui-layout <id>} (F-062) it opens that layout's UI Layout tab, optionally at {@code --profile <id>}
  * ({@code desktop}, {@code desktop1080}, {@code fullscreen}, {@code phone}, {@code tablet}), and writes
  * {@code ui-<id>.png} (or {@code ui-<id>-<profile>.png}). With {@code --scene <id>} (F-070) the World opens that
- * scene file first. With {@code --input} (F-063) it opens the game's Input tab and writes {@code input.png}.
+ * scene file first. With {@code --input} (F-063) it opens the game's Input tab and writes {@code input.png}. With
+ * {@code --audio [--select <id>]} (F-064) it opens the Audio panel, selects the asset and writes {@code audio.png}.
  */
 public final class ScreenshotRun {
 
@@ -44,6 +45,8 @@ public final class ScreenshotRun {
     private List<Shot> shots;
     private String scene;
     private boolean input;
+    private boolean audio;
+    private String audioSelect;
     private int index;
     private int frames;
 
@@ -116,6 +119,26 @@ public final class ScreenshotRun {
             this.shots = List.of(new Shot("input.png", Theme.Kind.DARK, 100));
         }
         return this;
+    }
+
+    /** {@code --audio [--select <id>]} (F-064): one picture of the Audio panel, {@code audio.png}. */
+    public ScreenshotRun withAudio(boolean on, String select) {
+        this.audio = on;
+        this.audioSelect = select;
+        if (on) {
+            this.shots = List.of(new Shot("audio.png", Theme.Kind.DARK, 100));
+        }
+        return this;
+    }
+
+    /** Whether the picture shows the Audio panel (F-064). */
+    public boolean audio() {
+        return audio;
+    }
+
+    /** The asset selected in the Audio panel for the picture, or null. */
+    public String audioSelect() {
+        return audioSelect;
     }
 
     /** Whether the picture shows the game's Input tab (F-063). */
