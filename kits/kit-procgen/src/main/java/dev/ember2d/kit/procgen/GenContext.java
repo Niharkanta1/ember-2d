@@ -16,7 +16,7 @@ import dev.ember2d.kit.procgen.grid.IntGrid;
 public final class GenContext {
 
     /** The level the running step works on: the context's own for pipelines, each node's for graphs (F-072). */
-    LevelState state;
+    WorkState state;
     final CellKinds kinds;
     final GenParams gen;
     final int tileSize;
@@ -30,7 +30,7 @@ public final class GenContext {
     GenContext(int width, int height, CellKinds kinds, GenParams gen, int tileSize, String tiles,
             dev.ember2d.assets.Assets assets) {
         this.assets = assets;
-        state = new LevelState(width, height);
+        state = new WorkState(width, height);
         this.kinds = kinds;
         this.gen = gen;
         this.tileSize = tileSize;

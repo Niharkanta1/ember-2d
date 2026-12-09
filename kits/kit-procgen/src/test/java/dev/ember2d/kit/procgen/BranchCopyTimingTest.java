@@ -14,8 +14,8 @@ class BranchCopyTimingTest {
 
     @Test
     void aBranchCopyOfALargeLevelTakesUnderAMillisecond() {
-        LevelState from = new LevelState(128, 128);
-        LevelState to = new LevelState(128, 128);
+        WorkState from = new WorkState(128, 128);
+        WorkState to = new WorkState(128, 128);
         for (String name : new String[] {"floor", "walls", "decor"}) {
             TileLayers.Layer layer = from.layers.layer(name);
             for (int y = 0; y < 128; y++) {

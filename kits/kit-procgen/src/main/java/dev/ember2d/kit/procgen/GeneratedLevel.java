@@ -50,7 +50,7 @@ public final class GeneratedLevel implements Disposable {
 
     /** A level from a pipeline or a level graph (F-072): step names are a graph's node IDs in run order. */
     GeneratedLevel(LevelGenerator generator, String sourceId, int width, int height, int tileSize, String tiles,
-            CellKinds kinds, String[] stepNames, long seed, long attemptSeed, int attempts, LevelState state,
+            CellKinds kinds, String[] stepNames, long seed, long attemptSeed, int attempts, WorkState state,
             long[] stepNanos) {
         this.generator = generator;
         this.sourceId = sourceId;
@@ -71,6 +71,26 @@ public final class GeneratedLevel implements Disposable {
         objects.copyFrom(state.objects);
         shared = new com.badlogic.gdx.utils.ObjectMap<>(state.shared);
         this.stepNanos = stepNanos;
+    }
+
+    /** The same level data under another seed and attempt count (a restore ran the attempt seed as attempt 0). */
+    GeneratedLevel(GeneratedLevel other, long seed, long attemptSeed, int attempts) {
+        this.generator = other.generator;
+        this.sourceId = other.sourceId;
+        this.width = other.width;
+        this.height = other.height;
+        this.tileSize = other.tileSize;
+        this.tiles = other.tiles;
+        this.kinds = other.kinds;
+        this.stepNames = other.stepNames;
+        this.seed = seed;
+        this.attemptSeed = attemptSeed;
+        this.attempts = attempts;
+        this.grid = other.grid;
+        this.layers = other.layers;
+        this.objects = other.objects;
+        this.shared = other.shared;
+        this.stepNanos = other.stepNanos;
     }
 
     /**
@@ -116,6 +136,21 @@ public final class GeneratedLevel implements Disposable {
     /** The pipeline's or level graph's asset ID. */
     public String pipeline() {
         return sourceId;
+    }
+
+    /** The pipeline's or level graph's asset ID (the same as {@link #pipeline()}; F-073). */
+    public String sourceId() {
+        return sourceId;
+    }
+
+    /** The asset ID of the tile source map the layers' tile IDs refer to, or null. */
+    public String tilesId() {
+        return tiles;
+    }
+
+    /** Tile size in pixels. */
+    public int tileSize() {
+        return tileSize;
     }
 
     public IntGrid grid() {

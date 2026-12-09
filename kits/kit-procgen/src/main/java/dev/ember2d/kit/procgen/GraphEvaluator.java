@@ -37,9 +37,9 @@ final class GraphEvaluator {
     private final Step[] steps;
     private final boolean[] merge;
     private final boolean[] output;
-    private final LevelState[] result;
-    private final List<LevelState> all = new ArrayList<>();
-    private final List<LevelState> pool = new ArrayList<>();
+    private final WorkState[] result;
+    private final List<WorkState> all = new ArrayList<>();
+    private final List<WorkState> pool = new ArrayList<>();
     private final boolean[] picked;
     private final Array<PlacedObjects.PlacedObject> kept;
     private final boolean keepStates;
@@ -49,7 +49,7 @@ final class GraphEvaluator {
 
     /** @param first a state to use first (the job's context state), so a chain allocates no state of its own */
     /** @param first a state to use first (the job's context state), so a chain allocates no state of its own */
-    GraphEvaluator(LevelGraph graph, GenParams gen, GraphRun run, LevelState first) {
+    GraphEvaluator(LevelGraph graph, GenParams gen, GraphRun run, WorkState first) {
         this.graph = graph;
         all.add(first);
         GraphAccess.Bridge bridge = GraphAccess.get();
@@ -77,7 +77,7 @@ final class GraphEvaluator {
         } else {
             params = plan.params;   // nothing to resolve or check: the plan's (read-only) parameters
         }
-        result = new LevelState[n];
+        result = new WorkState[n];
         picked = plan.anyMerge ? new boolean[graph.width() * graph.height()] : null;   // merge scratch when needed
         kept = plan.anyMerge ? new Array<>() : null;
         keepStates = run != null && bridge.keepStates(run);
@@ -167,9 +167,9 @@ final class GraphEvaluator {
         next = 0;
     }
 
-    private LevelState take() {
+    private WorkState take() {
         if (pool.isEmpty()) {
-            LevelState s = new LevelState(graph.width(), graph.height());
+            WorkState s = new WorkState(graph.width(), graph.height());
             all.add(s);
             return s;
         }
@@ -177,14 +177,14 @@ final class GraphEvaluator {
     }
 
     /** The input's state: taken over by its last user, copied for the others. */
-    private LevelState acquire(int input) {
+    private WorkState acquire(int input) {
         remaining[input]--;
-        LevelState src = result[input];
+        WorkState src = result[input];
         if (remaining[input] == 0) {
             result[input] = null;
             return src;
         }
-        LevelState copy = take();
+        WorkState copy = take();
         copy.copyFrom(src);
         return copy;
     }
@@ -194,12 +194,12 @@ final class GraphEvaluator {
      *
      * @throws GenerationFailed when the node rejects the attempt
      */
-    LevelState runNext(GenContext c, long attemptSeed) {
+    WorkState runNext(GenContext c, long attemptSeed) {
         int i = next;
         GraphNode node = order[i];
         int[] in = inputs[i];
         if (output[i]) {   // hands its input over: no work, no clock reads (slow on some devices), IDs already set
-            LevelState own = acquire(in[0]);
+            WorkState own = acquire(in[0]);
             result[i] = own;
             if (keepStates) {
                 keep(node, own, 0L);
@@ -208,14 +208,14 @@ final class GraphEvaluator {
             return own;
         }
         long start = System.nanoTime();
-        LevelState own;
+        WorkState own;
         if (in.length == 0) {
             own = take();
             own.clear();
         } else {
             own = acquire(in[0]);
         }
-        LevelState b = null;
+        WorkState b = null;
         if (merge[i]) {
             int bi = in[1];
             remaining[bi]--;
@@ -248,7 +248,7 @@ final class GraphEvaluator {
     }
 
     /** Keeps a copy of a node's result for tools ({@link GraphRun#keepStates()}). */
-    private void keep(GraphNode node, LevelState own, long nodeNanos) {
+    private void keep(GraphNode node, WorkState own, long nodeNanos) {
         IntGrid grid = new IntGrid(graph.width(), graph.height());
         grid.copyFrom(own.grid);
         TileLayers layers = new TileLayers(graph.width(), graph.height());

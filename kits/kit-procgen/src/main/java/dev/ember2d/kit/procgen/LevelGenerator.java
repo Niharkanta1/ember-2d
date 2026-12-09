@@ -6,7 +6,12 @@ import dev.ember2d.assets.Assets;
 import dev.ember2d.core.Log;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.kit.procgen.graph.GraphRun;
+import dev.ember2d.kit.procgen.build.Checksum;
 import dev.ember2d.kit.procgen.graph.LevelGraph;
+import dev.ember2d.kit.procgen.grid.CellKinds;
+import dev.ember2d.kit.procgen.state.LevelRestore;
+import dev.ember2d.kit.procgen.state.LevelSnapshot;
+import dev.ember2d.kit.procgen.state.LevelState;
 import java.util.List;
 import java.util.Objects;
 
@@ -147,5 +152,60 @@ public final class LevelGenerator {
      */
     public GenerationJob generateAsync(LevelGraph graph, long seed, GenParams params, GraphRun run) {
         return new GenerationJob(this, graph, seed, params, run == null ? GraphRun.defaults() : run);
+    }
+
+    /**
+     * Brings a saved generated level back (F-073): regenerates only the attempt that succeeded, compares its checksum
+     * with the saved fingerprint and applies the changes made in play. When the game's generator data changed since
+     * the save, the saved snapshot is used if there is one; otherwise a fresh level of the same seed and parameters is
+     * returned with the changes not applied ({@link LevelRestore.Outcome#DATA_CHANGED}).
+     *
+     * @throws ProcgenDataException for an unknown source ID or a saved parameter value that is no longer valid
+     * @throws LevelGenerationException when the data changed, there is no snapshot, and the saved seed no longer gives
+     *     a level at all
+     */
+    public LevelRestore restore(LevelState state) {
+        Objects.requireNonNull(state, "state");
+        String id = state.source();
+        GenParams params = state.params();
+        GeneratedLevel again = null;
+        String why;
+        try {
+            GenerationJob job = generateAsync(id, state.attemptSeed(), params).limitAttempts(1);
+            job.finishNow();
+            again = job.result();
+            why = "its checksum is " + Checksum.hex(again.checksum()) + ", the save has "
+                    + Checksum.hex(state.fingerprint());
+        } catch (LevelGenerationException e) {
+            why = "the saved attempt fails now: " + e.reason();
+        }
+        String seed = Checksum.hex(state.seed());
+        int changes = state.changes().size();
+        if (again != null && again.checksum() == state.fingerprint()) {
+            GeneratedLevel level = new GeneratedLevel(again, state.seed(), state.attemptSeed(), 1);
+            state.changes().applyTo(level);
+            return new LevelRestore(level, LevelRestore.Outcome.EXACT, id + " seed " + seed + " restored with "
+                    + changes + " change(s)");
+        }
+        if (state.hasSnapshot()) {
+            LevelSnapshot s = state.snapshot();
+            WorkState ws = new WorkState(s.width(), s.height());
+            ws.grid.copyFrom(s.grid());
+            ws.layers.copyFrom(s.layers());
+            ws.objects.copyFrom(s.objects());
+            GeneratedLevel level = new GeneratedLevel(this, id, s.width(), s.height(), s.tileSize(), s.tiles(),
+                    new CellKinds(s.kinds()), new String[0], state.seed(), state.attemptSeed(), 1, ws, new long[0]);
+            state.changes().applyTo(level);
+            String message = id + " seed " + seed + " restored from its snapshot with " + changes
+                    + " change(s): the generator data changed since the save (" + why + ")";
+            LOG.info(message);
+            return new LevelRestore(level, LevelRestore.Outcome.SNAPSHOT, message);
+        }
+        GeneratedLevel fresh = generate(id, state.seed(), params);
+        String message = id + " seed " + seed + ": the generator data changed since the save (" + why
+                + ") and the save has no snapshot; a new level from the same seed, " + changes
+                + " saved change(s) not applied";
+        LOG.warn(message);
+        return new LevelRestore(fresh, LevelRestore.Outcome.DATA_CHANGED, message);
     }
 }

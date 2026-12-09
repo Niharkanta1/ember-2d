@@ -93,6 +93,9 @@ public final class MapBuilder {
             op.put("y", o.y * tileSize);
             op.put("width", 0f);
             op.put("height", 0f);
+            if (o.genId != null) {
+                op.put("genId", o.genId);   // F-073: MapSpawner ignores it; LevelEntities pairs it with the entity
+            }
             for (ObjectMap.Entry<String, Object> e : o.properties.entries()) {
                 op.put(e.key, e.value);
             }

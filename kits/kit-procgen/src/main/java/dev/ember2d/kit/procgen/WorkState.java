@@ -10,14 +10,14 @@ import dev.ember2d.kit.procgen.grid.IntGrid;
  * objects and the values steps share. A pipeline has one; a graph has one per node result (shared along a chain,
  * copied at branches).
  */
-final class LevelState {
+final class WorkState {
 
     final IntGrid grid;
     final TileLayers layers;
     final PlacedObjects objects = new PlacedObjects();
     final ObjectMap<String, Object> shared = new ObjectMap<>();
 
-    LevelState(int width, int height) {
+    WorkState(int width, int height) {
         grid = new IntGrid(width, height);
         layers = new TileLayers(width, height);
     }
@@ -31,7 +31,7 @@ final class LevelState {
     }
 
     /** A copy of another state; shared values are copied by reference. */
-    void copyFrom(LevelState other) {
+    void copyFrom(WorkState other) {
         grid.copyFrom(other.grid);
         layers.copyFrom(other.layers);
         objects.copyFrom(other.objects);

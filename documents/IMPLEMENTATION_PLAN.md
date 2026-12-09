@@ -183,7 +183,7 @@ F-072 to F-082 are part of this framework (ADR-030 amendment 1 adds F-079 to F-0
   evaluator with branch copies, random numbers keyed by node ID, `genId` on generated objects, `GraphRun`/`NodeState`
   for tools, `PipelineGraphs.convert` (same checksums as the pipeline); I-1401 (done 2026-12-09) feature demo `demo-level-graphs`,
   1,000-seed sweeps, stored checksums, desktop and emulator timings, guide `06-procgen.md` section
-- **F-073 Level files and level state** (to be written) — I-1410 export as TMX (TMJ on request) that refers to the
+- **F-073 Level files and level state** (Ready 2026-12-09; I-1410 done 2026-12-09) — I-1410 export as TMX (TMJ on request) that refers to the
   project's TSX files and records graph, seed and parameters in map properties (passes the editor's round-trip gate);
   `LevelState` for saves: graph or pipeline ID, seed, attempt seed (restore without the failed attempts), parameters,
   a fingerprint of the generator data, changes made in play (tiles per layer, objects removed, moved or changed by

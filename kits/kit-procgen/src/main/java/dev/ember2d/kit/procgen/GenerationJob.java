@@ -23,7 +23,7 @@ public final class GenerationJob {
     private final Pipeline pipeline;           // null for a graph
     private final GraphEvaluator graph;        // null for a pipeline
     private final String sourceId;
-    private final int maxAttempts;
+    private int maxAttempts;
     private final LevelGenerator generator;
     private final long seed;
     private final GenContext context;
@@ -71,6 +71,12 @@ public final class GenerationJob {
         stepNanos = this.graph.nanos;
         context.registry = generator.steps();
         startAttempt();
+    }
+
+    /** Limits the attempts (a restore runs only the attempt that succeeded, F-073). */
+    GenerationJob limitAttempts(int attempts) {
+        maxAttempts = Math.max(1, attempts);
+        return this;
     }
 
     /** The seed attempt n (from 0) runs with: the seed itself first, then seeds derived from it. */
@@ -138,7 +144,7 @@ public final class GenerationJob {
     private void runNode() {
         String id = graph.nextId();
         try {
-            LevelState level = graph.runNext(context, attemptSeed);
+            WorkState level = graph.runNext(context, attemptSeed);
             step++;
             if (level != null) {
                 result = new GeneratedLevel(generator, sourceId, graph.graph.width(), graph.graph.height(),

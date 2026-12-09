@@ -230,6 +230,15 @@
   (per-graph and per-node times, linear-graph overhead in alternating rounds); `kit-procgen` `BranchCopyTimingTest`
   (128 x 128, three layers, 200 objects). Emulator (API 23, release): `adb shell am start ... --ei graph 0..2 --ez
   time true` logs each graph's checksum for seed 7F3A21C9 and the Time figures, compared with desktop.
+- Level files and state (F-073, I-1410): `kit-procgen` `LevelStateTest` (changes replace earlier ones of the same
+  cell or object, added objects removed again are forgotten; the `LevelState.CODEC` writes, reads and writes again the
+  same text with parameters, typed properties, escaped names and a snapshot; negative seeds; bad saves name their key;
+  run-length text; restore runs only the saved attempt of a retried seed and equals generate-then-apply; after a
+  changed graph and step the snapshot gives the saved level with changes, and without one a fresh level with the
+  changes not applied; an unknown source is a data error; TMX and TMJ exports with tileset paths, map properties,
+  bottom-up rows, typed object properties and `genId`; `LevelEntities` in spawn order); `ember-core`
+  `MapSpawnerTest.aGenIdPropertyIsNotAComponentField`; editor `GeneratedLevelExportTest` (a TMX export with a TSX
+  tileset and a TMJ export with a TSJ tileset pass `MapDocument.check()`).
 
 ## Manual smoke test (per demo, on desktop and on an Android phone)
 1. Launch the packaged build (Construo zip / installed APK or AAB).

@@ -177,6 +177,20 @@ class MapSpawnerTest {
         assertThat(spawnedOrder).isEmpty();
     }
 
+    /** F-073: generated maps give their objects a {@code genId} property; it is an ID, not a component field. */
+    @Test
+    void aGenIdPropertyIsNotAComponentField() {
+        TileMap map = map("level", "map.placement");
+        int k = 0;
+        for (com.badlogic.gdx.maps.MapLayer layer : map.tiled().getLayers()) {
+            for (com.badlogic.gdx.maps.MapObject object : layer.getObjects()) {
+                object.getProperties().put("genId", "place/" + k++);
+            }
+        }
+        assertThat(k).isPositive();
+        assertPlacement(map);
+    }
+
     /** F-038: object layers with {@code spawn = false} hold markers for the game; their objects are not spawned. */
     @Test
     void layersMarkedSpawnFalseAreSkipped() {
