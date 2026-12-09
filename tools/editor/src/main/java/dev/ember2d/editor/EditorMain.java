@@ -44,7 +44,7 @@ public final class EditorMain {
             System.err.println(e.getMessage());
             System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name> "
                     + "[--material <id> | --particle <id> | --ui-layout <id> [--profile <id>] | --input "
-                    + "| --audio [--select <id>] "
+                    + "| --audio [--select <id>] | --build <target> | --play-docked "
                     + "| --scene-view-lighting] [--scene-view-particles] [--scene <id>]]");
             System.exit(2);
             return;
@@ -109,8 +109,14 @@ public final class EditorMain {
         boolean particles = false;
         boolean input = false;
         boolean audio = false;
+        boolean playDocked = false;
         String select = null;
+        String build = null;
         for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--play-docked")) {
+                playDocked = true;
+                continue;
+            }
             if (args[i].equals("--audio")) {
                 audio = true;
                 continue;
@@ -138,23 +144,33 @@ public final class EditorMain {
                 case "--profile" -> profile = required(args[i], value);
                 case "--scene" -> scene = required(args[i], value);
                 case "--select" -> select = required(args[i], value);
+                case "--build" -> build = required(args[i], value);
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
             i++;
         }
         if (folder == null && project == null && game == null && material == null && particle == null && !lit
                 && !particles && uiLayout == null && profile == null && scene == null && !input
-                && !audio && select == null) {
+                && !audio && select == null && build == null && !playDocked) {
             return null;
         }
         if (folder == null || project == null || game == null) {
             throw new IllegalArgumentException("--screenshot needs --project and --game");
         }
         if ((material != null ? 1 : 0) + (particle != null ? 1 : 0) + (uiLayout != null ? 1 : 0) + (lit ? 1 : 0)
-                + (input ? 1 : 0) + (audio ? 1 : 0) > 1) {
-            throw new IllegalArgumentException("--material, --particle, --ui-layout, --input, --audio and "
+                + (input ? 1 : 0) + (audio ? 1 : 0) + (build != null ? 1 : 0) + (playDocked ? 1 : 0) > 1) {
+            throw new IllegalArgumentException("--material, --particle, --ui-layout, --input, --audio, --build, "
+                    + "--play-docked and "
                     + "--scene-view-lighting "
                     + "take different pictures; give one");
+        }
+        dev.ember2d.editor.release.ReleaseTarget buildTarget = null;
+        if (build != null) {
+            buildTarget = dev.ember2d.editor.release.ReleaseTarget.byFolderName(build);
+            if (buildTarget == null) {
+                throw new IllegalArgumentException("--build needs a target: test, win-x64, linux-x64, mac-x64, "
+                        + "mac-m1, android-debug-apk, android-release-apk or android-bundle");
+            }
         }
         if (select != null && !audio) {
             throw new IllegalArgumentException("--select needs --audio");
@@ -164,7 +180,7 @@ public final class EditorMain {
         }
         return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game, material,
                 lit, particle, particles, uiLayout, profile).withScene(scene).withInput(input)
-                .withAudio(audio, select);
+                .withAudio(audio, select).withBuild(buildTarget).withPlayDocked(playDocked);
     }
 
     private static String required(String option, String value) {

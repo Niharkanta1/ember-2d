@@ -23,7 +23,13 @@ import dev.ember2d.editor.map.MapEditorPanel;
 import dev.ember2d.editor.map.MapFiles;
 import dev.ember2d.editor.map.NewMapDialog;
 import dev.ember2d.editor.map.NewTilesetDialog;
+import dev.ember2d.editor.play.AndroidPlay;
+import dev.ember2d.editor.play.AndroidTools;
 import dev.ember2d.editor.play.DemoPlayCopy;
+import dev.ember2d.editor.play.GameViewChannel;
+import dev.ember2d.editor.play.GameViewPanel;
+import dev.ember2d.editor.play.PlaySettings;
+import dev.ember2d.editor.play.PlayTargets;
 import dev.ember2d.editor.play.GameLink;
 import dev.ember2d.editor.play.LinkMessage;
 import dev.ember2d.editor.play.LinkProtocol;
@@ -40,7 +46,10 @@ import dev.ember2d.editor.audio.AudioPlayer;
 import dev.ember2d.editor.assets.AssetRename;
 import dev.ember2d.editor.assets.Opener;
 import dev.ember2d.editor.assets.AssetsPanel;
+import dev.ember2d.editor.health.ProjectHealth;
 import dev.ember2d.editor.health.ProjectHealthPanel;
+import dev.ember2d.editor.release.BuildPanel;
+import dev.ember2d.editor.release.ReleaseTarget;
 import dev.ember2d.editor.prefab.PrefabPanel;
 import dev.ember2d.editor.prefab.PrefabReferences;
 import dev.ember2d.editor.prefab.PrefabStore;
@@ -124,6 +133,7 @@ public final class EditorApplication implements ApplicationListener {
     private static final String HEALTH_WINDOW_ID = "###ProjectHealth";
     private static final String LIGHTING_WINDOW_ID = "###Lighting";
     private static final String AUDIO_WINDOW = "###Audio";
+    private static final String BUILD_WINDOW = "###Build";
     private static final String SCENE_WINDOW = "###Scene";
     private static final String INSPECTOR_WINDOW = "###Inspector";
     private static final String TASK_OUTPUT_WINDOW = "###Task Output";
@@ -278,6 +288,58 @@ public final class EditorApplication implements ApplicationListener {
     private final ImBoolean lightingPanelOpen = new ImBoolean(true);
     private final ImBoolean audioOpen = new ImBoolean(false);   // F-064
     private boolean audioFocusPending;
+    private final ImBoolean buildOpen = new ImBoolean(false);   // F-066
+    private boolean buildFocusPending;
+    private final BuildPanel buildPanel = new BuildPanel();
+    private final BuildPanel.Host buildHost = new BuildPanel.Host() {
+        @Override
+        public Path repoRoot() {
+            return projectInspection == null || !projectInspection.supported() ? null : projectInspection.root();
+        }
+
+        @Override
+        public ProjectInspector.GameProject game() {
+            return selectedEcsGame;
+        }
+
+        @Override
+        public int healthErrors() {
+            return health == null ? 0 : (int) health.items().stream()
+                    .filter(i -> ProjectHealth.isProblem(i, null)).count();
+        }
+
+        @Override
+        public int unsavedDocuments() {
+            return dirtyDocuments();
+        }
+
+        @Override
+        public boolean taskRunning() {
+            return taskRunner.isRunning();
+        }
+
+        @Override
+        public long taskVersion() {
+            return taskRunner.taskVersion();
+        }
+
+        @Override
+        public Integer exitCode() {
+            return taskRunner.exitCode();
+        }
+
+        @Override
+        public long startBuild(ReleaseTarget target) throws IOException {
+            taskRunner.runRelease(projectInspection, selectedEcsGame, target.gameTask());
+            taskOutputOpen.set(true);
+            return taskRunner.taskVersion();
+        }
+
+        @Override
+        public String reveal(Path folder) {
+            return AnimationFiles.reveal(folder);
+        }
+    };
     private final AudioPanel audioPanel = new AudioPanel(new AudioPlayer());
     private final AudioPanel.Host audioHost = new AudioPanel.Host() {
         @Override
@@ -531,6 +593,103 @@ public final class EditorApplication implements ApplicationListener {
     /** The game whose temporary play copy exists (deleted on the next Play and on exit), or null. */
     private String playCopyGame;
     private String playEditsProblem;
+    // ---- F-071: docked game view, Play on Emulator / Phone ----
+    private static final String GAME_WINDOW = "###Game";
+    private final ImBoolean gameOpen = new ImBoolean(false);
+    private int gameFocusPending;   // frames left that bring the Game panel to the front
+    private GameViewChannel gameView;
+    private long gameViewStarted;
+    private boolean gameViewDocked;
+    private final GameViewPanel gameViewPanel = new GameViewPanel();
+    private org.lwjgl.glfw.GLFWKeyCallback gameKeys;
+    private org.lwjgl.glfw.GLFWCharCallback gameChars;
+    private PlayTargets playTargets;
+    private volatile ProjectInspector.Inspection androidProject;
+    private volatile ProjectInspector.GameProject androidGame;
+    private volatile String androidNote;
+    private final AndroidPlay androidPlay = new AndroidPlay(AndroidTools.SYSTEM, new AndroidPlay.Host() {
+        @Override
+        public void note(String line) {
+            taskRunner.note(line);
+        }
+
+        @Override
+        public void startInstall(String serial) throws IOException {
+            taskRunner.installAndroid(androidProject, androidGame, serial);
+            String note = androidNote;
+            if (note != null) {
+                taskRunner.note(note);
+            }
+        }
+
+        @Override
+        public boolean taskRunning() {
+            return taskRunner.isRunning();
+        }
+
+        @Override
+        public Integer exitCode() {
+            return taskRunner.exitCode();
+        }
+
+        @Override
+        public void cancelTask() {
+            taskRunner.cancel();
+        }
+    });
+    private final PlayTargets.Host playTargetsHost = new PlayTargets.Host() {
+        @Override
+        public ProjectInspector.GameProject game() {
+            return selectedEcsGame;
+        }
+
+        @Override
+        public Path repoRoot() {
+            return projectInspection == null ? null : projectInspection.root();
+        }
+
+        @Override
+        public String busyReason() {
+            if (androidPlay.active()) {
+                return "Already playing on a device; Stop first.";
+            }
+            if (playFlow.isPlaying()) {
+                return "The game is running; Stop it first.";
+            }
+            if (taskRunner.isRunning() || pendingConfirmation != ConfirmationAction.NONE) {
+                return "A task is running; wait for it to finish.";
+            }
+            return null;
+        }
+
+        @Override
+        public void playOn(AndroidPlay.Target target) {
+            playOnDevice(target);
+        }
+    };
+    private final GameViewPanel.Host gameViewHost = new GameViewPanel.Host() {
+        @Override
+        public GameViewChannel channel() {
+            return gameView;
+        }
+
+        @Override
+        public boolean docked() {
+            return gameViewDocked;
+        }
+
+        @Override
+        public void setDocked(boolean docked) {
+            gameViewDocked = docked;
+            PLAY_LOG.info(docked ? "Game docked" : "Game popped out");
+        }
+
+        @Override
+        public long startedNanos() {
+            return gameViewStarted;
+        }
+    };
+
     // ---- F-051: the link to the game started by Play ----
     private final LiveSession live = new LiveSession();
     private final ImString liveFilterInput = new ImString(256);
@@ -580,20 +739,28 @@ public final class EditorApplication implements ApplicationListener {
                 linkProblem = "Link not available: " + e.getMessage();
                 LINK_LOG.warn(linkProblem, e);
             }
+            Map<String, String> environment = new java.util.LinkedHashMap<>();
+            String viewProblem = openGameView(environment);   // F-071
             if (gameLink == null) {
-                taskRunner.runDesktop(projectInspection, playGame, Map.of(), playInitScript);
+                taskRunner.runDesktop(projectInspection, playGame, environment, playInitScript);
                 notePlayEdits();
                 taskRunner.note(linkProblem);
+                if (viewProblem != null) {
+                    taskRunner.note(viewProblem);
+                }
                 return;
             }
+            environment.put(LinkProtocol.ENVIRONMENT, gameLink.environmentValue());
             try {
-                taskRunner.runDesktop(projectInspection, playGame,
-                        Map.of(LinkProtocol.ENVIRONMENT, gameLink.environmentValue()), playInitScript);
+                taskRunner.runDesktop(projectInspection, playGame, environment, playInitScript);
             } catch (IOException | RuntimeException e) {
                 closeLink();
                 throw e;
             }
             notePlayEdits();
+            if (viewProblem != null) {
+                taskRunner.note(viewProblem);
+            }
         }
 
         @Override
@@ -696,6 +863,9 @@ public final class EditorApplication implements ApplicationListener {
         applyUi(workspaceState.ui());
         glfw.init(graphics.getWindow().getWindowHandle(), true);
         glfwInitialized = true;
+        installGameKeyForwarding(graphics.getWindow().getWindowHandle());   // F-071
+        playTargets = new PlayTargets(PlaySettings.load(keepSettings
+                ? workspaceStore.file().resolveSibling("play.json") : null), AndroidTools.SYSTEM);
         gl3.init(null);
         gl3Initialized = true;
         com.badlogic.gdx.Graphics.DisplayMode mode = Gdx.graphics.getDisplayMode();
@@ -747,6 +917,13 @@ public final class EditorApplication implements ApplicationListener {
                 activeUiLayout.panel().setProfileOverride(run.profile());
             }
         }
+        if (run.playDocked()) {   // F-071: Play docked; the picture waits for the game's frames
+            playTargets.settings().setDocked(true);
+            play();
+        }
+        if (run.build() != null) {   // F-066
+            openBuild(run.build());
+        }
         if (run.audio()) {   // F-064
             audioOpen.set(true);
             audioPanel.refresh(audioHost);
@@ -773,6 +950,10 @@ public final class EditorApplication implements ApplicationListener {
         if (shot == null) {
             Gdx.app.exit();
             return;
+        }
+        if (screenshotRun.playDocked() && !screenshotRun.playDockedReady(gameView == null ? 0 : gameView.received(),
+                System.nanoTime())) {
+            return;   // F-071: the game is still building or starting
         }
         if ((screenshotRun.sceneViewLighting() || screenshotRun.sceneViewParticles()) && taskRunner.isRunning()) {
             return;   // F-060, F-061: the component schema the lit preview and the particles need is being written
@@ -840,6 +1021,8 @@ public final class EditorApplication implements ApplicationListener {
         panels.put("Project Health", healthOpen);
         panels.put("Lighting", lightingPanelOpen);
         panels.put("Audio", audioOpen);
+        panels.put("Build", buildOpen);
+        panels.put("Game", gameOpen);
         return panels;
     }
 
@@ -927,6 +1110,7 @@ public final class EditorApplication implements ApplicationListener {
             refreshReferencesAfterSave();
             playFlow.update();
             updateLink();
+            updateGameView();
             if (!ImGui.isAnyItemActive()) {
                 history.closeStep();   // typing into a field is one undo step until it loses focus (F-048)
                 if (prefabs != null) {
@@ -964,6 +1148,8 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Project Health", this::drawHealth);
         frameGuard.panel("Lighting", this::drawLightingPanel);
         frameGuard.panel("Audio", this::drawAudioPanel);
+        frameGuard.panel("Build", this::drawBuildPanel);
+        frameGuard.panel("Game", this::drawGamePanel);
         frameGuard.panel("Status Bar", this::drawStatusBar);
         frameGuard.panel("Dialogs", () -> {
             drawAbout();
@@ -1020,6 +1206,12 @@ public final class EditorApplication implements ApplicationListener {
     private void handleShortcuts() {
         if (pendingConfirmation != ConfirmationAction.NONE || inputListening()) {
             return;   // F-063: Listen takes the next key itself
+        }
+        if (gameViewPanel.wantsKeyboard()) {   // F-071: keys go to the docked game; only Shift+F5 stays the editor's
+            if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Shift | ImGuiKey.F5)) {
+                stopGame();
+            }
+            return;
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Equal)
                 || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.KeypadAdd)) {
@@ -1511,7 +1703,8 @@ public final class EditorApplication implements ApplicationListener {
                 removeSelectedEntity();
             }
             ImGui.separator();
-            if (ImGui.menuItem("Play", "F5", false, selectedEcsGame != null && playFlow.canPlay())) {
+            if (ImGui.menuItem("Play", "F5", false, selectedEcsGame != null && playFlow.canPlay()
+                    && !androidPlay.active())) {
                 play();
             }
             if (ImGui.menuItem("Play This Scene", "Ctrl+F5", false, canPlayThisScene())) {
@@ -1520,7 +1713,8 @@ public final class EditorApplication implements ApplicationListener {
             if (selectedEcsGame != null && !playSceneSupported) {
                 ImGui.setItemTooltip(PLAY_SCENE_UNSUPPORTED);
             }
-            if (ImGui.menuItem("Stop", "Shift+F5", false, playFlow.isPlaying())) {
+            playTargets.drawMenu(playTargetsHost);   // F-071
+            if (ImGui.menuItem("Stop", "Shift+F5", false, playFlow.isPlaying() || androidPlay.active())) {
                 stopGame();
             }
             ImGui.separator();
@@ -1552,6 +1746,8 @@ public final class EditorApplication implements ApplicationListener {
             ImGui.menuItem("Project Health", "", healthOpen);
             ImGui.menuItem("Lighting", "", lightingPanelOpen);
             ImGui.menuItem("Audio", "", audioOpen);
+            ImGui.menuItem("Build", "", buildOpen);
+            ImGui.menuItem("Game", "", gameOpen);
             if (activeMap != null) {
                 ImGui.separator();
                 MapEditorPanel map = activeMap.panel();
@@ -1675,6 +1871,7 @@ public final class EditorApplication implements ApplicationListener {
         imgui.internal.ImGui.dockBuilderDockWindow(ASSETS_WINDOW, leftNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(SCENE_WINDOW, sceneNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(SCENE_VIEW_WINDOW, sceneNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(GAME_WINDOW, sceneNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PREFAB_PREVIEW_WINDOW, sceneNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(ASSET_PREVIEW_WINDOW, sceneNode.get());
         sceneDockId = sceneNode.get();
@@ -1706,6 +1903,7 @@ public final class EditorApplication implements ApplicationListener {
         imgui.internal.ImGui.dockBuilderDockWindow(HEALTH_WINDOW_ID, bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(LIGHTING_WINDOW_ID, bottomNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(AUDIO_WINDOW, bottomNode.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(BUILD_WINDOW, bottomNode.get());
         imgui.internal.ImGui.dockBuilderFinish(dockspaceId);
         dockLayoutInitialized = true;
         resetLayoutRequested = false;
@@ -2328,6 +2526,15 @@ public final class EditorApplication implements ApplicationListener {
         }
         taskTooltip(blocked != null ? blocked
                 : tiledTypes ? null : "This game has no tiledTypes task (core/build.gradle).");
+        ImGui.separator();
+        if (ImGui.beginMenu("Build", selectedEcsGame != null)) {   // F-066
+            for (ReleaseTarget t : ReleaseTarget.values()) {
+                if (ImGui.menuItem(t.label() + "...")) {
+                    openBuild(t);
+                }
+            }
+            ImGui.endMenu();
+        }
     }
 
     private static void taskTooltip(String reason) {
@@ -3883,7 +4090,8 @@ public final class EditorApplication implements ApplicationListener {
     // ---- Play from editor (F-047) ----
 
     private void play() {
-        if (selectedEcsGame == null || !playFlow.canPlay() || pendingConfirmation != ConfirmationAction.NONE) {
+        if (selectedEcsGame == null || !playFlow.canPlay() || pendingConfirmation != ConfirmationAction.NONE
+                || androidPlay.active()) {
             return;
         }
         playSceneId = null;
@@ -4066,17 +4274,136 @@ public final class EditorApplication implements ApplicationListener {
     private void drawToolbar() {
         ActiveDocument d = pendingConfirmation == ConfirmationAction.NONE ? activeDocument() : null;
         boolean playing = playFlow.isPlaying();
-        String task = taskRunner.isRunning() ? taskRunner.taskLabel() : null;
+        String task = taskRunner.isRunning() ? taskRunner.taskLabel()
+                : androidPlay.step() != AndroidPlay.Step.IDLE ? androidPlay.status() : null;   // F-071
         Toolbar.draw(toolbarActions, new Toolbar.State(d != null && d.canSave().getAsBoolean(),
                 d != null && d.canUndo().getAsBoolean(), d != null && d.canRedo().getAsBoolean(),
-                selectedEcsGame != null && playFlow.canPlay() && pendingConfirmation == ConfirmationAction.NONE,
-                playing, linkConnected(), linkConnected() && live.paused(),
-                selectedEcsGame == null ? null : selectedEcsGame.name(), task));
+                selectedEcsGame != null && playFlow.canPlay() && pendingConfirmation == ConfirmationAction.NONE
+                        && !androidPlay.active(),
+                playing || androidPlay.active(), linkConnected(), linkConnected() && live.paused(),
+                selectedEcsGame == null ? null : selectedEcsGame.name(), task),
+                () -> playTargets.drawToolbar(playTargetsHost));
     }
 
     private void stopGame() {
         PLAY_LOG.info("Stop");
+        if (androidPlay.active()) {
+            androidPlay.stop();   // F-071: force-stops the app; the emulator keeps running
+            return;
+        }
         playFlow.stop();
+    }
+
+    /**
+     * F-071: opens the game view channel for this Play (docked or in a window, so Pop out and Dock work without a
+     * restart) and adds its variable; returns a note when it could not be opened (the game then has its own window).
+     */
+    private String openGameView(Map<String, String> environment) {
+        closeGameView();
+        gameViewDocked = playTargets.settings().docked();
+        try {
+            gameView = GameViewChannel.listen(gameViewDocked);
+        } catch (IOException | SecurityException e) {
+            PLAY_LOG.warn("Game view not available: " + e.getMessage(), e);
+            return "Game view not available (" + e.getMessage() + "); the game opens in its own window.";
+        }
+        gameViewStarted = System.nanoTime();
+        environment.put(GameViewChannel.environmentName(), gameView.environmentValue());
+        PLAY_LOG.info("Game view: " + (gameViewDocked ? "docked in the Game panel" : "in its own window"));
+        if (gameViewDocked) {
+            gameOpen.set(true);
+            gameFocusPending = 3;
+        }
+        return null;
+    }
+
+    private void closeGameView() {
+        if (gameView != null) {
+            gameView.close();
+            gameView = null;
+        }
+        gameViewPanel.dispose();
+    }
+
+    /** F-071: the Game panel's notes into Task Output (refused connections, the end of the view). */
+    private void updateGameView() {
+        if (gameView == null) {
+            return;
+        }
+        for (String note; (note = gameView.pollNote()) != null; ) {
+            taskRunner.note(note);
+            PLAY_LOG.info(note);
+        }
+    }
+
+    /** The Game panel (F-071): the docked game, its size and input. */
+    private void drawGamePanel() {
+        if (!gameOpen.get()) {
+            return;
+        }
+        if (gameFocusPending > 0 || screenshotRun != null && screenshotRun.playDocked()) {
+            ImGui.setNextWindowFocus();
+            gameFocusPending = Math.max(0, gameFocusPending - 1);
+        }
+        if (ImGui.begin(Icons.title(Icons.GAME, "Game", GAME_WINDOW), gameOpen,
+                imgui.flag.ImGuiWindowFlags.NoScrollbar | imgui.flag.ImGuiWindowFlags.NoScrollWithMouse)) {
+            gameViewPanel.draw(gameViewHost);
+        }
+        ImGui.end();
+    }
+
+    /**
+     * F-071: Play on Emulator / Phone. A game made with New Game saves its scene first, as desktop Play does; a
+     * built-in demo's unsaved edits are not sent to a device (decision 5A).
+     */
+    private void playOnDevice(AndroidPlay.Target target) {
+        ProjectInspector.GameProject game = selectedEcsGame;
+        if (game == null || playTargets.androidReason(playTargetsHost) != null) {
+            return;
+        }
+        androidNote = null;
+        if (sceneSaveBlocked()) {
+            if (history.dirty(sceneDocument)) {
+                androidNote = "Unsaved demo edits are not sent to a device; desktop Play shows them.";
+            }
+        } else if (sceneDirty) {
+            saveEcsWorld();
+        }
+        androidProject = projectInspection;
+        androidGame = game;
+        PLAY_LOG.info("Play " + game.name() + " on " + target.label());
+        taskOutputOpen.set(true);
+        androidPlay.start(playTargets.sdk(projectInspection.root()), game.name(),
+                game.root().resolve("android/build.gradle"), target);
+    }
+
+    /**
+     * F-071: forwards the editor window's keyboard to the Game panel while it has focus; ImGui (and so Shift+F5) still
+     * sees every event.
+     */
+    private void installGameKeyForwarding(long window) {
+        org.lwjgl.glfw.GLFWKeyCallback imguiKeys = org.lwjgl.glfw.GLFW.glfwSetKeyCallback(window, null);
+        gameKeys = new org.lwjgl.glfw.GLFWKeyCallback() {
+            @Override
+            public void invoke(long w, int key, int scancode, int action, int mods) {
+                gameViewPanel.onKey(key, scancode, action, mods);
+                if (imguiKeys != null) {
+                    imguiKeys.invoke(w, key, scancode, action, mods);
+                }
+            }
+        };
+        org.lwjgl.glfw.GLFW.glfwSetKeyCallback(window, gameKeys);
+        org.lwjgl.glfw.GLFWCharCallback imguiChars = org.lwjgl.glfw.GLFW.glfwSetCharCallback(window, null);
+        gameChars = new org.lwjgl.glfw.GLFWCharCallback() {
+            @Override
+            public void invoke(long w, int codepoint) {
+                gameViewPanel.onChar(codepoint);
+                if (imguiChars != null) {
+                    imguiChars.invoke(w, codepoint);
+                }
+            }
+        };
+        org.lwjgl.glfw.GLFW.glfwSetCharCallback(window, gameChars);
     }
 
     private void drawPlayControls() {
@@ -4162,6 +4489,7 @@ public final class EditorApplication implements ApplicationListener {
             gameLink = null;
             LINK_LOG.info("Link closed");
         }
+        closeGameView();
         live.reset();
         inspectLive = false;
         liveApplyMessage = null;
@@ -4925,6 +5253,7 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenInput input : openInputs) {
             candidates.addAll(input.panel().problems());
         }
+        candidates.addAll(buildPanel.problems());   // F-066
         if (audioOpen.get() && selectedEcsGame != null) {   // F-064: while the Audio panel is open
             candidates.addAll(audioPanel.problems());
         }
@@ -6226,6 +6555,28 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    /** The Build panel (F-066): targets, pre-flight checks, builds and kept releases. */
+    private void drawBuildPanel() {
+        if (!buildOpen.get()) {
+            return;
+        }
+        if (buildFocusPending || screenshotRun != null && screenshotRun.build() != null) {
+            ImGui.setNextWindowFocus();
+            buildFocusPending = false;
+        }
+        if (ImGui.begin(Icons.title(Icons.GAME, "Build", BUILD_WINDOW), buildOpen)) {
+            buildPanel.draw(buildHost);
+        }
+        ImGui.end();
+    }
+
+    /** Tasks › Build › target (F-066): opens the Build panel on that target. */
+    private void openBuild(ReleaseTarget target) {
+        buildPanel.setTarget(target);
+        buildOpen.set(true);
+        buildFocusPending = true;
+    }
+
     /** The Audio panel (F-064): the game's sounds and music, preview playback and a crossfade test. */
     private void drawAudioPanel() {
         audioPanel.update();   // fades run while the panel is hidden too
@@ -6434,6 +6785,9 @@ public final class EditorApplication implements ApplicationListener {
     public void dispose() {
         try {
             audioPanel.player().dispose();   // F-064
+            buildPanel.dispose();   // F-066
+            androidPlay.stop();   // F-071: the app on a device stops; an emulator keeps running
+            closeGameView();
             sceneView.dispose();
             prefabPreview.dispose();
             if (assetBrowser != null) {

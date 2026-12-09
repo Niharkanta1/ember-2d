@@ -168,6 +168,53 @@ public final class GradleTaskRunner implements AutoCloseable {
         return List.of(":demos:" + game.name() + ":core:tiledTypes");
     }
 
+    /**
+     * Runs a Build panel target (F-066): the game's tests, a Construo desktop package or an Android build, with the same
+     * task the command line uses. No property is passed on the command line, so no signing value can appear in it.
+     */
+    public synchronized void runRelease(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            String gameTask) throws IOException {
+        start(project.root(), releaseArguments(project, game, gameTask));
+    }
+
+    /** {@code gameTask} is a task path inside the game, for example {@code :android:bundleRelease}. */
+    static List<String> releaseArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            String gameTask) {
+        Objects.requireNonNull(project, "project");
+        if (!project.supported()) {
+            throw new IllegalArgumentException("Open a supported Ember2D repository before running Gradle tasks.");
+        }
+        Objects.requireNonNull(game, "game");
+        if (!project.games().contains(game)) {
+            throw new IllegalArgumentException("The selected game is not a supported project in this repository.");
+        }
+        Objects.requireNonNull(gameTask, "gameTask");
+        if (!gameTask.matches("(:[A-Za-z][A-Za-z0-9]*)+")) {
+            throw new IllegalArgumentException("Not a task path: " + gameTask);
+        }
+        return List.of(":demos:" + game.name() + gameTask);
+    }
+
+    /**
+     * Play on Emulator / Phone (F-071): builds and installs the game's debug APK on one device, as the
+     * {@code run-demo-android-*.bat} scripts do, with {@code ANDROID_SERIAL} choosing the device.
+     */
+    public synchronized void installAndroid(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            String serial) throws IOException {
+        start(project.root(), installArguments(project, game), androidSerial(serial));
+    }
+
+    static List<String> installArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game) {
+        return releaseArguments(project, game, ":android:installDebug");
+    }
+
+    static Map<String, String> androidSerial(String serial) {
+        if (serial == null || !serial.matches("[A-Za-z0-9._:-]+")) {
+            throw new IllegalArgumentException("Not a device serial: " + serial);
+        }
+        return Map.of("ANDROID_SERIAL", serial);
+    }
+
     /** Whether the game's core build file registers a {@code tiledTypes} task (games made by newGame do, F-009). */
     public static boolean hasTiledTypes(ProjectInspector.GameProject game) {
         Path build = game.root().resolve("core/build.gradle");

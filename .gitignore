@@ -18,6 +18,9 @@ local.properties
 *.aab
 captures/
 
+# Releases kept by the editor's Build panel (F-066): large files, never commit
+demos/*/releases/
+
 # Signing material (never commit)
 *.keystore
 *.jks

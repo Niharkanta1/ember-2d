@@ -100,6 +100,46 @@ class GradleTaskRunnerTest {
     }
 
     @Test
+    void releaseTargetsRunTheirGradleTaskForTheSelectedGameOnly() {
+        ProjectInspector.GameProject game = new ProjectInspector.GameProject(
+                "my-game", tempDirectory.resolve("demos/my-game"), true);
+        ProjectInspector.GameProject other = new ProjectInspector.GameProject(
+                "other-game", tempDirectory.resolve("demos/other-game"), true);
+        ProjectInspector.Inspection project = new ProjectInspector.Inspection(
+                tempDirectory, true, List.of(), List.of(game));
+
+        assertThat(GradleTaskRunner.releaseArguments(project, game, ":android:bundleRelease"))
+                .containsExactly(":demos:my-game:android:bundleRelease");
+        assertThat(GradleTaskRunner.releaseArguments(project, game, ":desktop:packageMacM1"))
+                .containsExactly(":demos:my-game:desktop:packageMacM1");
+        assertThatThrownBy(() -> GradleTaskRunner.releaseArguments(project, other, ":core:test"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> GradleTaskRunner.releaseArguments(project, game, ":core:test -Px=y"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new GradleTaskRunner().runRelease(project, game, ":core:test"))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Gradle wrapper jar is missing");
+    }
+
+    @Test
+    void androidInstallRunsInstallDebugOnOneDevice() {
+        ProjectInspector.GameProject game = new ProjectInspector.GameProject(
+                "demo-input", tempDirectory.resolve("demos/demo-input"), true);
+        ProjectInspector.Inspection project = new ProjectInspector.Inspection(
+                tempDirectory, true, List.of(), List.of(game));
+
+        assertThat(GradleTaskRunner.installArguments(project, game))
+                .containsExactly(":demos:demo-input:android:installDebug");
+        assertThat(GradleTaskRunner.androidSerial("emulator-5554")).containsExactly(
+                java.util.Map.entry("ANDROID_SERIAL", "emulator-5554"));
+        assertThat(GradleTaskRunner.androidSerial("192.168.1.5:5555")).containsValue("192.168.1.5:5555");
+        assertThatThrownBy(() -> GradleTaskRunner.androidSerial("x; rm")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new GradleTaskRunner().installAndroid(project, game, "emulator-5554"))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Gradle wrapper jar is missing");
+    }
+
+    @Test
     void makeClipsPassesOnlyTheOptionsGiven() {
         ProjectInspector.GameProject game = new ProjectInspector.GameProject(
                 "my-game", tempDirectory.resolve("demos/my-game"), true);

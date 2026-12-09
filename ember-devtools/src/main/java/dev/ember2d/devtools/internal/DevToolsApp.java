@@ -43,6 +43,7 @@ public final class DevToolsApp implements ApplicationListener {
     private Screenshots screenshots;
     private boolean visible;
     private EditorLink link;   // F-051: only when the editor started the game
+    private EditorView view;   // F-071: only when the editor plays the game docked
 
     public DevToolsApp(EmberGame game) {
         this.game = Objects.requireNonNull(game, "game");
@@ -65,6 +66,7 @@ public final class DevToolsApp implements ApplicationListener {
         glfw.init(graphics.getWindow().getWindowHandle(), true);   // forwards every event to libGDX's callbacks
         gl3.init(null);
         attached = true;
+        view = EditorView.startFromEnvironment(new GlfwGameWindow(graphics.getWindow().getWindowHandle()));
 
         ImGuiIO io = ImGui.getIO();
         context.input().setCapture(new InputCapture() {
@@ -95,6 +97,9 @@ public final class DevToolsApp implements ApplicationListener {
         if (link != null) {
             link.applyPending();   // the editor's pause, step and queries, before the frame (F-051)
         }
+        if (view != null) {
+            view.beforeFrame();   // the docked view's size, dock state and input (F-071)
+        }
         game.render();
         if (screenshots == null) {
             screenshots = new Screenshots(System.getProperty("ember.screenshotDir"),
@@ -109,6 +114,7 @@ public final class DevToolsApp implements ApplicationListener {
             visible = !visible;
         }
         if (!visible) {
+            sendView();
             return;
         }
         gl3.newFrame();
@@ -121,6 +127,14 @@ public final class DevToolsApp implements ApplicationListener {
         }
         ImGui.render();
         gl3.renderDrawData(ImGui.getDrawData());
+        sendView();
+    }
+
+    /** The finished frame, with the F1 tools when shown, to the editor's Game panel (F-071). */
+    private void sendView() {
+        if (view != null) {
+            view.afterFrame();
+        }
     }
 
     @Override
@@ -143,6 +157,10 @@ public final class DevToolsApp implements ApplicationListener {
         if (link != null) {
             link.dispose();
             link = null;
+        }
+        if (view != null) {
+            view.dispose();
+            view = null;
         }
         subscriptions.forEach(Subscription::cancel);
         if (attached) {

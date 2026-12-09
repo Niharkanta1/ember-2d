@@ -18,6 +18,9 @@ import java.util.Objects;
  * {@code ui-<id>.png} (or {@code ui-<id>-<profile>.png}). With {@code --scene <id>} (F-070) the World opens that
  * scene file first. With {@code --input} (F-063) it opens the game's Input tab and writes {@code input.png}. With
  * {@code --audio [--select <id>]} (F-064) it opens the Audio panel, selects the asset and writes {@code audio.png}.
+ * With {@code --build <target>} (F-066, a target folder name such as {@code win-x64}) it opens the Build panel on
+ * that target and writes {@code build.png}. With {@code --play-docked} (F-071) it plays the game docked and writes
+ * {@code play-docked.png} once the Game panel has received frames (or after four minutes).
  */
 public final class ScreenshotRun {
 
@@ -46,6 +49,9 @@ public final class ScreenshotRun {
     private String scene;
     private boolean input;
     private boolean audio;
+    private dev.ember2d.editor.release.ReleaseTarget build;
+    private boolean playDocked;
+    private long playDockedSince;
     private String audioSelect;
     private int index;
     private int frames;
@@ -129,6 +135,41 @@ public final class ScreenshotRun {
             this.shots = List.of(new Shot("audio.png", Theme.Kind.DARK, 100));
         }
         return this;
+    }
+
+    /** {@code --build <target>} (F-066): one picture of the Build panel on that target, {@code build.png}. */
+    public ScreenshotRun withBuild(dev.ember2d.editor.release.ReleaseTarget target) {
+        this.build = target;
+        if (target != null) {
+            this.shots = List.of(new Shot("build.png", Theme.Kind.DARK, 100));
+        }
+        return this;
+    }
+
+    /** {@code --play-docked} (F-071): one picture of the game playing in the Game panel, {@code play-docked.png}. */
+    public ScreenshotRun withPlayDocked(boolean on) {
+        this.playDocked = on;
+        if (on) {
+            this.shots = List.of(new Shot("play-docked.png", Theme.Kind.DARK, 100));
+        }
+        return this;
+    }
+
+    public boolean playDocked() {
+        return playDocked;
+    }
+
+    /** Ready once the Game panel has 60 frames, or four minutes after the first call (the picture then shows why). */
+    boolean playDockedReady(long framesReceived, long nowNanos) {
+        if (playDockedSince == 0) {
+            playDockedSince = nowNanos;
+        }
+        return framesReceived >= 60 || nowNanos - playDockedSince > 240_000_000_000L;
+    }
+
+    /** The Build panel's target for the picture, or null (F-066). */
+    public dev.ember2d.editor.release.ReleaseTarget build() {
+        return build;
     }
 
     /** Whether the picture shows the Audio panel (F-064). */

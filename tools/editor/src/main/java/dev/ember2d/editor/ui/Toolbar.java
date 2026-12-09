@@ -72,6 +72,11 @@ public final class Toolbar {
 
     /** Draws the toolbar as a fixed window at the top of the work area. */
     public static void draw(Actions actions, State state) {
+        draw(actions, state, null);
+    }
+
+    /** As {@link #draw(Actions, State)}, with {@code afterPlay} drawing more controls after Stop (F-071). */
+    public static void draw(Actions actions, State state, Runnable afterPlay) {
         ImGuiViewport viewport = ImGui.getMainViewport();
         float h = height();
         ImGui.setNextWindowPos(viewport.getWorkPosX(), viewport.getWorkPosY());
@@ -94,6 +99,9 @@ public final class Toolbar {
             float width = groupWidth(play);
             ImGui.sameLine(Math.max(ImGui.getCursorPosX() + 24f, (ImGui.getWindowWidth() - width) / 2f));
             group(play, actions);
+            if (afterPlay != null) {
+                afterPlay.run();
+            }
             String right = (state.task() == null ? "" : Icons.label(Icons.SPINNER, state.task()) + "     ")
                     + (state.game() == null ? "" : Icons.label(Icons.GAME, state.game()));
             if (!right.isEmpty()) {
