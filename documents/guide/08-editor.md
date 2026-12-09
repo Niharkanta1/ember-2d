@@ -1027,8 +1027,20 @@ made. Open it with **View › Build** or **Tasks › Build › *target*** (it do
 | Android release APK | `:demos:<game>:android:assembleRelease` | the `.apk` and `mapping.txt` |
 | Android bundle (AAB) | `:demos:<game>:android:bundleRelease` | the `.aab` and `mapping.txt` |
 
-Output goes to Task Output; **Cancel** there stops a build. The first desktop package of each target
-downloads a Java runtime (about 200 MB), so it takes a while.
+The panel shows the build's output under **Build output** as it runs (Task Output has the same lines);
+**Cancel build** there stops it. Each desktop package downloads a Java runtime (about 200 MB), so it takes a
+while.
+
+**Cleaning up after a build.** When a build ends (also a failed or cancelled one), the panel deletes what it
+left in the game's `build/` folders besides its result, and says how much (*Cleaned up 1.0 GB of build
+files.*). A desktop package otherwise leaves about 1 GB per game: the downloaded Java runtime, two unpacked
+copies of it, the trimmed runtime image, Construo's working folders and the release jar, next to a zip of
+about 50 MB. An Android build leaves its intermediates next to the APK or bundle.
+- A game made with New Game keeps its files in `releases/`, so its `build/` copies are deleted too.
+- A built-in demo keeps nothing elsewhere, so its zip, APK or bundle stays in `build/`.
+- **Tasks › Clean Build Files** runs Gradle's `clean` for the open game: every `build/` folder of its
+  modules, including those that Play and Android Play leave (40 to 120 MB each). The next Play then
+  compiles from scratch.
 
 **Checks, before you build.** They run again when you change target, after a task, and when Project
 Health or unsaved documents change (**Check again** forces it). A red check turns **Build** off; a yellow

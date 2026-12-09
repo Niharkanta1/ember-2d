@@ -1,6 +1,6 @@
 # F-066 — Editor Build and Release Manager
 
-- Status: Implemented 2026-12-09 (approved 2026-12-09, decisions 1A–6A; I-1381 done)
+- Status: Implemented 2026-12-09 (approved 2026-12-09, decisions 1A–6A; I-1381 done; amended 2026-12-09, see the end)
 - Phase: 7 (editor Phase H)
 - Module / package:
   - `tools/editor`: new package `dev.ember2d.editor.release` (targets, pre-flight checks, signing
@@ -279,3 +279,25 @@ through `ProcessBuilder` (skipped when `git` is not on the PATH).
   use disk space and are never deleted by the editor.
 - **Signing files elsewhere:** properties passed with `-P` on another command line are not seen; the
   check describes what the editor's own Gradle run will see.
+
+## Amendment 2026-12-09 (developer request: fixes and a clean workspace)
+Reported by the developer: a Windows x64 build of `demo-lighting` showed "the build failed or was
+cancelled" with no output to see, and the project folder had grown to 5 GB.
+- **False failure:** `GradleTaskRunner.isRunning()` turned false when the Gradle process ended, a moment
+  before the output thread recorded the exit code, and the panel read `null`. A task now counts as
+  running until its exit code is recorded (with a 2 s limit when a child process, such as an adb server,
+  keeps the output open). Test: `GradleTaskRunnerExitTest` (a real child process; fails on the old code).
+- **No output:** Task Output is a tab behind the Build panel in the default layout. The panel now shows
+  the build's own output under **Build output**, with **Cancel build**.
+- **Up-to-date builds:** when Gradle finds the package up to date it does not write it again, so no file
+  was newer than the build's start and nothing was kept. After a successful build with no newer file,
+  the files on disk are used.
+- **Cleanup after every build** (`BuildCleanup`, also after a failed or cancelled build): a desktop
+  package leaves about 1 GB per game (the downloaded JDK zip, two unpacked copies, the jlink runtime
+  image, Construo's working folders, the release jar) next to a zip of about 50 MB; an Android build
+  leaves its intermediates. These are deleted. The result stays in `build/` for a built-in demo; a New
+  Game game's result is copied into `releases/`, so its `build/` copy is deleted too. Only paths inside
+  `<game>/desktop/build` and `<game>/android/build` are deleted. Cost: each desktop package downloads
+  the JDK again (about 200 MB). The panel says how much it removed.
+- **Tasks › Clean Build Files:** Gradle `clean` for the open game's modules (also what Play leaves).
+

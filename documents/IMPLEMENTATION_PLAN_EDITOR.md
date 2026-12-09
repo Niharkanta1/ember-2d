@@ -468,7 +468,7 @@ visible and do not break ordinary game builds.
   music, code and data files), checks (missing, unplayable format, large sound effect, unused), a
   crossfade test with the runtime's fade, and Preview in Scene Settings › Music. No runtime change.
   Feature demo `demo-audio`. Guide: chapter 08 section 11f (awaits review).
-- **I-1374 (spec F-065 Draft, awaiting approval):** string tables grid, checks, Add Language, CSV
+- **I-1374 (deferred 2026-12-09; spec F-065 expanded and approved 1A–6A, no code):** string tables grid, checks, Add Language, CSV
   export/import with diff.
 
 **Gate:** editor-authored UI, input and localisation data behave the same in a desktop preview and
@@ -487,7 +487,7 @@ an Android build; unsupported widgets/settings are reported rather than silently
 - Provide a release checklist and artifact directory/history. Store/itch/GitHub upload, code
   signing/notarization, installers and automated release publishing require separate approval and
   platform-specific follow-up specs.
-- **I-1381 (spec F-066, approved 2026-12-09, done 2026-12-09):** Build panel over the F-020 tasks,
+- **I-1381 (spec F-066, approved 2026-12-09, done 2026-12-09; amended 2026-12-09 with build cleanup and fixes):** Build panel over the F-020 tasks,
   pre-flight checks (signing presence by key name only), `releases/<version>/<target>/` with
   `release.json` and SHA-256, R8 mapping kept, checklist, Verify and Reveal; built-in demos keep
   nothing. Guide: chapter 08 section 11g (awaits review).
