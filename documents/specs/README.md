@@ -78,8 +78,15 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-067 | Per-tile collision, occlusion and navigation shapes | 7 | `ember-core` (`tilemap`, `light`), `ember-box2d`, `tools/editor` | Implemented (approved 2026-12-07; runtime slices 2026-12-07, editor slice 2026-12-08; I-1356) |
 | F-072 | Level graphs: node-based level generation data (`*.graph.json`) and its evaluator (ADR-030) | 6 | `kit-procgen` (`graph`), `demo-level-graphs` | Implemented (approved 2026-12-09, decisions 1A–5A; I-1400 and I-1401 done 2026-12-09); guide 06 §8a awaits review |
 | F-073 | Level files and level state: export generated levels as Tiled maps, save and restore them in play (ADR-030 4A, 6A) | 6 | `kit-procgen` (`state`), `demo-level-saves` | Implemented (decisions 1A–7A; I-1410 and I-1411 done 2026-12-09); guide 06 §8b awaits review |
-| F-074 to F-078 | Map objects and rooms in the editor, Level Graph tab, bake and customise, room-based worlds, large worlds (ADR-030; planned, not written) | 6, 7 | `kit-procgen`, `tools/editor` | Planned |
-| F-079 to F-082 | Map worlds (Tiled `.world`, room transitions), progression (locks, keys, abilities), minimaps, editor World view (ADR-030 amendment 1, accepted 2026-12-09; not written) | 6, 7 | `ember-core` (`tilemap`), `kit-common`, `kit-procgen`, `kit-platformer`, `tools/editor` | Planned |
+| F-074 | Editor: map objects and room authoring (object tools, Room view, Room Set tab) | 7 | `tools/editor` (`map`, `levelgen`) | Ready (written 2026-12-09, decisions 1A–6A); awaits review |
+| F-075 | Editor: Level Graph tab and live preview (`StepInfo`, node canvas, Play this seed) | 7 | `tools/editor` (`levelgen`), `kit-procgen` | Ready (written 2026-12-09, decisions 1A–6A); awaits review |
+| F-076 | Editor: Bake to Map, Bake to Room, pinned edits (`*.level.json`) | 7 | `tools/editor` (`levelgen`), `kit-procgen` (`state`) | Ready (written 2026-12-09, decisions 1A–5A); awaits review |
+| F-077 | Room-based levels at run time: seamless `terrain`, `markers`, generated rooms, several tilesets | 6 | `kit-procgen`, `demo-room-terrain` | Ready (written 2026-12-09, decisions 1A–5A); awaits review |
+| F-078 | Large procedural worlds: `subgraph` regions, 256 x 256 measured, snapshot sizes | 6 | `kit-procgen`, `demo-overworld` | Ready (written 2026-12-09, decisions 1A–4A); awaits review |
+| F-079 | Map worlds: Tiled `.world` files, rooms, exits, doors, room transitions, visited rooms | 6 | `ember-core` (`tilemap`), `kit-common` (`world`), `demo-map-world` | Ready (written 2026-12-09, decisions 1A–6A); I-1470 in progress |
+| F-080 | Progression: locks, keys, abilities; `rooms_world` generated worlds; `LevelWorld` | 6 | `kit-procgen` (`world`, `state`), `kit-platformer`, `kit-common`, `demo-metroidvania-gen` | Ready (written 2026-12-09, decisions 1A–7A); awaits review |
+| F-081 | Minimaps: room-cell and tile styles, exploration saves, corner minimap and full map | 6 | `kit-common` (`minimap`), `kit-procgen`, `demo-minimap` | Ready (written 2026-12-09, decisions 1A–6A); awaits review |
+| F-082 | Editor: World view for `.world` files (arrange, exits and gating, checks, minimap preview) | 7 | `tools/editor` (`levelgen`) | Ready (written 2026-12-09, decisions 1A–5A); awaits review |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
 
