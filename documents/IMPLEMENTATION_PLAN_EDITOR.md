@@ -496,6 +496,44 @@ an Android build; unsupported widgets/settings are reported rather than silently
 existing Gradle tasks; the editor reports failure accurately, keeps required mapping files, and
 does not expose secrets.
 
+### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074 to F-076 not written, nothing started)
+
+The editor half of the level generation framework (gap analysis and decisions in ADR-030; run-time tasks F-072,
+F-073, F-077, F-078 in `IMPLEMENTATION_PLAN.md`). Rooms stay Tiled maps, generated levels are baked to ordinary
+Tiled maps, and every preview runs the game's own `kit-procgen` code, so the editor and the game give the same level
+for a seed. Built-in demos: editable, never saved. Package `dev.ember2d.editor.levelgen` (plus object tools in `map`).
+
+- **I-1420 Map objects (F-074, to be written):** object layers in the Map tab: add, select, move and resize points
+  and rectangles, class from the game's prefabs, properties typed by the component schema (F-049), object references,
+  undo, written through the lossless map document (round-trip gate unchanged). Lifts "placing and editing Tiled
+  objects stay in Tiled" (guide 08 §9) for points and rectangles; polygons, polylines and templates stay in Tiled.
+- **I-1421 Room authoring (F-074):** a Room view of a map: connector tool (rectangles on an edge with `side`), map
+  properties `tags`, `weight`, `min`, `max`, `difficulty`, `empty = floor`, the `chance` layer, the `markers` layer;
+  `Room.fromMap` problems in Problems; openings drawn on the canvas; a Room Set tab for `*.rooms.json` (rooms,
+  overrides, counts) with a stitched preview by the runtime stitchers; New Room from a template size.
+- **I-1430 Level Graph tab (F-075, to be written):** a node canvas for `*.graph.json` drawn by the editor like the
+  state-machine graph (ADR-030 decision 8A): palette of node types from the game's `StepRegistry`, drag to connect,
+  bypass, parameter forms from `StepInfo` (added to `kit-procgen`), the graph's declared parameters, undo, atomic save,
+  Problems from `LevelGraph.parse`; New Level Graph from templates (dungeon, cave, platformer rooms, overworld) and
+  Open as Graph for `*.gen.json` pipelines (`PipelineGraphs.convert`).
+- **I-1431 Graph preview (F-075):** the level drawn with the runtime map renderer for a seed (typed, New seed,
+  Again), attempts and the failing node with its reason, each node's own result on click (`NodeState`), node times,
+  parameter sliders; Play with this seed (the dev property passes graph ID, seed and parameters to the game).
+- **I-1440 Bake and customise (F-076, to be written):** Bake to Map (a TMX in the game's `maps/` that refers to its
+  TSX files, F-073's export, then `assetManifest`; it opens in a Map tab and in Tiled); Bake to Room (a graph whose
+  output has a `connectors` node becomes a room map for room sets: procedurally generated rooms); pinned edits
+  (`*.level.json`: graph, seed, parameters and the designer's changes in F-073's change format, applied after
+  generation, editable on the canvas) if ADR-030 decision 5A is approved.
+- **I-1441 World view (F-082, to be written; ADR-030 amendment 1, accepted 2026-12-09):** a tab for Tiled `.world` files: rooms
+  on a screen-cell grid drawn by the runtime map renderer, drag to move (snapped), New Room in an empty cell, exits
+  and `requires` gating drawn, the progression check's problems, a minimap preview with the game's own `minimap`
+  code; Open in Tiled.
+
+**Gate:** author a room set by hand and with Bake to Room, assemble a level in the Level Graph tab, preview it for
+several seeds, bake one to a map, edit it in the Map tab and in Tiled, and load the same level in the game (checksum
+and spawned objects equal to the preview). Guide chapter `08-editor.md` gains sections for map objects, rooms, level
+graphs and baking (developer review required).
+
 ## 6. Cross-cutting quality requirements
 
 - Editor failures are visible and actionable; malformed project content is not replaced with

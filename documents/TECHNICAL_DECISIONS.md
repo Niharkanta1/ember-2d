@@ -33,6 +33,7 @@ Full records for new or changed decisions are in `adr/`. Revision 2 changes come
 | D-027 | Standalone desktop editor workbench alongside in-game dev tools and existing authoring tools | Accepted | `adr/ADR-027-EDITOR-WORKBENCH.md` |
 | D-028 | UI layouts as versioned `*.ui.json` data built by `ember.ui.UiLayouts` (no reflection); `ember.ui` may use `ember.i18n` | Accepted (new) | `adr/ADR-028-UI-LAYOUT-DATA.md` |
 | D-029 | Ember2D is a 2D game engine; the editor lives in its own repository `ember2d-editor` (with its own engine copy); New Game games in `projects/`; semantic versioning and tagged releases per repository | Accepted (new) | `adr/ADR-029-ENGINE-AND-EDITOR-REPOSITORY.md` |
+| D-030 | One level generation framework on `kit-procgen`: level graphs (generation data, not scripting), rooms as Tiled maps, baked levels as Tiled maps, level state as recipe plus changes with an optional snapshot | Accepted (new, 2026-12-09; 1A–9A; amendment 1 for map worlds, progression and minimaps 10A–15A) | `adr/ADR-030-LEVEL-GENERATION-FRAMEWORK.md` |
 
 ## Change policy
 A decision change requires an ADR (`templates/ADR_TEMPLATE.md`) with context, alternatives, consequences, migration impact and approval before implementation.
