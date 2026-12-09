@@ -1,7 +1,7 @@
 # F-079 — Map worlds: Tiled `.world` files, rooms, exits and room transitions
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–6A below)
+- Status: Implemented 2026-12-09 (I-1470, I-1471, I-1472; written 2026-12-09 under the developer's standing approval
+  for Phase I: "go with best recommended options"; decisions 1A–6A below); guide 06 §8c awaits review
 - Phase: 6 (level generation framework, ADR-030 amendment 1, decisions 10A and 11A)
 - Module / package: `ember-core` package `dev.ember2d.tilemap` (`MapWorld`, `WorldRoom`, `WorldExit`) and one method in
   `dev.ember2d.collision` (`Collision.removeTileGrid`); `kit-common` new package `dev.ember2d.kit.common.world`
@@ -227,3 +227,25 @@ if (input.justPressed("up")) rooms.useDoor();
   `WorldProgress`; headless tests.
 - **I-1472** Feature demo `demo-map-world` (six rooms, doors, scroll and fade, save and continue, scripted walk),
   emulator run, guide section (chapter `06-procgen.md` "Map worlds"), wiki.
+
+## Implementation notes (I-1470 to I-1472, 2026-12-09)
+- `ember-core`: `MapWorld`, `WorldRoom`, `WorldExit`, `WorldDoor` in `dev.ember2d.tilemap`; `Collision.removeTileGrid`.
+  `MapWorldTest` (7) and `CollisionTest.aRemovedGridNoLongerBlocks`.
+- `kit-common` `dev.ember2d.kit.common.world`: `RoomRunner`, `RoomListener`, `RoomMaps`, `RoomTransition`,
+  `WorldProgress` as sketched, plus small additions found necessary: `RoomSpawner` (what spawns a room's objects;
+  the `EngineContext` constructor uses `MapSpawner`, the parts constructor spawns nothing unless one is set),
+  `camera(CameraRig, CameraFollow)` (bounds per room, the camera slide during scrolls; without a camera, scrolls
+  cut), `manageGroups(boolean)`, `collisionLayer(int)`, `doorAtPlayer()`, `doors()`, `spawned()`, `cover()` (the
+  fade's opacity, drawn by the game), `restore(WorldProgress)` and `loadedGroups()`. `RoomListener.roomLeft` also gets
+  the map, so the game can detach its renderer. `RoomRunnerTest` (11), `WorldProgressTest` (3).
+- Deviation: a door's arrival object (`to`) is checked when the door is used, not when the room with the door is
+  entered, because the target map may still be loading at that point. Unknown target rooms and unknown transition
+  names are still reported on entry.
+- Arrival point: the bottom centre of the named rectangle (a point object: the point). Without `to`, an object named
+  `arrive`, else the room's centre.
+- Edge exits use the player's `Transform` position (the feet in kit-platformer prefabs).
+- Demo `demo-map-world`: assets from `assets-src/demo-map-world/make_assets.py`; `WorldDataTest` (4: rooms, exits,
+  doors, wall gaps only at exits), `WalkTest` (the scripted walk headless, with save and continue), architecture (6).
+- Emulator (API 23, release, scripted walk, fresh boot): 6 of 6 rooms, 8 entries, each room change 0.09 to 0.68 ms,
+  longest frame after any change 19.1 ms (criterion 7 met). On an emulator that had run for a long time, ordinary
+  frames were about 31 ms and frames after a change reached 47 ms; recorded in the guide.

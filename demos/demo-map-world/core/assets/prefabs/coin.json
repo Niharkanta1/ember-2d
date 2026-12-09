@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.coin",
+   "origin": [
+    8,
+    8
+   ],
+   "z": 1
+  }
+ }
+}

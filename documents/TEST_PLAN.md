@@ -250,6 +250,16 @@
   the editor's `MapDocumentRoundTripTest` checks the stored export. Emulator (API 23, release): `adb shell am start
   ... --es script save`, then `--es script restore` (and `--ez changed true`) log the outcome and checksum, compared
   with the stored desktop values.
+- Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
+  exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
+  map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and
+  entities; edge scrolls keep the world position, pause game time, slide the camera and shift the old map's layers;
+  closed edges; doors fade to their arrival object; unknown door targets fail; neighbours load and farther rooms
+  unload; a loading room is entered when ready; progress and restore) and `WorldProgressTest`.
+- Map world demo (F-079, I-1472), `demos/demo-map-world`: `WorldDataTest` (six rooms, exits as drawn, door pair with
+  arrival objects, wall gaps only at exits), `WalkTest` (the scripted walk through all rooms headless with the real
+  runner and stored maps, groups at the end, save and continue). Emulator (API 23, release): `adb shell am start ...
+  --ez walk true` logs each entry, the change time and the longest frame after each change.
 
 ## Manual smoke test (per demo, on desktop and on an Android phone)
 1. Launch the packaged build (Construo zip / installed APK or AAB).

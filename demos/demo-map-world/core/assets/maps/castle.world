@@ -1,0 +1,48 @@
+{
+ "type": "world",
+ "onlyShowAdjacentMaps": false,
+ "maps": [
+  {
+   "fileName": "hall.tmx",
+   "x": 0,
+   "y": 0,
+   "width": 320,
+   "height": 192
+  },
+  {
+   "fileName": "gallery.tmx",
+   "x": 320,
+   "y": 0,
+   "width": 640,
+   "height": 192
+  },
+  {
+   "fileName": "tower.tmx",
+   "x": 960,
+   "y": 0,
+   "width": 320,
+   "height": 384
+  },
+  {
+   "fileName": "garden.tmx",
+   "x": 1280,
+   "y": 192,
+   "width": 320,
+   "height": 192
+  },
+  {
+   "fileName": "crypt.tmx",
+   "x": 0,
+   "y": 480,
+   "width": 320,
+   "height": 192
+  },
+  {
+   "fileName": "vault.tmx",
+   "x": 320,
+   "y": 480,
+   "width": 320,
+   "height": 192
+  }
+ ]
+}

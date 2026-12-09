@@ -1,0 +1,126 @@
+{
+ "version": 1,
+ "contexts": {
+  "gameplay": {
+   "actions": {
+    "jump": [
+     "SPACE",
+     "Z",
+     "PAD_A"
+    ],
+    "door": [
+     "UP",
+     "W",
+     "PAD_UP",
+     "PAD_Y"
+    ],
+    "save": [
+     "F5",
+     "PAD_START"
+    ],
+    "new": [
+     "N",
+     "PAD_X"
+    ],
+    "quit": [
+     "ESCAPE",
+     "BACK",
+     "PAD_BACK"
+    ]
+   },
+   "axes": {
+    "move": {
+     "left": [
+      "LEFT",
+      "A",
+      "PAD_LEFT",
+      "PAD_LSTICK_LEFT"
+     ],
+     "right": [
+      "RIGHT",
+      "D",
+      "PAD_RIGHT",
+      "PAD_LSTICK_RIGHT"
+     ],
+     "up": [
+      "UP",
+      "W",
+      "PAD_UP",
+      "PAD_LSTICK_UP"
+     ],
+     "down": [
+      "DOWN",
+      "S",
+      "PAD_DOWN",
+      "PAD_LSTICK_DOWN"
+     ]
+    }
+   }
+  },
+  "ui": {
+   "actions": {
+    "ui_back": [
+     "ESCAPE",
+     "BACK",
+     "PAD_B"
+    ],
+    "ui_confirm": [
+     "ENTER",
+     "PAD_A"
+    ]
+   },
+   "axes": {
+    "ui_nav": {
+     "left": [
+      "LEFT",
+      "PAD_LEFT"
+     ],
+     "right": [
+      "RIGHT",
+      "PAD_RIGHT"
+     ],
+     "up": [
+      "UP",
+      "PAD_UP"
+     ],
+     "down": [
+      "DOWN",
+      "PAD_DOWN"
+     ]
+    }
+   }
+  }
+ },
+ "touchControls": {
+  "opacity": 0.35,
+  "joystick": {
+   "axis": "move",
+   "mode": "floating",
+   "radius": 56,
+   "deadZone": 0.2
+  },
+  "buttons": [
+   {
+    "action": "jump",
+    "label": "A",
+    "x": 80,
+    "y": 80,
+    "radius": 44
+   },
+   {
+    "action": "door",
+    "label": "^",
+    "x": 176,
+    "y": 64,
+    "radius": 34
+   },
+   {
+    "action": "save",
+    "label": "S",
+    "x": 48,
+    "y": -48,
+    "radius": 24
+   }
+  ]
+ }
+}

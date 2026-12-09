@@ -248,6 +248,79 @@ relative), so the file opens in Tiled and the editor's Map tab. Its map properti
 In the demo, desktop dev runs have **Export TMX**, which writes `levels/dungeon_<seed>.tmx` next to the demo's maps
 (`assets/levels/dungeon_7F3A21C9.tmx` is one).
 
+## 8c. Map worlds
+Not every world is generated. A **map world** is a set of hand-made room maps placed side by side in Tiled's World
+view (a `.world` file). The example is the **map world demo**, `demos/demo-map-world`: `gradlew
+:demos:demo-map-world:desktop:run`. Run with the arrow keys and jump with Space. Walking off an open edge scrolls into
+the next room. Up in front of a door fades to the other door. **F5** saves, and the next start continues there. **N**
+starts a new game. On phones: the joystick, **A** to jump, **^** for doors, **S** to save.
+
+Six rooms of two sizes, in `assets/maps/castle.world`:
+
+| Room | Size (tiles) | Exits |
+| --- | --- | --- |
+| hall | 20 x 12 | gallery (right), door to the crypt |
+| gallery | 40 x 12 | hall, tower; the camera follows inside it |
+| tower | 20 x 24 | gallery (upper half), garden (lower half) |
+| garden | 20 x 12 | tower only (a dead end) |
+| crypt | 20 x 12 | vault, door to the hall |
+| vault | 20 x 12 | crypt only (a dead end) |
+
+**Reading the world** (`ember-core`, `dev.ember2d.tilemap`). `MapWorld.load(assets, "world.castle", ppu)` reads the
+`.world` file as a `json` asset. Each map it names must be in the manifest. Every room has a name (its file name), a
+map asset ID, a size, and a place in world units, with y up. Two rooms whose edges touch are neighbours. Each touching
+stretch of edge is a `WorldExit` on both rooms, so the world has no extra data for exits. Use `world.exitAt(room, side,
+along)` to look one up. A gap in a room's outer wall should only be where an exit is; the demo's `WorldDataTest`
+checks this for every room. **Doors** are objects with an `exit` property (the target room). `to` names the object
+in the target room where the player arrives (its bottom centre). `transition` is `fade` (the default), `scroll` or
+`cut`. Put doors on a layer with `spawn = false` so they are not spawned. `MapWorld.builder(ppu)` makes worlds in
+code.
+
+**Playing the world** (`kit-common`, `dev.ember2d.kit.common.world`). One scene plays every room through a
+`RoomRunner`:
+
+```java
+MapWorld map = MapWorld.load(context.assets(), "world.castle", r.pixelsPerUnit());
+rooms = new RoomRunner(context, world, collision, map, hero, new RoomListener() {
+    public void roomEntered(WorldRoom room, TileMap tiles) {        // draw the new room
+        renderers.put(tiles, new TileMapRenderer(tiles, r, context.time()).attachTo(sprites));
+    }
+    public void roomLeft(WorldRoom room, TileMap tiles) {           // stop drawing the old one
+        sprites.removeLayerContent(renderers.remove(tiles));
+    }
+}).camera(r.camera(), follow);
+rooms.enter("hall", 2f, 1f);
+// every frame, also while paused:
+rooms.update(context.time().unscaledDelta());
+if (input.justPressed("door")) rooms.useDoor();
+```
+
+- Each room keeps **its own coordinates**: (0, 0) is its bottom-left corner. Entering a room builds its map, adds
+  its collision grid (the old grid is removed with `Collision.removeTileGrid`) and spawns its objects with
+  `MapSpawner`. It sets the camera bounds to the room and moves the player, an entity your game made once.
+- When the player's position crosses an edge with a neighbour, the runner **scrolls**. Game time pauses while the
+  camera slides from the old view to the new one (0.4 s, `scrollSeconds`), and the old map is drawn beside the new
+  one. The player keeps their world position and velocity. A **door fades**: `cover()` goes from 0 to 1 and back over
+  0.3 s each way (`fadeSeconds`). Draw a black full-screen image with that opacity; the demo uses a Scene2D `Image`.
+- Entities spawned from a room are destroyed when you leave it, so enemies reset. Tag an entity `persistent` to keep
+  it.
+- **Asset groups:** give every room map its own group, named by its asset ID (`"group": "room.hall"`). The runner
+  then starts loading the neighbours and door targets after each entry, and unloads rooms two steps away.
+  `manageGroups(false)` turns this off when all maps share one group. `maps(RoomMaps)` supplies maps built in code.
+- **Saving:** `rooms.progress()` is a `WorldProgress`: the rooms visited, in order, plus the current room and
+  position. Save it with `WorldProgress.CODEC`. To continue, call `rooms.restore(saved)` and then
+  `rooms.enter(saved.room(), saved.x(), saved.y())`.
+
+The demo has a **scripted walk** through all six rooms that moves the hero by script, not by physics:
+`-Ddemo.mapworld.walk=true` on desktop, or
+`adb shell am start -n dev.ember2d.demo.mapworld/.android.AndroidLauncher --ez walk true`. The headless
+`WalkTest` runs the same walk.
+
+Measured on the API 23 emulator (release build, scripted walk, fresh boot): the world file read in under 1 ms, and
+each room change in 0.09 to 0.68 ms. The longest frame in the three frames after any room change was 19.1 ms. On an
+emulator that had run for a long time, ordinary frames took about 31 ms and frames after a change up to 47 ms, so
+measure on a fresh start.
+
 ## 9. Measured
 Generation over consecutive seeds, every attempt counted:
 
@@ -270,7 +343,8 @@ Building the map takes under 0.4 ms. The town needs about five attempts (contrad
 spread over frames it is fine for a loading screen.
 
 ## 10. Limits
-- No streamed or infinite worlds; orthogonal maps only.
+- No streamed or infinite worlds; orthogonal maps only. Map worlds (8c) reject Tiled's `patterns`. Rooms keep no
+  state while you are away; save what matters with `WorldFlags`.
 - The dev tools cannot write files: TMX export is text (`toTmx()`, or `LevelExport` with the project's tilesets);
   the level saves demo shows an Export TMX button in desktop dev runs.
 - The procgen and level graphs demos are viewers: playability is checked by the reachabilities. The level saves demo

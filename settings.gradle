@@ -150,3 +150,8 @@ include 'demos:demo-level-graphs:android'
 include 'demos:demo-level-saves:core'
 include 'demos:demo-level-saves:desktop'
 include 'demos:demo-level-saves:android'
+
+// demo-map-world (F-079, I-1472)
+include 'demos:demo-map-world:core'
+include 'demos:demo-map-world:desktop'
+include 'demos:demo-map-world:android'

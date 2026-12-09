@@ -1,0 +1,15 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "tex.hero", "path": "gfx/hero.png", "type": "texture", "group": "global"},
+  {"id": "tex.coin", "path": "gfx/coin.png", "type": "texture", "group": "global"},
+  {"id": "hero", "path": "prefabs/hero.json", "type": "prefab", "group": "global"},
+  {"id": "coin", "path": "prefabs/coin.json", "type": "prefab", "group": "global"},
+  {"id": "world.castle", "path": "maps/castle.world", "type": "json", "group": "global"},
+  {"id": "room.hall", "path": "maps/hall.tmx", "type": "map", "group": "room.hall"},
+  {"id": "room.gallery", "path": "maps/gallery.tmx", "type": "map", "group": "room.gallery"},
+  {"id": "room.tower", "path": "maps/tower.tmx", "type": "map", "group": "room.tower"},
+  {"id": "room.garden", "path": "maps/garden.tmx", "type": "map", "group": "room.garden"},
+  {"id": "room.crypt", "path": "maps/crypt.tmx", "type": "map", "group": "room.crypt"},
+  {"id": "room.vault", "path": "maps/vault.tmx", "type": "map", "group": "room.vault"}
+] }
