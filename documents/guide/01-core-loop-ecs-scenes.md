@@ -88,6 +88,17 @@ ctx.scenes().pop();                       // back to the scene below
 - Only the top scene runs. A scene below keeps its world; its systems, timers and `update` stop, but its event handlers still receive events.
 - `pop()` that would leave no scene throws; use `replace`.
 
+**Scene files.** A scene class can show any scene file made in the editor when it takes the file's
+ID in its constructor (see the editor guide, §6a). Tell the engine which class that is, and the
+editor's **Play This Scene** can start a dev run at any file:
+```java
+config.firstScene = () -> new LevelScene("scene.town");
+config.sceneForFile = LevelScene::new;   // dev runs only: started with -Dember.playScene=<scene ID>
+```
+`sceneForFile` is optional (null by default). It is only used in dev mode when the system property
+`ember.playScene` is set; if the ID is not in the manifest or the function returns null, the game logs
+why and starts at `firstScene`.
+
 ## 4. Entities, components and systems
 ### Entities and components
 An entity is an `int` handle. Components are plain Java objects with public fields, one of each type per entity.

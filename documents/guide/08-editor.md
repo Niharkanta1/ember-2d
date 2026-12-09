@@ -193,6 +193,69 @@ problem, with file, entity and field, and nothing is spawned.
 `SceneLoader` in its `MainScene` when the manifest contains `scene.main`. Until then it shows its
 title.
 
+## 6a. Several scenes per game
+A game can have any number of scene files: a title screen, a town, every level. Each file in
+`core/assets/scenes/` gets its own manifest ID from its path (F-070):
+
+| File | Manifest ID |
+| --- | --- |
+| `scenes/main.scene.json` | `scene.main` |
+| `scenes/town.scene.json` | `scene.town` |
+| `scenes/levels/forest.scene.json` | `scene.levels.forest` |
+
+The editor shows one scene at a time. The **Scene** panel's header has the list and the commands:
+
+```text
+ECS World: demo-scenes
+[scene.forest ▼]  New...  Duplicate...  Rename...  Delete
+```
+
+- **Open another scene:** pick it in the list, or use **File › Open Scene**, or double-click a
+  scene file in the Assets panel (**Open in World**). If the open scene has unsaved changes, the
+  editor asks first: **Save and Switch**, **Discard and Switch** or **Cancel**. Each scene starts
+  with a fresh undo history.
+- **New Scene…** (File menu or **New...**): type a name such as `forest` or `levels/forest`
+  (lower-case letters, digits, `-` and `_`; `/` makes folders). The dialog shows the file and the ID
+  before you create it. **Empty** starts with no entities but keeps the open scene's Scene Settings
+  (map, camera, music), so a level in the same map starts out set; **Copy of …** copies everything.
+  The editor writes the file, updates the asset manifest and opens the new scene. Save or discard
+  your edits first: the new scene opens in place of the current one.
+- **Duplicate…** is New Scene with **Copy of …**, under a suggested name like `town-copy`.
+- **Rename…** moves the file (and its ID) and updates the manifest. The scene stays open with its
+  undo history.
+- **Delete** moves the file to the Recycle Bin, updates the manifest and opens another scene.
+- **A list entry marked `(not in manifest)`** is a file the manifest does not list yet; the game
+  cannot load it until **Tasks › Update Asset Manifest** has run (New and Rename do this for you).
+
+**The editor never changes your Java code.** Your game decides which scene comes next, usually
+with the ID as a string:
+
+```java
+context().scenes().replace(new LevelScene("scene.levels.forest"), Transition.fade(0.3f));
+```
+
+After **Rename** or **Delete**, Problems lists every line in `core/src` that still has the old ID
+in quotes, for example:
+
+```text
+Scene: core/src/main/java/com/example/TownScene.java:42 still names "scene.forest" (now "scene.woods"); fix the code by hand.
+```
+
+IDs built at run time (`"scene." + name`) are not found; search for those yourself. Problems also
+warns when two files give the same ID (`scenes/a/b.scene.json` and `scenes/a.b.scene.json`).
+
+**When you open a game,** the editor opens the scene you had open last time, else `scene.main`,
+else the first scene file, else a new unsaved `main`.
+
+**Built-in demos:** every scene opens and can be edited, but nothing is saved, so New, Duplicate,
+Rename and Delete are off.
+
+**One scene class, many files.** A game does not need a Java class per scene file. The blank
+template's `MainScene` takes the scene ID in its constructor, so `new MainScene("scene.town")` shows
+`scenes/town.scene.json`. `demo-scenes` does the same with `AreaScene`: three files (town, forest,
+cave), each with an `Area` entity (title and ground colour) and `Door` entities whose `target` names
+the next scene file; walking into a door replaces the scene with a fade.
+
 ## 7. Scene Settings: map, camera, music, lighting
 Scene Settings is a section of the Scene panel. Its fields:
 - **Map**: the game's `map` IDs from its manifest. With a map selected you also see:
@@ -1042,6 +1105,7 @@ renamed only within their folder.
 | Action | Shortcut | What happens |
 | --- | --- | --- |
 | Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
+| Scene › Play This Scene, or **Play This Scene** | `Ctrl+F5` | As Play, but the game starts at the open scene file instead of its first scene |
 | Scene › Stop, or **Stop** | `Shift+F5` | Ends the game |
 | Save while playing | `Ctrl+S` | The running game reloads the file and restarts its current scene |
 
@@ -1068,6 +1132,17 @@ manifest …* or *Stopped (exit code N)*.
   unsaved scene edits from a temporary copy of its assets*. Saving does nothing in a demo, so to see
   a later edit, stop the game and press F5 again. The copy is replaced on the next Play and deleted when the editor
   exits. Only the open scene's edits are played, not those in other demo tabs (maps, materials).
+- **Play This Scene** needs one line in your game's config, which the blank template already has:
+  ```java
+  config.sceneForFile = MainScene::new;   // which Scene class shows a scene file, by its ID
+  ```
+  The editor passes the open scene's ID to the dev run (the system property `ember.playScene`), and
+  the game starts with `config.sceneForFile.apply(id)`. Task Output says *Playing my-game from
+  scene.town*, and the game's log says *Starting at scene.town (ember.playScene)*. For a game whose
+  code never sets `sceneForFile` the command is greyed out (hover it for the reason). If the ID is
+  not in the manifest or the function returns null, the game logs why and starts at its first
+  scene. Release builds ignore the property. On a demo, Play This Scene also plays your unsaved
+  edits from the temporary copy.
 - Closing the game window or exiting the editor also ends the game.
 - The game runs in its own window; a preview inside the editor comes later.
 
@@ -1182,6 +1257,7 @@ editor) does not open: Problems shows why, and the file is left untouched.
 | `R` `P` `E` `V`, `Enter`, `Esc`, `Delete` | Map tab in Tile Shapes mode: rectangle, polygon, ellipse, select/move; close a polygon; drop it; delete the shape |
 | `Ctrl` while dragging | Scene View: snap to the grid |
 | `F5` | Play |
+| `Ctrl+F5` | Play This Scene |
 | `Shift+F5` | Stop |
 | `F6` | Pause or resume the linked game |
 | `F7` | Step one frame (paused) |

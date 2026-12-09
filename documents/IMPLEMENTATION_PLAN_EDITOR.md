@@ -298,6 +298,12 @@ invalid metadata or a failed Gradle task.
   pan/zoom, frame/bounds/grid/marker overlays, click to select, drag to move (one undo step, `Ctrl`
   snaps); assets through the new public `FolderAssets`; resolution from the game's sources, editable
   and remembered per game.
+- **I-1347 (done 2026-12-09; F-070, decisions 1A–6A):** multiple scene files per game — a Scene
+  combo in the Scene panel and File › Open Scene (save/discard/cancel before switching),
+  New/Duplicate/Rename/Delete Scene (Recycle Bin; code references listed in Problems, never edited),
+  same-ID clashes in Problems, last scene per game in the workspace file, Assets › Open in World,
+  `EditorMain --scene <id>`; Play This Scene (`Ctrl+F5`) via `EngineConfig.sceneForFile` and the dev
+  property `ember.playScene`; new feature demo `demo-scenes`; editor guide §6a.
 - **I-1346 (done 2026-12-07; F-051):** editor–game link — Play opens a loopback listener with a
   random token and passes `EMBER_EDITOR_LINK`; the dev tools connect back and run the editor's
   commands at the start of each frame. Pause/Resume (`F6`), Step (`F7`), time scale (0.1–4×); World ›
