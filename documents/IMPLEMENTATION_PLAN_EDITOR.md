@@ -304,6 +304,12 @@ invalid metadata or a failed Gradle task.
   same-ID clashes in Problems, last scene per game in the workspace file, Assets › Open in World,
   `EditorMain --scene <id>`; Play This Scene (`Ctrl+F5`) via `EngineConfig.sceneForFile` and the dev
   property `ember.playScene`; new feature demo `demo-scenes`; editor guide §6a.
+- **I-1348 (spec F-071, approved 2026-12-09, done 2026-12-09):** play targets — the game docked in a
+  Game panel (frames streamed by the dev tools over `EMBER_EDITOR_VIEW`, input forwarded, the game
+  resized to the panel, Pop out / Dock, Docked/Window toggle remembered in `play.json`); Play on
+  Emulator and Play on Phone (start an AVD, boot wait, `installDebug` with `ANDROID_SERIAL`, launch,
+  logcat in Task Output, Stop force-stops the app). `EditorMain --play-docked`. Guide: chapter 08
+  section 14 (awaits review).
 - **I-1346 (done 2026-12-07; F-051):** editor–game link — Play opens a loopback listener with a
   random token and passes `EMBER_EDITOR_LINK`; the dev tools connect back and run the editor's
   commands at the start of each frame. Pause/Resume (`F6`), Step (`F7`), time scale (0.1–4×); World ›
@@ -481,9 +487,10 @@ an Android build; unsupported widgets/settings are reported rather than silently
 - Provide a release checklist and artifact directory/history. Store/itch/GitHub upload, code
   signing/notarization, installers and automated release publishing require separate approval and
   platform-specific follow-up specs.
-- **I-1381 (spec F-066 Draft, awaiting approval):** Build panel over the F-020 tasks, pre-flight
-  checks (signing presence by key name only), `releases/<version>/<target>/` with `release.json`
-  and SHA-256, R8 mapping kept, checklist.
+- **I-1381 (spec F-066, approved 2026-12-09, done 2026-12-09):** Build panel over the F-020 tasks,
+  pre-flight checks (signing presence by key name only), `releases/<version>/<target>/` with
+  `release.json` and SHA-256, R8 mapping kept, checklist, Verify and Reveal; built-in demos keep
+  nothing. Guide: chapter 08 section 11g (awaits review).
 
 **Gate:** produce and verify a local desktop package and Android release artifact using the
 existing Gradle tasks; the editor reports failure accurately, keeps required mapping files, and

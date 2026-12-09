@@ -1012,6 +1012,70 @@ editor at a time.
 gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-audio --audio --select music.calm"
 ```
 
+## 11g. Building and releasing
+The **Build** panel runs the same Gradle tasks as the command line (chapter 03, *Android release*, and
+chapter 06, *Project and asset tools*), checks what usually goes wrong first, and keeps what a build
+made. Open it with **View › Build** or **Tasks › Build › *target*** (it docks beside Task Output).
+
+**Targets:**
+
+| Target | Runs | Makes |
+| --- | --- | --- |
+| Tests | `:demos:<game>:core:test` | nothing kept |
+| Windows x64, Linux x64, macOS x64, macOS Apple Silicon | `:demos:<game>:desktop:packageWinX64` (`LinuxX64`, `MacX64`, `MacM1`) | `desktop/build/construo/dist/<name>-<target>.zip` |
+| Android debug APK | `:demos:<game>:android:assembleDebug` | the `.apk` |
+| Android release APK | `:demos:<game>:android:assembleRelease` | the `.apk` and `mapping.txt` |
+| Android bundle (AAB) | `:demos:<game>:android:bundleRelease` | the `.aab` and `mapping.txt` |
+
+Output goes to Task Output; **Cancel** there stops a build. The first desktop package of each target
+downloads a Java runtime (about 200 MB), so it takes a while.
+
+**Checks, before you build.** They run again when you change target, after a task, and when Project
+Health or unsaved documents change (**Check again** forces it). A red check turns **Build** off; a yellow
+one only warns.
+- **Module:** the game has the module the target needs (`desktop/` or `android/`).
+- **Version:** the one version in the root `build.gradle`, with its Android version code
+  (MAJOR×10000 + MINOR×100 + PATCH). A version the code rule cannot read is red; `-SNAPSHOT` on a
+  release target is yellow.
+- **Signing** (Android release targets): which of `ember.signing.storeFile`, `storePassword`,
+  `keyAlias` and `keyPassword` are set, from the same places Gradle reads (`ORG_GRADLE_PROJECT_…`
+  environment variables, `~/.gradle/gradle.properties`, the project's `gradle.properties`). None set is
+  yellow: the build is signed with the debug key, fine for testing but not for Google Play. Some set is
+  yellow and names the missing ones. A store file that does not exist is red. **The editor never shows or
+  keeps the values**; it checks only that each key is set and that the store file exists.
+- **Prerequisites** and **Android SDK:** as in Project Health (Java, the Gradle wrapper, the SDK for
+  Android targets).
+- **Project Health:** any problem there is red; fix it first.
+- **Unsaved:** documents with unsaved changes are yellow; the build uses the files on disk.
+- **Commit:** uncommitted changes to tracked files are yellow; the release records the commit either way.
+
+**What is kept.** When the build succeeds, the panel finds the files it made (only files newer than the
+build's start):
+- **A game made with New Game** keeps a copy in `demos/<game>/releases/<version>/<target>/`, for example
+  `releases/0.1.0/android-bundle/`, with a `release.json`: version, version code, target, time, commit
+  (and whether there were uncommitted changes), each file's SHA-256 and the checklist. A second build of
+  the same version and target goes to `android-bundle-2`, then `-3`; nothing is overwritten or deleted.
+  The root `.gitignore` ignores `demos/*/releases/`.
+- **A built-in demo** keeps nothing: the panel lists the files where the build left them (in the
+  module's `build/` folder) with their size and SHA-256, and **Reveal** shows them.
+
+**Releases** (right half, New Game games only): every kept release, newest first, with its commit (`*`
+for uncommitted changes) and how much of its checklist is ticked. Select one to see its files, then:
+- **Reveal** shows the folder in the file manager;
+- **Verify checksums** hashes the files again and names any that changed or are missing;
+- **Checklist**: the manual checks for that target (for example "Starts and shows the first scene", "Back
+  button and pause/resume (home, then return) work", "Signed with the upload key (for Google Play)"). Ticks are saved in `release.json` at once.
+
+A failed or cancelled build keeps nothing and says so in Problems; so does a successful task that left
+no new file.
+
+**Screenshot runs:** `--build <target>` opens the panel on a target (`test`, `win-x64`, `linux-x64`,
+`mac-x64`, `mac-m1`, `android-debug-apk`, `android-release-apk` or `android-bundle`) and writes
+`build.png`. It does not start a build:
+```
+gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-audio --build android-bundle"
+```
+
 ## 12. Prefabs
 A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
 02). Its ID is its path under `prefabs/` without `.json`, so `prefabs/enemies/slime.json` is
@@ -1151,11 +1215,13 @@ a copy fails, the import stops there; the files copied before it stay and are li
 | **Update Manifest** | `assetManifest` for the game |
 | **Make Clips...** | `makeClips` (the same dialog as in §11) |
 | **Tiled Types** | The game's `tiledTypes` task. Off when `core/build.gradle` has no such task |
+| **Build › *target*** | Opens the Build panel on that target (section 11g) |
 
 Each item is off while a task or the game runs; hover it to see why. Output goes to Task Output, and
 the Assets tab reads the folder again when the task ends.
 
-**Built-in demos:** browse and preview only. Import, Update Manifest and the Tasks menu are off.
+**Built-in demos:** browse and preview only. Import, Update Manifest, Make Clips and Tiled Types are
+off; Tasks › Build works but keeps no release (section 11g).
 
 **Atlases.** The editor does not pack atlases. Make them in Aseprite or TexturePacker, or with
 `makeClips` (chapter 06).
@@ -1226,14 +1292,15 @@ renamed only within their folder.
 | --- | --- | --- |
 | Scene › Play, or **Play** | `F5` | Saves the scene if it has unsaved changes (and, the first time, waits for the manifest update), then starts the game's dev launcher |
 | Scene › Play This Scene, or **Play This Scene** | `Ctrl+F5` | As Play, but the game starts at the open scene file instead of its first scene |
-| Scene › Stop, or **Stop** | `Shift+F5` | Ends the game |
+| Scene › Play on Emulator / Play on Phone, or **Emulator** / **Phone** | | Builds, installs and starts the game on an Android device (below) |
+| Scene › Stop, or **Stop** | `Shift+F5` | Ends the game (on a device: closes the app) |
 | Save while playing | `Ctrl+S` | The running game reloads the file and restarts its current scene |
 
 The line beside Play shows *Playing … – saving reloads the scene*, *Saved; updating the asset
 manifest …* or *Stopped (exit code N)*.
 
 **Live reload in a session:**
-1. Press F5. The game window opens with your scene.
+1. Press F5. The game opens with your scene (in the Game panel when docked).
 2. Move an entity in the Inspector and press `Ctrl+S`. The game shows it in its new place.
 
    Task Output logs:
@@ -1264,7 +1331,72 @@ manifest …* or *Stopped (exit code N)*.
   scene. Release builds ignore the property. On a demo, Play This Scene also plays your unsaved
   edits from the temporary copy.
 - Closing the game window or exiting the editor also ends the game.
-- The game runs in its own window; a preview inside the editor comes later.
+
+### Docked or in its own window
+The button after Stop in the toolbar says **Docked** or **Window**; click it to switch. The editor
+remembers the choice.
+- **Docked** (the default): Play opens the **Game** panel beside the Scene View, and the game runs
+  inside it. The game is still its own program; its window is hidden, and each frame is copied into
+  the panel. A crash in the game cannot take the editor down.
+- **Window**: the game opens its own window.
+
+**In the Game panel:**
+- Click the picture to give the panel focus. Then keys, typed text, mouse buttons and the wheel go
+  to the game, as if it had its own window. Only **Shift+F5** stays the editor's (Stop); the
+  editor's other shortcuts wait until another panel has focus. The toolbar line says *Keys go to the
+  game; Shift+F5 stops it*.
+- The game is resized to the panel. Drag a dock splitter or resize the editor, and the game gets a
+  normal resize, as for a window.
+- **Fit** scales the picture to the panel (with bars when the shapes differ); **1:1** draws it at
+  its own size.
+- The toolbar line shows the game's size and the frames per second the panel receives.
+- **Pop out** shows the game's own window and stops the copying; **Dock** brings it back. Neither
+  restarts the game.
+- The F1 dev tools are drawn into the same frames, so they work docked.
+- Game pads still go straight to the game (they are not window input). Touch controls answer to the
+  mouse, as in the game's own window.
+
+**When there is no picture:** the panel says *Waiting for the game's first frame...* while Gradle
+builds and the game starts. After 10 s without a frame it says so and offers **Pop out**. A game
+that ended or lost the connection shows its last frame greyed with *Disconnected*.
+
+Copying frames costs the game a little time (about 1-3 ms a frame at 1280x720, at most 60 a
+second). A heavy game may run slower docked; Pop out runs it at full speed.
+
+### Play on an emulator or a phone
+After Docked/Window the toolbar has **Emulator** and **Phone**. Each is a button with an arrow; the
+Scene menu has the same lists under **Play on Emulator** and **Play on Phone**.
+- The arrow lists what adb sees: running emulators and the AVDs you can start (from
+  `emulator -list-avds`); phones over USB or Wi-Fi by model. A phone that has not accepted USB
+  debugging shows *unauthorized: accept the USB debugging prompt on the phone*, greyed.
+- The button plays on the last emulator or phone you picked for this game; with none yet it opens
+  the list.
+- Both are greyed (hover for why) when the game has no `android/` launcher, no Android SDK is found
+  (`local.properties sdk.dir`, `ANDROID_SDK_ROOT`, `ANDROID_HOME`, the usual Android Studio folder
+  or the PATH), or a task or a game is running.
+
+**What happens** (Task Output shows each step, the toolbar shows where it is):
+1. For an AVD that is not running, the editor starts it (*Starting the emulator ember-api23...*)
+   and waits for it to finish booting, at most 4 minutes. A cold boot can take a few minutes.
+2. It runs `:demos:<game>:android:installDebug` for that one device (`ANDROID_SERIAL`).
+3. It launches the app (*Launched dev.ember2d.demo.input on emulator-5554.*).
+4. The app's log (`adb logcat` for its process) streams into Task Output until the app ends.
+
+**Stop** (`Shift+F5`) cancels the step under way, or closes the app on the device. An emulator the
+editor started keeps running, so the next Play on it is quick; close it yourself.
+
+**Saving:** a game made with New Game saves its scene first, as desktop Play does. A built-in demo
+installs as it is on disk: your unsaved demo edits are not sent to a device, and Task Output says so
+(desktop Play shows them).
+
+**Not on devices:** hot reload, the Live tab, pause and step, and the F1 tools. Android builds have
+no dev tools.
+
+**Screenshot runs:** `--play-docked` plays the game docked and takes the picture once the Game
+panel has received frames:
+```
+gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-audio --play-docked"
+```
 
 ## 15. The running game: pause, step and live values
 When Play starts the game, the game's dev tools connect back to the editor. The connection is local
@@ -1378,11 +1510,13 @@ editor) does not open: Problems shows why, and the file is left untouched.
 | `Ctrl` while dragging | Scene View: snap to the grid |
 | `F5` | Play |
 | `Ctrl+F5` | Play This Scene |
-| `Shift+F5` | Stop |
+| `Shift+F5` | Stop (also while the Game panel has the keyboard) |
 | `F6` | Pause or resume the linked game |
 | `F7` | Step one frame (paused) |
 | `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | UI scale up, down, back to 100 % |
 | `F1` (in the game) | In-game dev tools |
+
+While the Game panel has focus, every key goes to the docked game; only `Shift+F5` stays the editor's.
 
 Exiting the editor with unsaved changes always asks you to save, discard or cancel. This applies to
 File › Exit, the window's close button and `Alt+F4`.

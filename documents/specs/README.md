@@ -70,10 +70,11 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-063 | Editor input bindings and touch controls | 7 | `tools/editor`, `ember-core` (`ember.input`) | Implemented (approved 2026-12-09; I-1372 done 2026-12-09) |
 | F-064 | Editor audio panel | 7 | `tools/editor` | Implemented 2026-12-09 (I-1373) |
 | F-065 | Editor localisation tables | 7 | `tools/editor` | Draft (awaiting approval; I-1374) |
-| F-066 | Editor build and release manager | 7 | `tools/editor` | Draft (awaiting approval; I-1381) |
+| F-066 | Editor build and release manager | 7 | `tools/editor` | Implemented 2026-12-09 (I-1381) |
 | F-068 | Editor look and feel (fonts, icons, dark and light themes, UI scale, toolbar, layout memory) | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1311 done 2026-12-08) |
 | F-069 | Editor logging (session log files, error capture, keep running after a drawing error) | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1312 done 2026-12-08) |
 | F-070 | Editor multiple scenes per game (scene list, new/rename/duplicate/delete, Play This Scene) | 7 | `tools/editor`, `ember-core` (`ember.app`), `tools/new-game` | Implemented (approved 2026-12-09; I-1347 done 2026-12-09) |
+| F-071 | Editor play targets: docked game view, emulator and phone | 7 | `tools/editor`, `ember-devtools` | Implemented 2026-12-09 (I-1348) |
 | F-067 | Per-tile collision, occlusion and navigation shapes | 7 | `ember-core` (`tilemap`, `light`), `ember-box2d`, `tools/editor` | Implemented (approved 2026-12-07; runtime slices 2026-12-07, editor slice 2026-12-08; I-1356) |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).
