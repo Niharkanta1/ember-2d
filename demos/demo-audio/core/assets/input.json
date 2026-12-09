@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "quit": ["ESCAPE", "BACK", "PAD_BACK"],
+        "blip": ["1", "PAD_A"],
+        "chime": ["2", "PAD_B"],
+        "thud": ["3", "PAD_X"],
+        "swap_music": ["M", "PAD_Y"],
+        "music_down": ["DOWN", "PAD_DOWN"],
+        "music_up": ["UP", "PAD_UP"],
+        "sfx_down": ["LEFT", "PAD_LEFT"],
+        "sfx_up": ["RIGHT", "PAD_RIGHT"]
+      },
+      "axes": {}
+    },
+    "ui": {
+      "actions": {
+        "ui_back": ["ESCAPE", "BACK", "PAD_B"],
+        "ui_confirm": ["ENTER", "SPACE", "PAD_A"]
+      },
+      "axes": {
+        "ui_nav": {"left": ["LEFT", "A", "PAD_LEFT"], "right": ["RIGHT", "D", "PAD_RIGHT"], "up": ["UP", "W", "PAD_UP"], "down": ["DOWN", "S", "PAD_DOWN"]}
+      }
+    }
+  },
+  "touchControls": {
+    "opacity": 0.35,
+    "buttons": [
+      {"action": "blip", "label": "1", "x": 168, "y": 40, "radius": 26},
+      {"action": "chime", "label": "2", "x": 104, "y": 40, "radius": 26},
+      {"action": "thud", "label": "3", "x": 40, "y": 40, "radius": 26},
+      {"action": "swap_music", "label": "M", "x": 40, "y": 108, "radius": 28}
+    ]
+  }
+}

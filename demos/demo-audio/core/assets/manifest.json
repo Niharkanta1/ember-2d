@@ -1,0 +1,10 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "music.calm", "path": "music/calm.wav", "type": "music", "group": "global"},
+  {"id": "music.storm", "path": "music/storm.wav", "type": "music", "group": "global"},
+  {"id": "scene.main", "path": "scenes/main.scene.json", "type": "scene", "group": "global"},
+  {"id": "sfx.blip", "path": "sfx/blip.wav", "type": "sound", "group": "global", "maxInstances": 4},
+  {"id": "sfx.chime", "path": "sfx/chime.wav", "type": "sound", "group": "global"},
+  {"id": "sfx.thud", "path": "sfx/thud.wav", "type": "sound", "group": "global"}
+] }

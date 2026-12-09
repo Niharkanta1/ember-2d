@@ -1,0 +1,7 @@
+{
+"version": 1,
+"settings": {
+	"music": { "id": "music.calm", "fade": 1.0, "loop": true }
+},
+"entities": []
+}

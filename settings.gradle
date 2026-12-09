@@ -136,3 +136,8 @@ include 'demos:demo-scenes:android'
 include 'demos:demo-input:core'
 include 'demos:demo-input:desktop'
 include 'demos:demo-input:android'
+
+// demo-audio (created by newGame, F-027)
+include 'demos:demo-audio:core'
+include 'demos:demo-audio:desktop'
+include 'demos:demo-audio:android'

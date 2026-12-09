@@ -1,0 +1,6 @@
+Audio - asset credits
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).
+
+music/calm.wav, music/storm.wav, sfx/blip.wav, sfx/chime.wav and sfx/thud.wav: original synthesized tones made for
+this demo by assets-src/demo-audio/MakeAudioAssets.java; CC0 (public domain).
