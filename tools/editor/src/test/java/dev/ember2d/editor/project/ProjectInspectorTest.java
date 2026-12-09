@@ -61,6 +61,23 @@ class ProjectInspectorTest {
     }
 
     @Test
+    void newGameGamesInProjectsAreListedAfterTheDemosWithTheirGradlePath() throws IOException {
+        createRepositoryRoot();
+        createGame("demo-one");
+        write("projects/forest-run/core/build.gradle");
+        write("projects/forest-run/desktop/build.gradle");
+        Files.writeString(tempDirectory.resolve("settings.gradle"),
+                "// forest-run (created by newGame, F-027)\ninclude 'projects:forest-run:core'\n");
+
+        ProjectInspector.Inspection inspection = new ProjectInspector().inspect(tempDirectory);
+
+        assertThat(inspection.games()).extracting(ProjectInspector.GameProject::gradlePath)
+                .containsExactly(":demos:demo-one", ":projects:forest-run");
+        assertThat(inspection.games().get(1).generatedByNewGame()).isTrue();
+        assertThat(inspection.games().get(1).builtInDemo()).isFalse();
+    }
+
+    @Test
     void builtInDemosAreRecognizedByTheirDemoPrefix() {
         assertThat(new ProjectInspector.GameProject("demo-platformer", tempDirectory).builtInDemo()).isTrue();
         assertThat(new ProjectInspector.GameProject("my-game", tempDirectory, true).builtInDemo()).isFalse();

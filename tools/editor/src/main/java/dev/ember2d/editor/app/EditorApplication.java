@@ -2625,8 +2625,8 @@ public final class EditorApplication implements ApplicationListener {
             }
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
             componentSchemaProblem = "The prefab was saved, but its Gradle tasks did not start (" + e.getMessage()
-                    + "). Run: gradlew assetManifest -Pgame=" + selectedEcsGame.name() + " and :demos:"
-                    + selectedEcsGame.name() + ":core:tiledTypes";
+                    + "). Run: gradlew assetManifest -Pgame=" + selectedEcsGame.name() + " and "
+                    + selectedEcsGame.gradlePath() + ":core:tiledTypes";
             LOG.warn(componentSchemaProblem, e);
         }
         prefabTasksPending = false;

@@ -39,7 +39,11 @@ public final class ProjectInspector {
         if (!problems.isEmpty()) {
             return new Inspection(root, false, problems, List.of());
         }
-        return new Inspection(root, true, List.of(), discoverGames(root.resolve("demos")));
+        List<GameProject> games = new ArrayList<>(discoverGames(root.resolve("demos")));
+        if (Files.isDirectory(root.resolve("projects"))) {   // games made with New Game
+            games.addAll(discoverGames(root.resolve("projects")));
+        }
+        return new Inspection(root, true, List.of(), games);
     }
 
     private void requireFile(Path first, Path alternative, String description, List<String> problems) {
@@ -81,6 +85,11 @@ public final class ProjectInspector {
         public GameProject {
             Objects.requireNonNull(name, "name");
             root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        }
+
+        /** The Gradle project path prefix, for example {@code :projects:my-game} or {@code :demos:demo-rpg}. */
+        public String gradlePath() {
+            return ":" + root.getParent().getFileName() + ":" + name;
         }
 
         /** Built-in {@code demo-*} games are shown read-only in the editor (F-045 / demo policy). */

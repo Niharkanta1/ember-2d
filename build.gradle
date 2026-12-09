@@ -67,10 +67,11 @@ def allowedModuleDependencies = [
         (':kits:kit-novel')         : platformModules + sharedKits,
         // Bridge module (ADR-024): the platformer kit on Box2D.
         (':kits:kit-platformer-box2d'): platformModules + sharedKits + [':kits:kit-platformer', ':ember-box2d'],
-        // Demos: shared game code uses the engine, kits and optional modules; launchers add their platform.
-        (':demos:[^:]+:core')       : platformModules + [':kits:[^:]+', ':ember-box2d', ':ember-spine'],
-        (':demos:([^:]+):desktop')  : [':demos:$1:core', ':ember-desktop', ':ember-devtools'],
-        (':demos:([^:]+):android')  : [':demos:$1:core', ':ember-android'],
+        // Games (built-in demos in demos/, New Game games in projects/): shared game code uses the engine, kits and
+        // optional modules; launchers add their platform.
+        (':(?:demos|projects):[^:]+:core')         : platformModules + [':kits:[^:]+', ':ember-box2d', ':ember-spine'],
+        (':((?:demos|projects):[^:]+):desktop')    : [':$1:core', ':ember-desktop', ':ember-devtools'],
+        (':((?:demos|projects):[^:]+):android')    : [':$1:core', ':ember-android'],
 ]
 
 def declaredModuleDependencies = [:]
@@ -146,12 +147,12 @@ def componentSetupOf = { Project p ->
     found[0]
 }
 
-// The editor's component schema (F-049): ./gradlew :demos:<game>:core:componentSchema
+// The editor's component schema (F-049): ./gradlew :demos:<game>:core:componentSchema (or :projects:<game>:...)
 // Added to every game's core module from here, so no game build file changes. Runs dev.ember2d.data.ComponentSchema
 // on the game's classpath with the ComponentSetup class its tiledTypes task already names, and writes
 // build/ember/component-schema.json (a build output: not an asset, not shipped).
 subprojects { p ->
-    if (p.path ==~ /:demos:[^:]+:core/) {
+    if (p.path ==~ /:(?:demos|projects):[^:]+:core/) {
         p.pluginManager.withPlugin('java') {
             p.tasks.register('componentSchema', JavaExec) {
                 group = 'ember2d'

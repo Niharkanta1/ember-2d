@@ -76,9 +76,10 @@ public enum ReleaseTarget {
         return this != TEST;
     }
 
-    /** The Gradle arguments, for example {@code :demos:my-game:android:bundleRelease}. */
-    public List<String> gradleArguments(String gameName) {
-        return List.of(":demos:" + gameName + task);
+    /** The Gradle arguments, for example {@code :projects:my-game:android:bundleRelease}; {@code gamePath} is
+     *  the game's {@link dev.ember2d.editor.project.ProjectInspector.GameProject#gradlePath()}. */
+    public List<String> gradleArguments(String gamePath) {
+        return List.of(gamePath + task);
     }
 
     /** The task path inside the game, for example {@code :android:bundleRelease}. */

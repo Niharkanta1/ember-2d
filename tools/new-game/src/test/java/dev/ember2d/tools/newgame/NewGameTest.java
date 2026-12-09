@@ -92,7 +92,7 @@ class NewGameTest {
         Options options = Options.of("forest-run", "com.example.forest", "Forest Run", template);
         List<Path> written = NewGame.generate(REPO, target, options);
 
-        Path game = target.resolve("demos/forest-run");
+        Path game = target.resolve("projects/forest-run");
         assertThat(written).contains(Path.of("settings.gradle"));
         assertThat(game.resolve("core/src/main/java/com/example/forest/ForestRunGame.java")).isRegularFile();
         assertThat(game.resolve("core/src/main/java/com/example/forest/ForestRunComponents.java")).isRegularFile();
@@ -114,7 +114,8 @@ class NewGameTest {
         String android = Files.readString(game.resolve("android/build.gradle"), StandardCharsets.UTF_8);
         assertThat(android).contains("applicationId = 'com.example.forest'")
                 .contains("'com.example.forest.ForestRunComponents'")
-                .contains("rootProject.file('demos/forest-run/core/assets')");
+                .contains("rootProject.file('projects/forest-run/core/assets')")
+                .contains("project(':projects:forest-run:core')");
         assertThat(Files.readString(game.resolve("android/src/main/res/values/strings.xml"), StandardCharsets.UTF_8))
                 .contains(">Forest Run<");
         String desktop = Files.readString(game.resolve("desktop/src/main/java/com/example/forest/desktop/"
@@ -123,8 +124,8 @@ class NewGameTest {
                 .contains("ForestRunGame.config(");
 
         String settings = Files.readString(target.resolve("settings.gradle"), StandardCharsets.UTF_8);
-        assertThat(settings).contains("include 'demos:forest-run:core'", "include 'demos:forest-run:desktop'",
-                "include 'demos:forest-run:android'");
+        assertThat(settings).contains("include 'projects:forest-run:core'", "include 'projects:forest-run:desktop'",
+                "include 'projects:forest-run:android'");
 
         // Binary files are identical copies.
         Path demoAssets = REPO.resolve("demos/demo-" + template + "/core/assets");
@@ -140,12 +141,12 @@ class NewGameTest {
     void inkSourcesMoveIntoTheGame(String template) throws Exception {
         writeSettings();
         NewGame.generate(REPO, target, Options.of("tale", "com.example.tale", null, template));
-        Path game = target.resolve("demos/tale");
+        Path game = target.resolve("projects/tale");
         try (Stream<Path> ink = Files.list(game.resolve("core/ink"))) {
             assertThat(ink.map(p -> p.getFileName().toString())).isNotEmpty().allMatch(n -> n.endsWith(".ink"));
         }
         assertThat(Files.readString(game.resolve("core/build.gradle"), StandardCharsets.UTF_8))
-                .contains("rootProject.fileTree('demos/tale/core/ink')");
+                .contains("rootProject.fileTree('projects/tale/core/ink')");
         if (template.equals("novel")) {
             assertThat(Files.readString(game.resolve("core/src/test/java/com/example/tale/ChapterTest.java"),
                     StandardCharsets.UTF_8)).contains("Path.of(\"ink\", \"chapter1.ink\")");
@@ -156,7 +157,7 @@ class NewGameTest {
     void theBlankTemplateHasAMinimalCoreAndTheShooterLaunchers() throws Exception {
         writeSettings();
         NewGame.generate(REPO, target, Options.of("my-game", "com.example.mygame", "My Game", "blank"));
-        Path game = target.resolve("demos/my-game");
+        Path game = target.resolve("projects/my-game");
         Path src = game.resolve("core/src/main/java/com/example/mygame");
         try (Stream<Path> files = Files.list(src)) {
             assertThat(files.map(p -> p.getFileName().toString()))
@@ -201,6 +202,7 @@ class NewGameTest {
         assertThatThrownBy(() -> NewGame.generate(REPO, target, Options.of("my-game", "com.example.g", null, null)))
                 .isInstanceOf(GeneratorException.class).hasMessageContaining("already includes");
         assertThat(target.resolve("demos")).doesNotExist();
+        assertThat(target.resolve("projects")).doesNotExist();
     }
 
     @Test
@@ -210,6 +212,7 @@ class NewGameTest {
                 .isInstanceOf(GeneratorException.class)
                 .satisfies(e -> assertThat(((GeneratorException) e).problems()).hasSize(2));
         assertThat(target.resolve("demos")).doesNotExist();
+        assertThat(target.resolve("projects")).doesNotExist();
     }
 
     @Test

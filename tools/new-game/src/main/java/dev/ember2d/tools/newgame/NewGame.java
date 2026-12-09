@@ -50,6 +50,8 @@ public final class NewGame {
 
     /** The demo whose desktop and Android launchers the blank template uses (no Ink step). */
     private static final String BLANK_LAUNCHERS = "shooter";
+    /** New games go here; the built-in demos (the templates) stay in demos/. */
+    public static final String GAMES_FOLDER = "projects";
 
     private static final String PROTECTED = "\u0000ASSETS_SRC\u0000";
 
@@ -174,7 +176,7 @@ public final class NewGame {
     }
 
     /**
-     * Copies a template from {@code repo} into {@code target}/demos/&lt;name&gt; and adds the game to
+     * Copies a template from {@code repo} into {@code target}/projects/&lt;name&gt; and adds the game to
      * {@code target}/settings.gradle. {@code target} is usually {@code repo} itself.
      *
      * @return the files written, relative to {@code target}
@@ -182,17 +184,20 @@ public final class NewGame {
      */
     public static List<Path> generate(Path repo, Path target, Options options) throws IOException, GeneratorException {
         List<String> problems = new ArrayList<>(options.problems());
-        Path game = target.resolve("demos").resolve(options.name());
+        Path game = target.resolve(GAMES_FOLDER).resolve(options.name());
         Path settings = target.resolve("settings.gradle");
         if (problems.isEmpty()) {
             if (Files.exists(game)) {
-                problems.add("demos/" + options.name() + " already exists");
+                problems.add(GAMES_FOLDER + "/" + options.name() + " already exists");
+            }
+            if (Files.exists(target.resolve("demos").resolve(options.name()))) {
+                problems.add("demos/" + options.name() + " already exists; choose another gameName");
             }
             if (!Files.isRegularFile(settings)) {
                 problems.add("settings.gradle not found in " + target);
             } else if (Files.readString(settings, StandardCharsets.UTF_8)
-                    .contains("'demos:" + options.name() + ":core'")) {
-                problems.add("settings.gradle already includes demos:" + options.name());
+                    .contains(":" + options.name() + ":core'")) {
+                problems.add("settings.gradle already includes a game named " + options.name());
             }
             String source = options.template().equals("blank") ? BLANK_LAUNCHERS : options.template();
             Path demo = repo.resolve("demos").resolve("demo-" + source);
@@ -251,7 +256,7 @@ public final class NewGame {
             String upper = lower.equals("rpg") ? "RPG" : Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
             String demo = "demo-" + lower;
             String[] classes = DEMO_CLASSES.get(lower);
-            String gameDir = "demos/" + options.name();
+            String gameDir = GAMES_FOLDER + "/" + options.name();
             // 1. Ink sources move into the game; other assets-src references keep pointing at the demo's generators.
             text.put("\"..\", \"..\", \"..\", \"assets-src\", \"" + demo + "\", \"ink\"", "\"ink\"");
             text.put("assets-src/" + demo + "/ink", gameDir + "/core/ink");
@@ -269,6 +274,7 @@ public final class NewGame {
             text.put(upper + " demo", options.title());
             // 5. and 6. Module, folder, save, log and package names.
             text.put("demos/" + demo, gameDir);
+            text.put(":demos:" + demo, ":" + GAMES_FOLDER + ":" + options.name());
             text.put(demo, options.name());
             text.put(lower + "-demo", options.name());
             text.put(PROTECTED, "assets-src/" + demo);
@@ -383,7 +389,8 @@ public final class NewGame {
         }
         out.append(nl).append("// ").append(name).append(" (created by newGame, F-027)").append(nl);
         for (String module : List.of("core", "desktop", "android")) {
-            out.append("include 'demos:").append(name).append(':').append(module).append('\'').append(nl);
+            out.append("include '" + GAMES_FOLDER + ":").append(name).append(':').append(module).append('\'')
+                    .append(nl);
         }
         Files.writeString(settings, out.toString(), StandardCharsets.UTF_8);
     }
@@ -402,15 +409,16 @@ public final class NewGame {
         Path repo = Path.of("").toAbsolutePath();
         try {
             List<Path> written = generate(repo, repo, options);
-            System.out.println("Created demos/" + options.name() + " from the '" + options.template() + "' template ("
-                    + written.size() + " files):");
+            System.out.println("Created " + GAMES_FOLDER + "/" + options.name() + " from the '" + options.template()
+                    + "' template (" + written.size() + " files):");
             System.out.println("  package " + options.pkg() + ", classes " + options.className() + " and "
                     + options.componentsClassName() + ", title \"" + options.title() + "\"");
             System.out.println("  added to settings.gradle");
             System.out.println("Next:");
-            System.out.println("  ./gradlew :demos:" + options.name() + ":desktop:run");
-            System.out.println("  ./gradlew :demos:" + options.name() + ":android:installDebug");
-            System.out.println("  ./gradlew :demos:" + options.name() + ":core:test");
+            String path = ":" + GAMES_FOLDER + ":" + options.name();
+            System.out.println("  ./gradlew " + path + ":desktop:run");
+            System.out.println("  ./gradlew " + path + ":android:installDebug");
+            System.out.println("  ./gradlew " + path + ":core:test");
         } catch (GeneratorException e) {
             System.err.println(e.getMessage());
             System.exit(1);

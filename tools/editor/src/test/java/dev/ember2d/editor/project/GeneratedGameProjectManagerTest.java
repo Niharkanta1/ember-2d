@@ -36,6 +36,20 @@ class GeneratedGameProjectManagerTest {
     }
 
     @Test
+    void deletesANewGameGameFromProjects() throws IOException {
+        ProjectInspector.Inspection project = createProject("projects", "forest-run", true);
+        Path recycleBin = tempDirectory.resolve("recycle-bin");
+        new GeneratedGameProjectManager(directory -> {
+            Files.createDirectories(recycleBin);
+            Files.move(directory, recycleBin.resolve(directory.getFileName()));
+        }).delete(project, project.games().get(0));
+
+        assertThat(Files.readString(project.root().resolve("settings.gradle")))
+                .doesNotContain("projects:forest-run:").contains("include 'demos:demo-keep:core'");
+        assertThat(recycleBin.resolve("forest-run")).isDirectory();
+    }
+
+    @Test
     void restoresSettingsAndKeepsProjectWhenRecycleBinMoveFails() throws IOException {
         ProjectInspector.Inspection project = createProject("my-game", true);
         Path settings = project.root().resolve("settings.gradle");
@@ -122,17 +136,22 @@ class GeneratedGameProjectManagerTest {
     }
 
     private ProjectInspector.Inspection createProject(String name, boolean generated) throws IOException {
+        return createProject("demos", name, generated);
+    }
+
+    private ProjectInspector.Inspection createProject(String folder, String name, boolean generated)
+            throws IOException {
         Path repository = tempDirectory.resolve("repository");
-        Path gameRoot = repository.resolve("demos").resolve(name);
+        Path gameRoot = repository.resolve(folder).resolve(name);
         Files.createDirectories(gameRoot.resolve("core"));
         Files.createDirectories(gameRoot.resolve("desktop"));
 
         StringBuilder settings = new StringBuilder("rootProject.name = 'ember-2d'\n");
         if (generated) {
             settings.append("\n// ").append(name).append(" (created by newGame, F-027)\n")
-                    .append("include 'demos:").append(name).append(":core'\n")
-                    .append("include 'demos:").append(name).append(":desktop'\n")
-                    .append("include 'demos:").append(name).append(":android'\n");
+                    .append("include '").append(folder).append(':').append(name).append(":core'\n")
+                    .append("include '").append(folder).append(':').append(name).append(":desktop'\n")
+                    .append("include '").append(folder).append(':').append(name).append(":android'\n");
         }
         settings.append("\n// demo-keep (created by newGame, F-027)\n")
                 .append("include 'demos:demo-keep:core'\n");

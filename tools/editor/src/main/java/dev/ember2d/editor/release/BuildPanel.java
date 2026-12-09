@@ -188,7 +188,7 @@ public final class BuildPanel {
         if (ImGui.isItemHovered(imgui.flag.ImGuiHoveredFlags.AllowWhenDisabled)) {
             ImGui.setTooltip(running ? "A task is running; cancel it under Build output or in Task Output, or wait."
                     : !ok ? "A check failed; see the list below." : String.join(" ", target.gradleArguments(
-                            host.game().name())));
+                            host.game().gradlePath())));
         }
         ImGui.sameLine();
         if (ImGui.button(Icons.label(Icons.REFRESH, "Check again"))) {

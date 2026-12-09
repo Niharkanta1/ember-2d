@@ -74,7 +74,7 @@ public final class GradleTaskRunner implements AutoCloseable {
             arguments.add("--init-script");
             arguments.add(initScript.toAbsolutePath().normalize().toString());
         }
-        arguments.add(":demos:" + game.name() + ":desktop:run");
+        arguments.add(game.gradlePath() + ":desktop:run");
         return List.copyOf(arguments);
     }
 
@@ -136,7 +136,7 @@ public final class GradleTaskRunner implements AutoCloseable {
     static List<String> componentSchemaArguments(ProjectInspector.Inspection project,
             ProjectInspector.GameProject game) {
         manifestArguments(project, game);   // same project and game checks
-        return List.of(":demos:" + game.name() + ":core:componentSchema");
+        return List.of(game.gradlePath() + ":core:componentSchema");
     }
 
     /**
@@ -157,7 +157,7 @@ public final class GradleTaskRunner implements AutoCloseable {
             manifestArguments(project, game);   // same project and game checks
         }
         if (tiledTypes) {
-            arguments.add(":demos:" + game.name() + ":core:tiledTypes");
+            arguments.add(game.gradlePath() + ":core:tiledTypes");
         }
         arguments.addAll(componentSchemaArguments(project, game));
         return List.copyOf(arguments);
@@ -171,7 +171,7 @@ public final class GradleTaskRunner implements AutoCloseable {
 
     static List<String> tiledTypesArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game) {
         manifestArguments(project, game);   // same project and game checks
-        return List.of(":demos:" + game.name() + ":core:tiledTypes");
+        return List.of(game.gradlePath() + ":core:tiledTypes");
     }
 
     /**
@@ -220,7 +220,7 @@ public final class GradleTaskRunner implements AutoCloseable {
         if (!gameTask.matches("(:[A-Za-z][A-Za-z0-9]*)+")) {
             throw new IllegalArgumentException("Not a task path: " + gameTask);
         }
-        return List.of(":demos:" + game.name() + gameTask);
+        return List.of(game.gradlePath() + gameTask);
     }
 
     /**

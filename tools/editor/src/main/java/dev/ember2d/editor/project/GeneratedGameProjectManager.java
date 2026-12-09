@@ -47,24 +47,27 @@ public final class GeneratedGameProjectManager {
         }
 
         Path repository = project.root().toRealPath();
-        Path demosPath = project.root().resolve("demos");
+        // New Game games are in projects/ (older ones in demos/); any other place fails the path checks below
+        String folder = "projects".equals(String.valueOf(game.root().getParent().getFileName())) ? "projects" : "demos";
+        Path demosPath = project.root().resolve(folder);
         if (Files.isSymbolicLink(demosPath)) {
-            throw new IOException("Refusing to delete a project through a symbolic-link demos directory: "
+            throw new IOException("Refusing to delete a project through a symbolic-link " + folder + " directory: "
                     + demosPath);
         }
         Path demos = demosPath.toRealPath();
         if (!repository.equals(demos.getParent())) {
-            throw new IOException("The demos directory is not a direct child of the repository: " + demos);
+            throw new IOException("The " + folder + " directory is not a direct child of the repository: " + demos);
         }
 
-        Path expectedGame = project.root().resolve("demos").resolve(game.name()).toAbsolutePath().normalize();
+        Path expectedGame = project.root().resolve(folder).resolve(game.name()).toAbsolutePath().normalize();
         if (!expectedGame.equals(game.root()) || Files.isSymbolicLink(expectedGame)
                 || !Files.isDirectory(expectedGame, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Generated project path is missing or unsafe: " + expectedGame);
         }
         Path gameDirectory = expectedGame.toRealPath();
         if (!demos.equals(gameDirectory.getParent())) {
-            throw new IOException("Generated project is not a direct child of the repository demos directory: "
+            throw new IOException("Generated project is not a direct child of the repository " + folder
+                    + " directory: "
                     + gameDirectory);
         }
 
@@ -73,7 +76,7 @@ public final class GeneratedGameProjectManager {
             throw new IOException("The generated project requires a regular settings.gradle file: " + settingsFile);
         }
         String originalSettings = Files.readString(settingsFile, StandardCharsets.UTF_8);
-        String updatedSettings = removeGeneratedBlock(originalSettings, game.name());
+        String updatedSettings = removeGeneratedBlock(originalSettings, folder, game.name());
         if (updatedSettings.equals(originalSettings)) {
             throw new IOException("No generated settings block was removed for " + game.name());
         }
@@ -91,7 +94,7 @@ public final class GeneratedGameProjectManager {
         }
     }
 
-    private String removeGeneratedBlock(String settings, String gameName) throws IOException {
+    private String removeGeneratedBlock(String settings, String folder, String gameName) throws IOException {
         List<Line> lines = splitLines(settings);
         String marker = "// " + gameName + " (created by newGame, F-027)";
         List<Integer> markerIndexes = new ArrayList<>();
@@ -109,7 +112,7 @@ public final class GeneratedGameProjectManager {
         int blockEnd = lines.get(markerIndex).end();
         Set<String> modules = new HashSet<>();
         while (nextIndex < lines.size()) {
-            String module = moduleInInclude(lines.get(nextIndex).text(), gameName);
+            String module = moduleInInclude(lines.get(nextIndex).text(), folder, gameName);
             if (module == null) {
                 break;
             }
@@ -124,7 +127,7 @@ public final class GeneratedGameProjectManager {
                     + " is incomplete; expected core, desktop and android includes.");
         }
 
-        String gameReference = "demos:" + gameName + ":";
+        String gameReference = folder + ":" + gameName + ":";
         for (int i = 0; i < lines.size(); i++) {
             if (i < markerIndex || i >= nextIndex) {
                 if (lines.get(i).text().contains(gameReference)) {
@@ -136,8 +139,8 @@ public final class GeneratedGameProjectManager {
         return settings.substring(0, lines.get(markerIndex).start()) + settings.substring(blockEnd);
     }
 
-    private String moduleInInclude(String line, String gameName) {
-        String prefix = "include 'demos:" + gameName + ":";
+    private String moduleInInclude(String line, String folder, String gameName) {
+        String prefix = "include '" + folder + ":" + gameName + ":";
         if (!line.startsWith(prefix) || !line.endsWith("'")) {
             return null;
         }

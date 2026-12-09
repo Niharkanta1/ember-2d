@@ -18,17 +18,17 @@ class ReleaseTargetTest {
 
     @Test
     void eachTargetRunsTheF020Task() {
-        assertThat(ReleaseTarget.TEST.gradleArguments("my-game")).containsExactly(":demos:my-game:core:test");
-        assertThat(ReleaseTarget.WIN_X64.gradleArguments("my-game")).containsExactly(":demos:my-game:desktop:packageWinX64");
-        assertThat(ReleaseTarget.LINUX_X64.gradleArguments("g")).containsExactly(":demos:g:desktop:packageLinuxX64");
-        assertThat(ReleaseTarget.MAC_X64.gradleArguments("g")).containsExactly(":demos:g:desktop:packageMacX64");
-        assertThat(ReleaseTarget.MAC_M1.gradleArguments("g")).containsExactly(":demos:g:desktop:packageMacM1");
-        assertThat(ReleaseTarget.ANDROID_DEBUG_APK.gradleArguments("g")).containsExactly(":demos:g:android:assembleDebug");
-        assertThat(ReleaseTarget.ANDROID_RELEASE_APK.gradleArguments("g"))
+        assertThat(ReleaseTarget.TEST.gradleArguments(":demos:my-game")).containsExactly(":demos:my-game:core:test");
+        assertThat(ReleaseTarget.WIN_X64.gradleArguments(":demos:my-game")).containsExactly(":demos:my-game:desktop:packageWinX64");
+        assertThat(ReleaseTarget.LINUX_X64.gradleArguments(":demos:g")).containsExactly(":demos:g:desktop:packageLinuxX64");
+        assertThat(ReleaseTarget.MAC_X64.gradleArguments(":demos:g")).containsExactly(":demos:g:desktop:packageMacX64");
+        assertThat(ReleaseTarget.MAC_M1.gradleArguments(":demos:g")).containsExactly(":demos:g:desktop:packageMacM1");
+        assertThat(ReleaseTarget.ANDROID_DEBUG_APK.gradleArguments(":demos:g")).containsExactly(":demos:g:android:assembleDebug");
+        assertThat(ReleaseTarget.ANDROID_RELEASE_APK.gradleArguments(":demos:g"))
                 .containsExactly(":demos:g:android:assembleRelease");
-        assertThat(ReleaseTarget.ANDROID_BUNDLE.gradleArguments("g")).containsExactly(":demos:g:android:bundleRelease");
+        assertThat(ReleaseTarget.ANDROID_BUNDLE.gradleArguments(":demos:g")).containsExactly(":demos:g:android:bundleRelease");
         for (ReleaseTarget t : ReleaseTarget.values()) {
-            assertThat(t.gradleArguments("g")).containsExactly(":demos:g" + t.gameTask());
+            assertThat(t.gradleArguments(":demos:g")).containsExactly(":demos:g" + t.gameTask());
         }
         assertThat(ReleaseTarget.byFolderName("android-bundle")).isEqualTo(ReleaseTarget.ANDROID_BUNDLE);
         assertThat(ReleaseTarget.ANDROID_DEBUG_APK.release()).isFalse();

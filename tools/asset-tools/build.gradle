@@ -10,9 +10,11 @@ dependencies {
 
 def assetsOf = { String game ->
     if (game == null || game.isBlank()) {
-        throw new GradleException('Pass -Pgame=<folder under demos/>, for example -Pgame=demo-platformer')
+        throw new GradleException('Pass -Pgame=<folder under projects/ or demos/>, for example -Pgame=demo-platformer')
     }
-    rootProject.file("demos/${game}/core/assets").absolutePath
+    def project = rootProject.file("projects/${game}")   // New Game games; the built-in demos are in demos/
+    (project.isDirectory() ? project : rootProject.file("demos/${game}")).toPath().resolve('core/assets').toFile()
+            .absolutePath
 }
 
 // ./gradlew assetManifest -Pgame=my-game [-Pprune=true]
