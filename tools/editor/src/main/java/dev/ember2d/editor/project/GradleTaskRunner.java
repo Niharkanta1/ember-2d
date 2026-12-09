@@ -28,6 +28,12 @@ public final class GradleTaskRunner implements AutoCloseable {
     private final Deque<String> output = new ArrayDeque<>();
     private Process process;
     private Integer exitCode;
+    /** Whether the output reader of the current task has ended (its exit code, if any, is recorded by then). */
+    private boolean readerDone;
+    /** When {@link #isRunning} first saw the process ended while its output was still open, or 0. */
+    private long deadSeenNanos;
+    /** How long the output may stay open after the process ended (a child such as an adb server can hold it). */
+    static final long OUTPUT_GRACE_NANOS = 2_000_000_000L;
     private String outputProblem;
     private long taskVersion;
     private boolean cancelRequested;
@@ -177,6 +183,28 @@ public final class GradleTaskRunner implements AutoCloseable {
         start(project.root(), releaseArguments(project, game, gameTask));
     }
 
+    /**
+     * Tasks › Clean Build Files (F-066 amendment): Gradle's {@code clean} for each module the game has, which deletes
+     * their {@code build/} folders (also what Play and Android Play leave).
+     */
+    public synchronized void cleanGame(ProjectInspector.Inspection project, ProjectInspector.GameProject game)
+            throws IOException {
+        start(project.root(), cleanArguments(project, game));
+    }
+
+    static List<String> cleanArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game) {
+        List<String> out = new ArrayList<>();
+        for (String module : List.of("core", "desktop", "android")) {
+            if (Files.isRegularFile(game.root().resolve(module).resolve("build.gradle"))) {
+                out.addAll(releaseArguments(project, game, ":" + module + ":clean"));
+            }
+        }
+        if (out.isEmpty()) {
+            throw new IllegalArgumentException("The game has no core, desktop or android module to clean.");
+        }
+        return out;
+    }
+
     /** {@code gameTask} is a task path inside the game, for example {@code :android:bundleRelease}. */
     static List<String> releaseArguments(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
             String gameTask) {
@@ -274,6 +302,8 @@ public final class GradleTaskRunner implements AutoCloseable {
         output.clear();
         outputProblem = null;
         exitCode = null;
+        readerDone = false;
+        deadSeenNanos = 0;
         cancelRequested = false;
         taskVersion++;
         process = started;
@@ -325,14 +355,8 @@ public final class GradleTaskRunner implements AutoCloseable {
         try {
             int result = taskProcess.waitFor();
             synchronized (this) {
-                exitCode = result;
-                append("Gradle task exited with code " + result + ".");
-                Duration took = Duration.ofNanos(System.nanoTime() - startNanos);
-                String message = endMessage(taskName, result, cancelRequested, took, List.copyOf(output));
-                if (result == 0 || cancelRequested) {
-                    LOG.info(message);
-                } else {
-                    LOG.warn(message);
+                if (taskProcess == process) {
+                    recordExit(result);
                 }
             }
         } catch (InterruptedException e) {
@@ -340,6 +364,12 @@ public final class GradleTaskRunner implements AutoCloseable {
             synchronized (this) {
                 outputProblem = "Waiting for the Gradle task was interrupted.";
                 append(outputProblem);
+            }
+        } finally {
+            synchronized (this) {
+                if (taskProcess == process) {   // not a newer task's
+                    readerDone = true;
+                }
             }
         }
     }
@@ -381,8 +411,46 @@ public final class GradleTaskRunner implements AutoCloseable {
         return taskName;
     }
 
+    /**
+     * Whether a task is running: until its process has ended and its output was read to the end, so that
+     * {@link #exitCode()} is set once this turns false (the Build panel read null in that gap and called a good
+     * build failed).
+     */
     public synchronized boolean isRunning() {
-        return process != null && process.isAlive();
+        if (process == null || exitCode != null) {
+            return false;
+        }
+        if (process.isAlive()) {
+            return true;
+        }
+        if (readerDone) {
+            return false;   // the reader ended without an exit code (interrupted)
+        }
+        long now = System.nanoTime();
+        if (deadSeenNanos == 0) {
+            deadSeenNanos = now;
+        }
+        if (now - deadSeenNanos < OUTPUT_GRACE_NANOS) {
+            return true;   // the last output lines are still being read
+        }
+        recordExit(process.exitValue());   // something else holds the output open; the task itself has ended
+        return false;
+    }
+
+    /** Sets the exit code once and logs the end of the task. */
+    private void recordExit(int result) {
+        if (exitCode != null) {
+            return;
+        }
+        exitCode = result;
+        append("Gradle task exited with code " + result + ".");
+        Duration took = Duration.ofNanos(System.nanoTime() - startNanos);
+        String message = endMessage(taskName, result, cancelRequested, took, List.copyOf(output));
+        if (result == 0 || cancelRequested) {
+            LOG.info(message);
+        } else {
+            LOG.warn(message);
+        }
     }
 
     public synchronized List<String> outputLines() {

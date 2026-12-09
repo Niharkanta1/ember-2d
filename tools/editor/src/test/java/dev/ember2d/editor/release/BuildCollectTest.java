@@ -56,6 +56,14 @@ class BuildCollectTest {
     void noNewFileIsAProblem() throws IOException {
         Path g = game("my-game");
         BuildPanel.Result r = BuildPanel.collect(g, repo, ReleaseTarget.ANDROID_BUNDLE, Instant.now(), false);
-        assertThat(r.problem()).contains("no new file");
+        assertThat(r.problem()).contains("no result file");
+    }
+
+    @Test
+    void anUpToDateBuildKeepsTheFileGradleDidNotRewrite() throws IOException {
+        Path g = game("my-game");   // the zip is older than the build's start: Gradle found it up to date
+        BuildPanel.Result r = BuildPanel.collect(g, repo, ReleaseTarget.WIN_X64, Instant.now().plusSeconds(60), false);
+        assertThat(r.problem()).isNull();
+        assertThat(r.record().sha256()).containsOnlyKeys("my-game-winX64.zip");
     }
 }

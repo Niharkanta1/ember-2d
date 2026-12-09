@@ -113,8 +113,8 @@ public final class ReleaseChecks {
             out.add(ReleaseCheck.pass("Commit", git.commit()));
         }
         if (t.desktop()) {
-            out.add(ReleaseCheck.pass("Java runtime", "The first package for each target downloads a Java runtime "
-                    + "(about 200 MB) and takes minutes."));
+            out.add(ReleaseCheck.pass("Java runtime", "Each package downloads a Java runtime (about 200 MB) and "
+                    + "takes minutes; the download is deleted afterwards to keep the project small."));
         }
         return out;
     }

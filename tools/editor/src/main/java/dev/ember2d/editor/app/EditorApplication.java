@@ -329,6 +329,16 @@ public final class EditorApplication implements ApplicationListener {
         }
 
         @Override
+        public List<String> taskOutput() {
+            return taskRunner.outputLines();
+        }
+
+        @Override
+        public void cancelTask() {
+            taskRunner.cancel();
+        }
+
+        @Override
         public long startBuild(ReleaseTarget target) throws IOException {
             taskRunner.runRelease(projectInspection, selectedEcsGame, target.gameTask());
             taskOutputOpen.set(true);
@@ -2534,6 +2544,24 @@ public final class EditorApplication implements ApplicationListener {
                 }
             }
             ImGui.endMenu();
+        }
+        String cleanBlocked = selectedEcsGame == null ? "Open a game first."
+                : taskRunner.isRunning() || androidPlay.active() ? "A task is running; wait for it or stop it." : null;
+        if (ImGui.menuItem("Clean Build Files", "", false, cleanBlocked == null)) {   // F-066 amendment
+            cleanGameBuild(selectedEcsGame);
+        }
+        taskTooltip(cleanBlocked != null ? cleanBlocked : "Deletes the build/ folders of " + selectedEcsGame.name()
+                + " (Gradle clean); releases/ is kept. The next Play compiles from scratch.");
+    }
+
+    /** Tasks › Clean Build Files: Gradle clean for the open game's modules. */
+    private void cleanGameBuild(ProjectInspector.GameProject game) {
+        try {
+            taskRunner.cleanGame(projectInspection, game);
+            taskOutputOpen.set(true);
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            manifestProblem = "Build files were not cleaned (" + e.getMessage() + ").";
+            LOG.warn(manifestProblem, e);
         }
     }
 

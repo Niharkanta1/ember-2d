@@ -2,6 +2,7 @@ package dev.ember2d.editor.release;
 
 import dev.ember2d.editor.health.BuildChecks;
 import dev.ember2d.editor.project.ProjectInspector;
+import dev.ember2d.editor.ui.Fonts;
 import dev.ember2d.editor.ui.Icons;
 import dev.ember2d.editor.ui.Theme;
 import dev.ember2d.core.Log;
@@ -53,6 +54,12 @@ public final class BuildPanel {
 
         Integer exitCode();
 
+        /** The running or last task's output lines (the same as Task Output). */
+        List<String> taskOutput();
+
+        /** Cancels the running task. */
+        void cancelTask();
+
         /** Starts the target's Gradle task; returns the runner's task version for it. */
         long startBuild(ReleaseTarget target) throws IOException;
 
@@ -83,6 +90,11 @@ public final class BuildPanel {
     private Future<List<ReleaseCheck>> checksFuture;
     private List<ReleaseCheck> checks = List.of();
     private long pendingTaskVersion = -1;
+    /** The task version of the last build started here; its output is shown under the checks. */
+    private long buildTaskVersion = -1;
+    private int shownOutputLines;
+    /** What the last build's cleanup removed (F-066 amendment); set on the worker. */
+    private volatile BuildCleanup.Result cleanup;
     private ReleaseTarget pendingTarget;
     private Instant pendingSince;
     private Future<Result> resultFuture;
@@ -141,6 +153,7 @@ public final class BuildPanel {
             if (ImGui.beginChild("##buildChecks", 0f, 0f, false)) {
                 drawChecks();
                 drawResult(host, game);
+                drawOutput(host);
             }
             ImGui.endChild();
             ImGui.tableNextColumn();
@@ -173,7 +186,7 @@ public final class BuildPanel {
         }
         ImGui.endDisabled();
         if (ImGui.isItemHovered(imgui.flag.ImGuiHoveredFlags.AllowWhenDisabled)) {
-            ImGui.setTooltip(running ? "A task is running; Cancel it in Task Output or wait."
+            ImGui.setTooltip(running ? "A task is running; cancel it under Build output or in Task Output, or wait."
                     : !ok ? "A check failed; see the list below." : String.join(" ", target.gradleArguments(
                             host.game().name())));
         }
@@ -196,9 +209,11 @@ public final class BuildPanel {
     private void start(Host host) {
         startProblem = null;
         result = null;
+        cleanup = null;
         try {
             pendingSince = Instant.now();
             pendingTaskVersion = host.startBuild(target);
+            buildTaskVersion = pendingTaskVersion;
             pendingTarget = target;
         } catch (IOException | RuntimeException e) {
             startProblem = "Could not start the build: " + e.getMessage();
@@ -239,12 +254,18 @@ public final class BuildPanel {
             Instant since = pendingSince;
             Integer exit = host.exitCode();
             pendingTarget = null;
+            Path root = game.root();
             if (exit == null || exit != 0) {
                 result = new Result(t, List.of(), Map.of(), null, "the build failed or was cancelled (exit code "
-                        + exit + "); nothing was kept. See Task Output.");
+                        + exit + "); nothing was kept. See Build output.");
+                worker.submit(() -> clean(root, t, false));
             } else if (t.producesFiles()) {
                 boolean demo = game.builtInDemo();
-                resultFuture = worker.submit(() -> collect(game.root(), repo, t, since, demo));
+                resultFuture = worker.submit(() -> {
+                    Result r = collect(root, repo, t, since, demo);
+                    clean(root, t, r.record() != null);   // files copied into releases/ need no build/ copy
+                    return r;
+                });
             } else {
                 result = new Result(t, List.of(), Map.of(), null, null);
             }
@@ -273,11 +294,24 @@ public final class BuildPanel {
     }
 
     /** On the worker: find the new files; keep them (New Game games) or hash them in place (built-in demos). */
+    /** On the worker: removes what the build left in build/ besides its result. */
+    private void clean(Path gameRoot, ReleaseTarget t, boolean outputsKept) {
+        BuildCleanup.Result c = BuildCleanup.afterBuild(gameRoot, t, outputsKept);
+        if (!c.removed().isEmpty() || !c.problems().isEmpty()) {
+            LOG.info("Build " + t.label() + ": " + c.summary());
+        }
+        cleanup = c;
+    }
+
     static Result collect(Path gameRoot, Path repo, ReleaseTarget t, Instant since, boolean builtInDemo) {
         try {
             List<Path> files = t.findOutputs(gameRoot, since);
             if (files.isEmpty()) {
-                return new Result(t, List.of(), Map.of(), null, "the task succeeded but no new file was found under "
+                // Gradle found the result up to date and did not write it again: the files there are this build's
+                files = t.findOutputs(gameRoot, null);
+            }
+            if (files.isEmpty()) {
+                return new Result(t, List.of(), Map.of(), null, "the task succeeded but no result file was found under "
                         + gameRoot.relativize(gameRoot.resolve(t.module())) + "/build.");
             }
             if (builtInDemo) {
@@ -324,11 +358,52 @@ public final class BuildPanel {
         ImGui.popTextWrapPos();
     }
 
+    /** The output of the build started here (Task Output is a tab behind this panel in the default layout). */
+    private void drawOutput(Host host) {
+        if (buildTaskVersion < 0 || host.taskVersion() != buildTaskVersion) {
+            return;
+        }
+        ImGui.separator();
+        boolean running = host.taskRunning();
+        if (!ImGui.collapsingHeader("Build output###buildOutput", ImGuiTreeNodeFlags.DefaultOpen)) {
+            return;
+        }
+        if (running) {
+            if (ImGui.button(Icons.label(Icons.STOP, "Cancel build"))) {
+                host.cancelTask();
+            }
+        } else {
+            Integer exit = host.exitCode();
+            ImGui.textDisabled(exit == null ? "Ended" : "Gradle exited with code " + exit);
+        }
+        List<String> lines = host.taskOutput();
+        float height = Math.max(ImGui.getTextLineHeightWithSpacing() * 8f, ImGui.getContentRegionAvailY());
+        if (ImGui.beginChild("##buildOutputLines", 0f, height, true)) {
+            boolean atEnd = ImGui.getScrollY() >= ImGui.getScrollMaxY() - ImGui.getTextLineHeightWithSpacing();
+            Fonts.mono(() -> {
+                for (String line : lines) {
+                    ImGui.textUnformatted(line);
+                }
+            });
+            if (lines.size() != shownOutputLines) {   // new lines: follow them unless scrolled up to read
+                shownOutputLines = lines.size();
+                if (atEnd) {
+                    ImGui.setScrollHereY(1f);
+                }
+            }
+        }
+        ImGui.endChild();
+    }
+
     private void drawResult(Host host, ProjectInspector.GameProject game) {
         if (result == null) {
             return;
         }
         ImGui.separator();
+        BuildCleanup.Result c = cleanup;
+        if (c != null && (!c.removed().isEmpty() || !c.problems().isEmpty())) {
+            ImGui.textDisabled(c.summary());
+        }
         if (result.problem() != null) {
             Theme.error(result.target().label() + ": " + result.problem());
             return;

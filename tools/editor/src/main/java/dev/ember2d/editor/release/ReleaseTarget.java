@@ -53,6 +53,11 @@ public enum ReleaseTarget {
         return release;
     }
 
+    /** Construo's name for a desktop target ({@code winX64}), or null. */
+    String construoTarget() {
+        return construoTarget;
+    }
+
     public boolean desktop() {
         return construoTarget != null;
     }
