@@ -9,6 +9,7 @@ import dev.ember2d.ui.Insets;
 import dev.ember2d.ui.UiMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -60,6 +61,13 @@ public final class EngineConfig {
 
     /** The scene started at boot (F-010); null starts no scene. */
     public Supplier<Scene> firstScene;
+
+    /**
+     * Which scene shows a scene file, by its manifest ID, for example {@code id -> new LevelScene(id)} (F-070). Lets a
+     * dev run start at any scene file: the editor's Play This Scene sets the system property {@code ember.playScene}.
+     * Null: dev runs always start at {@link #firstScene}. Release builds ignore the property.
+     */
+    public Function<String, Scene> sceneForFile;
 
     /** Asset manifest path relative to the assets root (F-008). */
     public String assetManifest = "manifest.json";

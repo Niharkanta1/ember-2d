@@ -40,6 +40,7 @@ import dev.ember2d.ui.UiMode;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The single entry point of an Ember2D game (F-001): a libGDX {@link ApplicationListener} that boots the
@@ -58,6 +59,9 @@ public class EmberGame implements ApplicationListener {
     private final StringBuilder debugLine = new StringBuilder();
 
     private static final Log LOG = Log.get("core");
+
+    /** Dev runs only: start at this scene file's scene (manifest ID) instead of the first scene (F-070). */
+    static final String PLAY_SCENE_PROPERTY = "ember.playScene";
     /** The asset group loaded at boot (F-008). */
     static final String GLOBAL_GROUP = "global";
 
@@ -196,8 +200,10 @@ public class EmberGame implements ApplicationListener {
             phases.setBeforeUpdateSystems(() -> climate.update(time.delta()));
         }
         loop = new GameLoop(new GdxClock(), builder.timeState(), phases, config.maxCatchUpSteps);
-        if (config.firstScene != null) {
-            context.scenes().push(Objects.requireNonNull(config.firstScene.get(), "EngineConfig.firstScene returned null"));
+        Scene first = startScene(config, config.devMode ? System.getProperty(PLAY_SCENE_PROPERTY) : null,
+                assets::contains);
+        if (first != null) {
+            context.scenes().push(first);
             context.scenes().applyPending();   // enter now, so a broken first scene fails at boot
         }
         input.pollGamepadNow();    // starts the controller backend now, not in the first game frame (I-530)
@@ -206,6 +212,34 @@ public class EmberGame implements ApplicationListener {
         if (config.devMode) {
             LOG.info("Boot took " + (System.nanoTime() - start) / 1_000_000 + " ms");
         }
+    }
+
+    /**
+     * The scene to start with: the scene for {@code playScene} through {@link EngineConfig#sceneForFile} when that is
+     * set and the ID is a known asset (F-070), else {@link EngineConfig#firstScene}; null when there is none. Every
+     * fallback from a requested scene is logged with its reason.
+     */
+    static Scene startScene(EngineConfig config, String playScene, Predicate<String> knownAsset) {
+        if (playScene != null && !playScene.isBlank()) {
+            String reason = null;
+            if (config.sceneForFile == null) {
+                reason = "the game does not set EngineConfig.sceneForFile";
+            } else if (!knownAsset.test(playScene)) {
+                reason = "no asset \"" + playScene + "\" in the manifest";
+            } else {
+                Scene scene = config.sceneForFile.apply(playScene);
+                if (scene != null) {
+                    LOG.info("Starting at " + playScene + " (" + PLAY_SCENE_PROPERTY + ")");
+                    return scene;
+                }
+                reason = "EngineConfig.sceneForFile returned null for it";
+            }
+            LOG.warn("Cannot start at " + playScene + ": " + reason + "; starting at the first scene");
+        }
+        if (config.firstScene == null) {
+            return null;
+        }
+        return Objects.requireNonNull(config.firstScene.get(), "EngineConfig.firstScene returned null");
     }
 
     @Override

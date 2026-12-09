@@ -171,7 +171,10 @@ class NewGameTest {
         assertThat(Files.readString(src.resolve("MainScene.java"), StandardCharsets.UTF_8))
                 .contains("package com.example.mygame;").contains("\"My Game\"")
                 .contains("SceneLoader").contains("\"scene.main\"")   // loads the editor's scene file (F-047)
+                .contains("MainScene(String sceneId)").contains("load(world, sceneId, sprites)")   // any file (F-070)
                 .doesNotContain("@GAME@").doesNotContain("@TITLE@");
+        assertThat(Files.readString(src.resolve("MyGame.java"), StandardCharsets.UTF_8))
+                .contains("config.sceneForFile = MainScene::new");   // the editor's Play This Scene (F-070)
         for (Path file : textFiles(game)) {
             assertThat(Files.readString(file, StandardCharsets.UTF_8)).as(file.toString())
                     .doesNotContain("shooter").doesNotContain("Shooter").doesNotContain("@PACKAGE@");

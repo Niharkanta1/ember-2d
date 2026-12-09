@@ -22,7 +22,8 @@ public final class @GAME@ {
         config.virtualWidth = 320;
         config.virtualHeight = 180;
         config.backgroundColor.set(0.08f, 0.07f, 0.12f, 1f);
-        config.firstScene = MainScene::new;
+        config.firstScene = () -> new MainScene(MainScene.SCENE);
+        config.sceneForFile = MainScene::new;   // the editor's Play This Scene starts at any scene file (F-070)
         config.inputBindings = "input";
         config.saveFolder = "@NAME@";
         config.components = new @COMPONENTS@();

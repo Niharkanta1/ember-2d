@@ -19,17 +19,26 @@ import dev.ember2d.ui.Ui;
 import dev.ember2d.ui.UiSkins;
 
 /**
- * The first scene. When the game has a scene file ({@code scenes/main.scene.json}, saved by the editor) it is loaded
- * with {@link SceneLoader}: its map, camera, music and entities; otherwise the title bobs in the world. Escape (Back
- * on Android) quits. In a dev run ({@code gradlew run} or the editor's Play) saving the scene file restarts this scene.
+ * Shows one scene file. The game starts with {@code scene.main} ({@code scenes/main.scene.json}, saved by the editor);
+ * when the file exists it is loaded with {@link SceneLoader}: its map, camera, music and entities; otherwise the title
+ * bobs in the world. Escape (Back on Android) quits. In a dev run ({@code gradlew run} or the editor's Play) saving a
+ * scene file restarts this scene. The editor's Play This Scene starts the game with another scene file
+ * ({@code config.sceneForFile}, F-070); to move between scene files in the game, call
+ * {@code context().scenes().replace(new MainScene("scene.level2"))}.
  */
 final class MainScene extends Scene {
 
-    /** Manifest ID of the scene file the editor saves. */
+    /** Manifest ID of the scene file the game starts with. */
     static final String SCENE = "scene.main";
 
+    private final String sceneId;
     private Input input;
     private Text title;
+
+    /** @param sceneId the manifest ID of the scene file to show, for example {@code "scene.main"} */
+    MainScene(String sceneId) {
+        this.sceneId = sceneId;
+    }
 
     /**
      * Asset group loaded before {@link #enter}. If the scene file names a map, return the map's group here (the
@@ -48,9 +57,9 @@ final class MainScene extends Scene {
         world.addSystem(sprites);
         new TextRenderer(world, context.renderer(), context.assets(), context.time()).attachTo(sprites);
 
-        if (context.assets().contains(SCENE)) {
+        if (context.assets().contains(sceneId)) {
             new SceneLoader(context.assets(), context.prefabs(), context.renderer(), context.audio(), context.time())
-                    .load(world, SCENE, sprites);
+                    .load(world, sceneId, sprites);
         } else {
             int entity = world.create();
             Transform transform = world.add(entity, new Transform());
