@@ -99,6 +99,23 @@ class CollisionTest {
         bus.flush();
     }
 
+    /** F-079: rooms swap their grids; a removed grid no longer blocks, the others still do. */
+    @Test
+    void aRemovedGridNoLongerBlocks() {
+        TileGrid wall = new TileGrid(40, 12, 1f, 1f);
+        for (int y = 1; y < 12; y++) {
+            wall.setSolid(20, y, true);
+        }
+        collision.addTileGrid(wall, 1);
+        int a = actor(18f, 1f);
+        assertThat(collision.moveAndSlide(a, 3f, 0f).hitX).as("the added wall blocks").isTrue();
+        assertThat(collision.removeTileGrid(wall)).isTrue();
+        assertThat(collision.removeTileGrid(wall)).as("already removed").isFalse();
+        assertThat(collision.moveAndSlide(a, 3f, 0f).hitX).isFalse();
+        assertThat(collision.moveAndSlide(a, 0f, -1f).hitY).as("the floor grid stays").isTrue();
+        assertThat(collision.grids().size).isEqualTo(1);
+    }
+
     // ---- the S-02 scenarios ----
 
     @Test

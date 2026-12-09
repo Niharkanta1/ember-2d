@@ -84,6 +84,21 @@ public final class Collision {
         gridLayers.add(checkLayer(layer));
     }
 
+    /**
+     * Removes a tile grid added with {@link #addTileGrid} (F-079: rooms swap their collision); false if it was not
+     * added.
+     */
+    public boolean removeTileGrid(TileGrid grid) {
+        int i = grids.indexOf(grid, true);
+        if (i < 0) {
+            return false;
+        }
+        grids.removeIndex(i);                      // unordered: the last grid moves to i
+        gridLayers.set(i, gridLayers.peek());      // the same for its layer
+        gridLayers.pop();
+        return true;
+    }
+
     // ------------------------------------------------------------------------------------------------
     // Moves
     // ------------------------------------------------------------------------------------------------
