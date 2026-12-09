@@ -49,6 +49,10 @@ class AssetPreviewsTest {
         assertThat(AssetsPanel.openTarget(item("t.autotile.json", "json"))).isEqualTo(AssetsPanel.OpenTarget.AUTOTILE);
         assertThat(AssetsPanel.openTarget(item("prefabs/bat.json", "prefab"))).isEqualTo(AssetsPanel.OpenTarget.PREFAB);
         assertThat(AssetsPanel.openTarget(item("gfx/a.png", "texture"))).isNull();
+        // F-070: scene files open in the World
+        assertThat(AssetsPanel.openTarget(item("scenes/levels/forest.scene.json", "scene")))
+                .isEqualTo(AssetsPanel.OpenTarget.SCENE);
+        assertThat(AssetsPanel.openLabel(Kind.SCENE)).isEqualTo("Open in World");
     }
 
     @Test

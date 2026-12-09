@@ -44,7 +44,7 @@ public final class EditorMain {
             System.err.println(e.getMessage());
             System.err.println("Usage: EditorMain [--screenshot <folder> --project <repository> --game <name> "
                     + "[--material <id> | --particle <id> | --ui-layout <id> [--profile <id>] | --scene-view-lighting] "
-                    + "[--scene-view-particles]]");
+                    + "[--scene-view-particles] [--scene <id>]]");
             System.exit(2);
             return;
         }
@@ -91,8 +91,8 @@ public final class EditorMain {
 
     /**
      * {@code --screenshot <folder> --project <repo> --game <name> [--material <id> | --particle <id> |
-     * --scene-view-lighting] [--scene-view-particles]} (F-068, F-059, F-060, F-061), or null without
-     * {@code --screenshot}.
+     * --scene-view-lighting] [--scene-view-particles] [--scene <id>]} (F-068, F-059, F-060, F-061, F-070), or null
+     * without {@code --screenshot}.
      */
     static ScreenshotRun screenshotRun(String[] args) {
         String folder = null;
@@ -102,6 +102,7 @@ public final class EditorMain {
         String particle = null;
         String uiLayout = null;
         String profile = null;
+        String scene = null;
         boolean lit = false;
         boolean particles = false;
         for (int i = 0; i < args.length; i++) {
@@ -122,12 +123,13 @@ public final class EditorMain {
                 case "--particle" -> particle = required(args[i], value);
                 case "--ui-layout" -> uiLayout = required(args[i], value);
                 case "--profile" -> profile = required(args[i], value);
+                case "--scene" -> scene = required(args[i], value);
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
             i++;
         }
         if (folder == null && project == null && game == null && material == null && particle == null && !lit
-                && !particles && uiLayout == null && profile == null) {
+                && !particles && uiLayout == null && profile == null && scene == null) {
             return null;
         }
         if (folder == null || project == null || game == null) {
@@ -141,7 +143,7 @@ public final class EditorMain {
             throw new IllegalArgumentException("--profile needs --ui-layout");
         }
         return new ScreenshotRun(Path.of(folder).toAbsolutePath(), Path.of(project).toAbsolutePath(), game, material,
-                lit, particle, particles, uiLayout, profile);
+                lit, particle, particles, uiLayout, profile).withScene(scene);
     }
 
     private static String required(String option, String value) {

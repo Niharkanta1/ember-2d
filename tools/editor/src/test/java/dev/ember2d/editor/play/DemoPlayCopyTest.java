@@ -113,6 +113,23 @@ class DemoPlayCopyTest {
     }
 
     @Test
+    void playSceneScriptsStartTheRunAtASceneFile() throws IOException {
+        Path script = DemoPlayCopy.playSceneScript(tempRoot, "demo-scenes", "scene.levels.forest");
+
+        assertThat(script.getFileName().toString()).isEqualTo("play-scene.init.gradle");
+        assertThat(Files.readString(script, StandardCharsets.UTF_8))
+                .contains("if (p.path == ':demos:demo-scenes:desktop')")
+                .contains("task.systemProperty 'ember.playScene', 'scene.levels.forest'")
+                .doesNotContain("ember.assetsDir");
+        assertThat(DemoPlayCopy.initScript("demo-lighting", assets, "scene.main"))
+                .contains("task.systemProperty 'ember.assetsDir', '")
+                .contains("task.systemProperty 'ember.playScene', 'scene.main'");
+        assertThat(DemoPlayCopy.PLAY_SCENE_PROPERTY).isEqualTo("ember.playScene");
+        assertThatThrownBy(() -> DemoPlayCopy.initScript("demo-scenes", null, "scene.x'; rm"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void inManifestChecksTheScenesPath() {
         GameManifest manifest = new GameManifest(assets, List.of(
                 new GameManifest.Entry("scene.main", "scene", "global", "scenes/main.scene.json")));

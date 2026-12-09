@@ -42,6 +42,7 @@ import dev.ember2d.editor.log.FrameGuard;
 import dev.ember2d.editor.log.ProblemLog;
 import dev.ember2d.editor.project.GameManifest;
 import dev.ember2d.editor.project.GeneratedGameProjectManager;
+import dev.ember2d.editor.scene.SceneFiles;
 import dev.ember2d.editor.project.GradleTaskRunner;
 import dev.ember2d.editor.project.PreviewResolution;
 import dev.ember2d.editor.project.ProjectInspector;
@@ -93,6 +94,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -576,11 +578,30 @@ public final class EditorApplication implements ApplicationListener {
     private boolean worldFocused;
     private ProblemSummary problems = ProblemSummary.collect(List.of());
     private String windowTitle = BASE_TITLE;
+    // F-070: the game's scene files, the Scene combo, the scene dialogs and Play This Scene
+    static final String PLAY_SCENE_UNSUPPORTED =
+            "This game does not set config.sceneForFile, so it can only start at its first scene.";
+    private List<SceneFiles.Entry> sceneFiles = List.of();
+    private Map<String, List<Path>> sceneClashes = Map.of();
+    private final List<String> sceneCodeNotes = new ArrayList<>();
+    private Path pendingSceneFile;
+    private List<SceneFiles.CodeReference> pendingDeleteReferences = List.of();
+    private SceneDialog sceneDialog = SceneDialog.NONE;
+    private boolean sceneDialogOpened;
+    private final ImString sceneNameInput = new ImString(128);
+    private final ImInt sceneStartFrom = new ImInt(0);
+    private boolean playSceneSupported;
+    private String playSceneId;
+
+    private enum SceneDialog {
+        NONE, NEW, DUPLICATE, RENAME
+    }
 
     private enum ConfirmationAction {
         NONE,
         DISCARD_SCENE,
         DELETE_SCENE,
+        SWITCH_SCENE,
         DELETE_PROJECT,
         CLOSE_MAP,
         CLOSE_TABLE,
@@ -650,6 +671,15 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         openEcsWorld(game);
+        if (run.scene() != null) {
+            Path file = sceneFiles.stream().filter(e -> e.id().equals(run.scene())).map(SceneFiles.Entry::file)
+                    .findFirst().orElse(null);
+            if (file == null) {
+                LOG.warn("Screenshots: scene " + run.scene() + " not found in " + game.name());
+            } else {
+                openScene(game, file, true, false);
+            }
+        }
         if (run.sceneViewLighting()) {
             sceneView.setLightingOn(true);
         }
@@ -898,6 +928,7 @@ public final class EditorApplication implements ApplicationListener {
                 openConfirmation(ConfirmationAction.EXIT);
             }
             drawActionConfirmation();
+            drawSceneDialog();
         });
     }
 
@@ -1043,6 +1074,9 @@ public final class EditorApplication implements ApplicationListener {
         if (ImGui.isKeyChordPressed(ImGuiKey.F5)) {
             play();
         }
+        if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.F5)) {
+            playThisScene();
+        }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Shift | ImGuiKey.F5)) {
             stopGame();
         }
@@ -1069,6 +1103,13 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.setWindowFocus(WORKSPACE_WINDOW);
             }
             ImGui.separator();
+            if (ImGui.menuItem("New Scene...", "", false, canCreateScenes())) {
+                openSceneDialog(SceneDialog.NEW);
+            }
+            if (ImGui.beginMenu("Open Scene", selectedEcsGame != null)) {
+                drawSceneChoices(true);
+                ImGui.endMenu();
+            }
             if (ImGui.menuItem("Save Scene", "Ctrl+S", false, sceneOpenForEditing && sceneDirty)) {
                 saveEcsWorld();
             }
@@ -1377,11 +1418,23 @@ public final class EditorApplication implements ApplicationListener {
             if (ImGui.menuItem("Play", "F5", false, selectedEcsGame != null && playFlow.canPlay())) {
                 play();
             }
+            if (ImGui.menuItem("Play This Scene", "Ctrl+F5", false, canPlayThisScene())) {
+                playThisScene();
+            }
+            if (selectedEcsGame != null && !playSceneSupported) {
+                ImGui.setItemTooltip(PLAY_SCENE_UNSUPPORTED);
+            }
             if (ImGui.menuItem("Stop", "Shift+F5", false, playFlow.isPlaying())) {
                 stopGame();
             }
             ImGui.separator();
-            if (ImGui.menuItem("Delete Saved Scene...", "", false,
+            if (ImGui.menuItem("Rename Scene...", "", false, canCreateScenes() && sceneFileExists)) {
+                openSceneDialog(SceneDialog.RENAME);
+            }
+            if (ImGui.menuItem("Duplicate Scene...", "", false, canCreateScenes())) {
+                openSceneDialog(SceneDialog.DUPLICATE);
+            }
+            if (ImGui.menuItem("Delete Scene...", "", false,
                     sceneOpenForEditing && !sceneSaveBlocked() && sceneFileExists)) {
                 requestDeleteScene();
             }
@@ -1736,6 +1789,7 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.textDisabled("Choose Open ECS World beside a game in the Workspace panel.");
             } else {
                 ImGui.text("ECS World: " + selectedEcsGame.name());
+                drawSceneSelector();
                 ImGui.textDisabled(activeSceneFile.toString());
                 ImGui.text(sceneDocument.entities().size() + " entities");
                 ImGui.sameLine(0f, 24f);
@@ -1748,9 +1802,10 @@ public final class EditorApplication implements ApplicationListener {
                             + "editor: edit freely to see how things work, then close or reload to drop the changes. "
                             + "Create a game in the Workspace panel to author and save a scene.");
                 } else {
-                    ImGui.textWrapped("Games load this file with new SceneLoader(...).load(world(), \"scene.main\", "
-                            + "sprites); games created by the editor do so in MainScene. Play (F5) saves and runs the "
-                            + "game; saving while it runs reloads the scene. Edit entities in the World panel and "
+                    ImGui.textWrapped("Games load this file with new SceneLoader(...).load(world(), \""
+                            + currentSceneId() + "\", sprites); games created by the editor do so in MainScene. "
+                            + "Play (F5) saves and runs the game from its first scene; Play This Scene (Ctrl+F5) "
+                            + "starts at this one. Saving while it runs reloads the scene. Edit entities in the World panel and "
                             + "components in the Inspector. Save, close and delete are in the File and Scene menus.");
                 }
                 drawSceneSettings();
@@ -1910,6 +1965,7 @@ public final class EditorApplication implements ApplicationListener {
             case MATERIAL -> openMaterial(game, file);
             case PARTICLE -> openParticle(game, file);
             case UI_LAYOUT -> openUiLayout(game, file);
+            case SCENE -> requestOpenScene(file);   // F-070
             case AUTOTILE -> openTable(game, file);
             case PREFAB -> {
                 String path = item.path();
@@ -3577,8 +3633,27 @@ public final class EditorApplication implements ApplicationListener {
         if (selectedEcsGame == null || !playFlow.canPlay() || pendingConfirmation != ConfirmationAction.NONE) {
             return;
         }
+        playSceneId = null;
+        startPlay();
+    }
+
+    /** F-070: Play This Scene (Ctrl+F5) starts the dev run at the open scene file ({@code ember.playScene}). */
+    private void playThisScene() {
+        if (!canPlayThisScene() || pendingConfirmation != ConfirmationAction.NONE) {
+            return;
+        }
+        playSceneId = currentSceneId();
+        startPlay();
+    }
+
+    private boolean canPlayThisScene() {
+        return selectedEcsGame != null && playFlow.canPlay() && playSceneSupported && activeSceneFile != null;
+    }
+
+    private void startPlay() {
         playGame = selectedEcsGame;
-        PLAY_LOG.info("Play " + selectedEcsGame.name() + (sceneDirty ? " (saving the scene first)" : ""));
+        PLAY_LOG.info("Play " + selectedEcsGame.name() + (playSceneId == null ? "" : " from " + playSceneId)
+                + (sceneDirty ? " (saving the scene first)" : ""));
         prepareDemoEdits();
         playFlow.play(selectedEcsGame.name(), sceneDirty, sceneSaveBlocked());
     }
@@ -3594,9 +3669,23 @@ public final class EditorApplication implements ApplicationListener {
             DemoPlayCopy.delete(DemoPlayCopy.defaultTempRoot(), playCopyGame);
             playCopyGame = null;
         }
-        if (!sceneSaveBlocked() || activeSceneFile == null || !history.dirty(sceneDocument)) {
-            return;
+        if (sceneSaveBlocked() && activeSceneFile != null && history.dirty(sceneDocument)) {
+            prepareDemoCopy();
         }
+        if (playSceneId != null && playInitScript == null) {
+            try {
+                playCopyGame = selectedEcsGame.name();
+                playInitScript = DemoPlayCopy.playSceneScript(DemoPlayCopy.defaultTempRoot(), selectedEcsGame.name(),
+                        playSceneId);
+            } catch (IOException | RuntimeException e) {
+                playEditsProblem = "the game could not be started at " + playSceneId + " (" + e.getMessage()
+                        + "), so it starts at its first scene.";
+                PLAY_LOG.warn(playEditsProblem, e);
+            }
+        }
+    }
+
+    private void prepareDemoCopy() {
         if (!DemoPlayCopy.inManifest(sceneManifest, activeSceneFile)) {
             playEditsProblem = "the scene edits could not be played: " + activeSceneFile
                     + " is not in the asset manifest, so the demo runs as saved.";
@@ -3606,7 +3695,7 @@ public final class EditorApplication implements ApplicationListener {
         try {
             playCopyGame = selectedEcsGame.name();
             DemoPlayCopy.Prepared prepared = DemoPlayCopy.prepare(DemoPlayCopy.defaultTempRoot(), selectedEcsGame,
-                    activeSceneFile, sceneDocument, ecsSceneStore);
+                    activeSceneFile, sceneDocument, ecsSceneStore, playSceneId);
             playInitScript = prepared.initScript();
             PLAY_LOG.info("Playing " + selectedEcsGame.name() + " with unsaved scene edits from " + prepared.assetsDir());
         } catch (IOException | RuntimeException e) {
@@ -3616,6 +3705,12 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void notePlayEdits() {
+        if (playSceneId != null && playGame != null) {
+            taskRunner.note("Playing " + playGame.name() + " from " + playSceneId + ".");
+        }
+        if (playInitScript != null && playSceneId != null && !history.dirty(sceneDocument)) {
+            return;   // only the start scene: nothing more to say
+        }
         if (playInitScript != null) {
             taskRunner.note("Playing the demo with your unsaved scene edits from a temporary copy of its assets; "
                     + "the demo's own files are unchanged.");
@@ -3742,6 +3837,15 @@ public final class EditorApplication implements ApplicationListener {
                 play();
             }
             ImGui.endDisabled();
+            ImGui.sameLine();
+            ImGui.beginDisabled(!canPlayThisScene());
+            if (ImGui.button("Play This Scene")) {
+                playThisScene();
+            }
+            ImGui.endDisabled();
+            if (selectedEcsGame != null && !playSceneSupported) {
+                ImGui.setItemTooltip(PLAY_SCENE_UNSUPPORTED);
+            }
         }
         if (gameLink != null) {
             drawLinkControls();
@@ -4500,6 +4604,12 @@ public final class EditorApplication implements ApplicationListener {
         if (sceneProblem != null) {
             candidates.add("ECS World: " + sceneProblem);
         }
+        candidates.addAll(sceneCodeNotes);
+        for (Map.Entry<String, List<Path>> clash : sceneClashes.entrySet()) {
+            candidates.add("Scene: " + clash.getValue().size() + " scene files have the ID " + clash.getKey() + " ("
+                    + clash.getValue().stream().map(f -> f.getFileName().toString()).toList()
+                    + "); the game loads only one of them. Rename the others.");
+        }
         if (projectManagementProblem != null) {
             candidates.add("Project management: " + projectManagementProblem);
         }
@@ -4662,13 +4772,49 @@ public final class EditorApplication implements ApplicationListener {
                 }
             }
             case DELETE_SCENE -> {
-                ImGui.text("Delete the saved ECS scene file? This cannot be undone.");
+                String id = currentSceneId();
+                ImGui.text("Move the scene file to the Recycle Bin?");
                 ImGui.text(activeSceneFile == null ? "" : activeSceneFile.toString());
+                if (pendingDeleteReferences.isEmpty()) {
+                    ImGui.textDisabled("No game code names " + id + " as a string.");
+                } else {
+                    ImGui.text("Game code that names " + id + " (fix it by hand):");
+                    for (SceneFiles.CodeReference ref : pendingDeleteReferences.subList(0,
+                            Math.min(8, pendingDeleteReferences.size()))) {
+                        ImGui.bulletText(ref.file().getFileName() + ":" + ref.line());
+                    }
+                }
                 if (sceneDirty) {
                     ImGui.text("Unsaved in-memory edits will also be discarded.");
                 }
-                if (ImGui.button("Delete Scene")) {
+                if (ImGui.button("Move to Recycle Bin##scene")) {
                     deleteActiveScene();
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
+            case SWITCH_SCENE -> {
+                ImGui.text("The scene " + currentSceneId() + " has unsaved changes.");
+                ImGui.text(pendingSceneFile == null || selectedEcsGame == null ? "" : "Open "
+                        + SceneFiles.idOf(GameManifest.assetsDirFor(selectedEcsGame), pendingSceneFile) + " instead?");
+                Path target = pendingSceneFile;
+                if (!sceneSaveBlocked()) {
+                    if (ImGui.button("Save and Switch")) {
+                        saveEcsWorld();
+                        if (!sceneDirty && target != null) {
+                            openScene(selectedEcsGame, target, false, false);
+                        }
+                        finishConfirmation();
+                    }
+                    ImGui.sameLine();
+                }
+                if (ImGui.button(sceneSaveBlocked() ? "Drop Edits and Switch" : "Discard and Switch")) {
+                    if (target != null) {
+                        openScene(selectedEcsGame, target, true, false);
+                    }
                     finishConfirmation();
                 }
                 ImGui.sameLine();
@@ -4909,8 +5055,14 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void requestDeleteScene() {
-        if (activeSceneFile == null || !sceneFileExists) {
+        if (activeSceneFile == null || !sceneFileExists || sceneSaveBlocked()
+                || pendingConfirmation != ConfirmationAction.NONE) {
             return;
+        }
+        try {
+            pendingDeleteReferences = SceneFiles.codeReferences(selectedEcsGame.root(), currentSceneId());
+        } catch (IOException | UncheckedIOException e) {
+            pendingDeleteReferences = List.of();
         }
         openConfirmation(ConfirmationAction.DELETE_SCENE);
     }
@@ -4941,20 +5093,28 @@ public final class EditorApplication implements ApplicationListener {
         pendingConfirmation = ConfirmationAction.NONE;
         gamePendingDelete = null;
         pendingCloseMap = null;
+        pendingSceneFile = null;
         confirmationPopupOpened = false;
     }
 
+    /** F-070: moves the open scene file to the Recycle Bin, lists code that names it, and opens another scene. */
     private void deleteActiveScene() {
-        if (activeSceneFile == null) {
+        if (activeSceneFile == null || selectedEcsGame == null || sceneSaveBlocked()) {
             return;
         }
+        ProjectInspector.GameProject game = selectedEcsGame;
+        String id = currentSceneId();
         try {
-            ecsSceneStore.delete(activeSceneFile);
-            clearEcsWorld();
+            SceneFiles.delete(activeSceneFile, GeneratedGameProjectManager.RecycleBin.desktop());
         } catch (IOException e) {
-            sceneProblem = "Could not delete " + activeSceneFile + ": " + e.getMessage();
+            sceneProblem = "Could not move " + activeSceneFile + " to the Recycle Bin: " + e.getMessage();
             LOG.warn(sceneProblem, e);
+            return;
         }
+        SCENE_LOG.info("Moved scene " + id + " to the Recycle Bin: " + activeSceneFile);
+        noteCodeReferences(id, " (its scene file was moved to the Recycle Bin)");
+        updateManifestForScene();
+        openScene(game, startSceneFor(game), true, false);
     }
 
     private void deletePendingProject() {
@@ -5003,13 +5163,25 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    /** Opens a game's world at the scene that was open last, else scene.main, else the first scene file (F-070). */
     private void openEcsWorld(ProjectInspector.GameProject game) {
-        Path sceneFile = EcsSceneDocumentStore.fileFor(game);
-        if (sceneDirty) {
+        openScene(game, startSceneFor(game), false, true);
+    }
+
+    /**
+     * Opens {@code sceneFile}. {@code discard}: unsaved edits of the open scene are dropped (the prompt was
+     * answered); {@code gameWide}: the game's panels (manifest, schema, prefabs, assets) are opened again too, as
+     * when a game is opened; a scene switch keeps them.
+     */
+    private void openScene(ProjectInspector.GameProject game, Path sceneFile, boolean discard, boolean gameWide) {
+        if (sceneDirty && !discard) {
             sceneProblem = sceneFile.equals(activeSceneFile)
                     ? "Save the current ECS World before reloading it."
                     : "Save the current ECS World before switching games.";
             return;
+        }
+        if (selectedEcsGame == null || !selectedEcsGame.root().equals(game.root())) {
+            gameWide = true;
         }
         if (prefabsDirty()) {
             sceneProblem = "Save or revert the prefab changes (Prefabs panel) before opening an ECS World.";
@@ -5019,27 +5191,11 @@ public final class EditorApplication implements ApplicationListener {
             EcsSceneDocument loaded = ecsSceneStore.load(sceneFile);
             selectedEcsGame = game;
             activeSceneFile = sceneFile;
-            loadSceneManifest(game);
-            loadComponentSchema(game, true);
             sceneView.open(GameManifest.assetsDirFor(game), previewResolutionFor(game));
             applySceneViewLighting(game);
-            prefabPreview.open(GameManifest.assetsDirFor(game), previewResolutionFor(game));
-            prefabs = new PrefabPanel(new PrefabStore(GameManifest.assetsDirFor(game),
-                    GeneratedGameProjectManager.RecycleBin.desktop()),
-                    game.builtInDemo() ? "Built-in demos are never saved; the prefab was not saved." : null);
-            inspectPrefab = false;
-            prefabActive = false;
-            prefabTasksPending = false;
-            prefabManifestPending = false;
-            if (assetBrowser != null) {
-                assetBrowser.dispose();
+            if (gameWide) {
+                openGamePanels(game);
             }
-            assetBrowser = new AssetsPanel(GameManifest.assetsDirFor(game),
-                    game.builtInDemo() ? "Built-in demos are never changed; import and manifest updates are off."
-                            : null);
-            shownAssetSelection = null;
-            assetDropProblem = null;
-            health = new ProjectHealthPanel(projectInspection == null ? game.root() : projectInspection.root());
             sceneDocument = loaded;
             history = new SceneHistory(loaded, SceneHistory.Selection.NONE);
             sceneFileExists = Files.isRegularFile(sceneFile, LinkOption.NOFOLLOW_LINKS);
@@ -5050,7 +5206,10 @@ public final class EditorApplication implements ApplicationListener {
             entityFilterInput.set("");
             worldOpen.set(true);
             focusWorldRequested = true;
-            SCENE_LOG.info("Opened game " + game.name() + ": " + sceneFile + (game.builtInDemo() ? " (demo)" : ""));
+            refreshSceneFiles();
+            rememberLastScene();
+            SCENE_LOG.info((gameWide ? "Opened game " + game.name() + ": " : "Opened scene ") + sceneFile
+                    + (game.builtInDemo() ? " (demo)" : ""));
         } catch (IOException e) {
             if (sceneFile.equals(activeSceneFile)) {
                 clearEcsWorld();
@@ -5058,6 +5217,31 @@ public final class EditorApplication implements ApplicationListener {
             sceneProblem = "Could not open " + sceneFile + ": " + e.getMessage();
             SCENE_LOG.warn(sceneProblem, e);
         }
+    }
+
+    /** The game-wide panels of an opened world: manifest, component schema, prefabs, assets, health. */
+    private void openGamePanels(ProjectInspector.GameProject game) {
+        loadSceneManifest(game);
+        loadComponentSchema(game, true);
+        sceneCodeNotes.clear();
+        playSceneSupported = SceneFiles.supportsPlayScene(game.root());
+        prefabPreview.open(GameManifest.assetsDirFor(game), previewResolutionFor(game));
+        prefabs = new PrefabPanel(new PrefabStore(GameManifest.assetsDirFor(game),
+                GeneratedGameProjectManager.RecycleBin.desktop()),
+                game.builtInDemo() ? "Built-in demos are never saved; the prefab was not saved." : null);
+        inspectPrefab = false;
+        prefabActive = false;
+        prefabTasksPending = false;
+        prefabManifestPending = false;
+        if (assetBrowser != null) {
+            assetBrowser.dispose();
+        }
+        assetBrowser = new AssetsPanel(GameManifest.assetsDirFor(game),
+                game.builtInDemo() ? "Built-in demos are never changed; import and manifest updates are off."
+                        : null);
+        shownAssetSelection = null;
+        assetDropProblem = null;
+        health = new ProjectHealthPanel(projectInspection == null ? game.root() : projectInspection.root());
     }
 
     private void saveEcsWorld() {
@@ -5138,9 +5322,298 @@ public final class EditorApplication implements ApplicationListener {
         applyEdit(updated, "Add Entity", null);
     }
 
+    // ---- Scene files (F-070) ----
+
+    /** The open scene's manifest ID ({@code scene.<path>}), or null when no scene is open. */
+    private String currentSceneId() {
+        return selectedEcsGame == null || activeSceneFile == null ? null
+                : SceneFiles.idOf(GameManifest.assetsDirFor(selectedEcsGame), activeSceneFile);
+    }
+
+    private void refreshSceneFiles() {
+        if (selectedEcsGame == null) {
+            sceneFiles = List.of();
+            sceneClashes = Map.of();
+            return;
+        }
+        Set<String> ids = new HashSet<>();
+        if (sceneManifest != null) {
+            for (GameManifest.Entry entry : sceneManifest.entries()) {
+                ids.add(entry.id());
+            }
+        }
+        try {
+            sceneFiles = SceneFiles.list(GameManifest.assetsDirFor(selectedEcsGame), ids);
+        } catch (IOException | UncheckedIOException e) {
+            sceneFiles = List.of();
+            sceneProblem = "Could not list the scene files: " + e.getMessage();
+            LOG.warn(sceneProblem, e);
+        }
+        sceneClashes = SceneFiles.clashes(sceneFiles);
+    }
+
+    /** The scene a game opens at: the last open one, else scene.main, else the first file, else a new main. */
+    private Path startSceneFor(ProjectInspector.GameProject game) {
+        List<SceneFiles.Entry> entries;
+        try {
+            entries = SceneFiles.list(GameManifest.assetsDirFor(game), Set.of());
+        } catch (IOException | UncheckedIOException e) {
+            entries = List.of();
+        }
+        return SceneFiles.startFile(entries, workspaceState.lastScene(game.root()).orElse(null),
+                EcsSceneDocumentStore.fileFor(game));
+    }
+
+    /** Remembers the open scene for its game in the workspace file. */
+    private void rememberLastScene() {
+        String id = currentSceneId();
+        if (id == null || workspaceState.lastScene(selectedEcsGame.root()).filter(id::equals).isPresent()) {
+            return;
+        }
+        WorkspaceStore.WorkspaceState updated = workspaceState.withLastScene(selectedEcsGame.root(), id);
+        workspaceState = updated;
+        if (workspaceProblem != null || !keepSettings) {
+            return;   // never overwrite a workspace file that could not be read
+        }
+        try {
+            workspaceStore.save(updated);
+        } catch (IOException | SecurityException e) {
+            workspaceProblem = "Could not save the last open scene: " + e.getMessage();
+            LOG.warn(workspaceProblem, e);
+        }
+    }
+
+    /** Switches to another scene of the open game, asking first when the open one has unsaved edits. */
+    private void requestOpenScene(Path file) {
+        if (selectedEcsGame == null || file == null || pendingConfirmation != ConfirmationAction.NONE) {
+            return;
+        }
+        Path target = file.toAbsolutePath().normalize();
+        if (activeSceneFile != null && target.equals(activeSceneFile.toAbsolutePath().normalize())) {
+            return;
+        }
+        if (sceneDirty || history.dirty(sceneDocument)) {
+            pendingSceneFile = target;
+            openConfirmation(ConfirmationAction.SWITCH_SCENE);
+            return;
+        }
+        openScene(selectedEcsGame, target, false, false);
+    }
+
+    /** New, Rename, Duplicate and Delete: off for built-in demos (they are never saved). */
+    private boolean canCreateScenes() {
+        return selectedEcsGame != null && !sceneSaveBlocked() && pendingConfirmation == ConfirmationAction.NONE
+                && sceneDialog == SceneDialog.NONE;
+    }
+
+    /** The game's scene files as menu items (File › Open Scene) or combo entries (the Scene panel). */
+    private void drawSceneChoices(boolean menu) {
+        Path open = activeSceneFile == null ? null : activeSceneFile.toAbsolutePath().normalize();
+        for (SceneFiles.Entry entry : sceneFiles) {
+            String label = entry.id() + (entry.inManifest() ? "" : "  (not in manifest)") + "##" + entry.file();
+            boolean selected = entry.file().equals(open);
+            if (menu ? ImGui.menuItem(label, "", selected) : ImGui.selectable(label, selected)) {
+                requestOpenScene(entry.file());
+            }
+        }
+        if (sceneFiles.isEmpty()) {
+            ImGui.textDisabled("No scene files yet: save this one or use New Scene...");
+        }
+    }
+
+    /** The Scene panel's header: the Scene combo and New, Duplicate, Rename and Delete. */
+    private void drawSceneSelector() {
+        String id = currentSceneId();
+        ImGui.setNextItemWidth(ImGui.getFontSize() * 16f);
+        if (ImGui.beginCombo("##sceneFiles", (id == null ? "" : id) + (sceneFileExists ? "" : "  (not saved yet)"))) {
+            if (ImGui.isWindowAppearing()) {
+                refreshSceneFiles();
+            }
+            drawSceneChoices(false);
+            ImGui.endCombo();
+        }
+        ImGui.setItemTooltip("The game's scene files (core/assets/scenes); pick one to open it.");
+        ImGui.beginDisabled(!canCreateScenes());
+        ImGui.sameLine();
+        if (ImGui.smallButton("New...")) {
+            openSceneDialog(SceneDialog.NEW);
+        }
+        ImGui.sameLine();
+        if (ImGui.smallButton("Duplicate...")) {
+            openSceneDialog(SceneDialog.DUPLICATE);
+        }
+        ImGui.beginDisabled(!sceneFileExists);
+        ImGui.sameLine();
+        if (ImGui.smallButton("Rename...")) {
+            openSceneDialog(SceneDialog.RENAME);
+        }
+        ImGui.sameLine();
+        if (ImGui.smallButton("Delete")) {
+            requestDeleteScene();
+        }
+        ImGui.endDisabled();
+        ImGui.endDisabled();
+        if (sceneSaveBlocked()) {
+            ImGui.setItemTooltip("Built-in demos are never changed: New, Duplicate, Rename and Delete are off.");
+        }
+        if (!sceneClashes.isEmpty()) {
+            Theme.warning("Two scene files have the same ID; see Problems.");
+        }
+    }
+
+    private void openSceneDialog(SceneDialog kind) {
+        if (!canCreateScenes() || (kind == SceneDialog.RENAME && !sceneFileExists)) {
+            return;
+        }
+        refreshSceneFiles();
+        Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+        String current = activeSceneFile == null ? "" : SceneFiles.nameOf(assets, activeSceneFile);
+        String name = "";
+        if (kind == SceneDialog.RENAME) {
+            name = current;
+        } else if (kind == SceneDialog.DUPLICATE) {
+            String base = SceneFiles.nameProblem(current) == null ? current : "scene";
+            name = base + "-copy";
+            for (int i = 2; i < 100 && SceneFiles.nameProblem(assets, name, sceneFiles) != null; i++) {
+                name = base + "-copy-" + i;
+            }
+        }
+        sceneNameInput.set(name);
+        sceneStartFrom.set(kind == SceneDialog.DUPLICATE ? 1 : 0);
+        sceneDialog = kind;
+        sceneDialogOpened = false;
+    }
+
+    /** The New, Duplicate and Rename Scene dialog. */
+    private void drawSceneDialog() {
+        if (sceneDialog == SceneDialog.NONE) {
+            return;
+        }
+        if (selectedEcsGame == null) {
+            sceneDialog = SceneDialog.NONE;
+            return;
+        }
+        String title = switch (sceneDialog) {
+            case NEW -> "New Scene";
+            case DUPLICATE -> "Duplicate Scene";
+            default -> "Rename Scene";
+        } + "###sceneDialog";
+        if (!sceneDialogOpened) {
+            ImGui.openPopup(title);
+            sceneDialogOpened = true;
+        }
+        if (!ImGui.beginPopupModal(title, ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        Path assets = GameManifest.assetsDirFor(selectedEcsGame);
+        String id = currentSceneId();
+        ImGui.text(switch (sceneDialog) {
+            case NEW -> "Name of the new scene file";
+            case DUPLICATE -> "Name of the copy of " + id;
+            default -> "New name for " + id;
+        });
+        if (ImGui.isWindowAppearing()) {
+            ImGui.setKeyboardFocusHere();
+        }
+        ImGui.setNextItemWidth(ImGui.getFontSize() * 20f);
+        ImGui.inputTextWithHint("##sceneName", "levels/forest", sceneNameInput);
+        String name = sceneNameInput.get().strip();
+        if (sceneDialog == SceneDialog.NEW) {
+            ImGui.text("Start from:");
+            ImGui.sameLine();
+            ImGui.radioButton("Empty", sceneStartFrom, 0);
+            ImGui.sameLine();
+            ImGui.radioButton("Copy of " + id, sceneStartFrom, 1);
+            ImGui.textDisabled(sceneStartFrom.get() == 0
+                    ? "No entities; the Scene Settings (map, camera, music) of " + id + "."
+                    : "The entities and Scene Settings of " + id + ".");
+        }
+        String problem = SceneFiles.nameProblem(assets, name, sceneFiles);
+        if (problem == null && sceneDialog != SceneDialog.RENAME && sceneDirty) {
+            problem = "Save the open scene first (Ctrl+S): the new scene opens in its place.";
+        }
+        if (problem == null) {
+            ImGui.textDisabled("scenes/" + name + SceneFiles.SUFFIX + "  ->  " + SceneFiles.idFor(name));
+        } else if (!name.isEmpty()) {
+            Theme.warning(problem);
+        }
+        ImGui.beginDisabled(problem != null);
+        boolean apply = ImGui.button(sceneDialog == SceneDialog.RENAME ? "Rename" : "Create")
+                || (problem == null && ImGui.isKeyPressed(ImGuiKey.Enter, false));
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        boolean cancel = ImGui.button("Cancel") || ImGui.isKeyPressed(ImGuiKey.Escape, false);
+        if (apply && problem == null) {
+            SceneDialog kind = sceneDialog;
+            closeSceneDialog();
+            applySceneDialog(kind, name);
+        } else if (cancel) {
+            closeSceneDialog();
+        }
+        ImGui.endPopup();
+    }
+
+    private void closeSceneDialog() {
+        ImGui.closeCurrentPopup();
+        sceneDialog = SceneDialog.NONE;
+        sceneDialogOpened = false;
+    }
+
+    /** Writes the new scene file (or moves the open one), runs assetManifest and opens it. */
+    private void applySceneDialog(SceneDialog kind, String name) {
+        ProjectInspector.GameProject game = selectedEcsGame;
+        if (game == null || sceneSaveBlocked()) {
+            return;
+        }
+        Path assets = GameManifest.assetsDirFor(game);
+        try {
+            if (kind == SceneDialog.RENAME) {
+                String oldId = currentSceneId();
+                activeSceneFile = SceneFiles.rename(assets, activeSceneFile, name);
+                String newId = currentSceneId();
+                SCENE_LOG.info("Renamed scene " + oldId + " to " + newId);
+                noteCodeReferences(oldId, " (now \"" + newId + "\")");
+                refreshSceneFiles();
+                rememberLastScene();
+                updateManifestForScene();
+                return;
+            }
+            EcsSceneDocument document = kind == SceneDialog.NEW && sceneStartFrom.get() == 0
+                    ? EcsSceneDocument.empty().withSettings(sceneDocument.settings()) : sceneDocument;
+            Path file = SceneFiles.fileFor(assets, name);
+            ecsSceneStore.save(file, document);
+            SCENE_LOG.info((kind == SceneDialog.NEW ? "Created scene " : "Duplicated scene " + currentSceneId()
+                    + " as ") + SceneFiles.idFor(name) + ": " + file);
+            updateManifestForScene();
+            openScene(game, file, true, false);
+        } catch (IOException | RuntimeException e) {
+            sceneProblem = "Could not " + (kind == SceneDialog.RENAME ? "rename the scene to " : "create ")
+                    + "scenes/" + name + SceneFiles.SUFFIX + ": " + e.getMessage();
+            LOG.warn(sceneProblem, e);
+        }
+    }
+
+    /** Lists the game code that still names {@code sceneId} as a string in Problems (the editor never edits code). */
+    private void noteCodeReferences(String sceneId, String suffix) {
+        sceneCodeNotes.clear();
+        Path root = selectedEcsGame.root();
+        try {
+            for (SceneFiles.CodeReference ref : SceneFiles.codeReferences(root, sceneId)) {
+                sceneCodeNotes.add("Scene: " + root.relativize(ref.file()).toString().replace('\\', '/') + ":"
+                        + ref.line() + " still names \"" + sceneId + "\"" + suffix + "; fix the code by hand.");
+            }
+        } catch (IOException | UncheckedIOException e) {
+            sceneCodeNotes.add("Scene: could not search the game code for \"" + sceneId + "\": " + e.getMessage());
+        }
+    }
+
     private void clearEcsWorld() {
         selectedEcsGame = null;
         activeSceneFile = null;
+        sceneFiles = List.of();
+        sceneClashes = Map.of();
+        sceneCodeNotes.clear();
+        playSceneSupported = false;
         sceneDocument = EcsSceneDocument.empty();
         history = new SceneHistory(sceneDocument, SceneHistory.Selection.NONE);
         selectedEntityId = null;
@@ -5374,6 +5847,7 @@ public final class EditorApplication implements ApplicationListener {
         }
         if (selectedEcsGame != null) {
             loadSceneManifest(selectedEcsGame);   // a task may have added manifest entries (F-046 combos)
+            refreshSceneFiles();   // F-070: "(not in manifest)" marks
         }
         refreshAnimationsAfterTask(taskVersion);
         try {

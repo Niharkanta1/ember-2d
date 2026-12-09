@@ -52,12 +52,12 @@ final class AssetPreviews {
     /** How a file is previewed. */
     enum Kind {
         TEXTURE, ATLAS, BITMAP_FONT, FREETYPE, SOUND, MUSIC, PARTICLE, TEXT,
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, UI_LAYOUT, NONE;
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, UI_LAYOUT, SCENE, NONE;
 
         /** Whether the file opens in its own tab or panel rather than in the Asset Preview. */
         boolean opensElsewhere() {
             return this == MAP || this == ANIMATION || this == AUTOTILE || this == PREFAB || this == MATERIAL
-                    || this == UI_LAYOUT;
+                    || this == UI_LAYOUT || this == SCENE;
         }
     }
 
@@ -82,6 +82,9 @@ final class AssetPreviews {
         }
         if (lower.endsWith(".material.json")) {
             return Kind.MATERIAL;
+        }
+        if (lower.endsWith(".scene.json") || "scene".equals(item.type())) {
+            return Kind.SCENE;   // F-070: opens in the World panel
         }
         if (lower.endsWith(".ui.json") || "ui".equals(item.type())) {
             return Kind.UI_LAYOUT;   // F-062

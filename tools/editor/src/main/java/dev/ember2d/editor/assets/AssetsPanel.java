@@ -61,7 +61,7 @@ public final class AssetsPanel {
 
     /** Where a file that is not previewed here opens. */
     public enum OpenTarget {
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE, UI_LAYOUT
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE, UI_LAYOUT, SCENE
     }
 
     /** Where {@code item} opens, or null when the Asset Preview shows it. */
@@ -74,6 +74,7 @@ public final class AssetsPanel {
             case MATERIAL -> OpenTarget.MATERIAL;
             case PARTICLE -> OpenTarget.PARTICLE;   // F-061: previewed here, edited in a Particle tab
             case UI_LAYOUT -> OpenTarget.UI_LAYOUT;   // F-062
+            case SCENE -> OpenTarget.SCENE;   // F-070
             default -> null;
         };
     }
@@ -642,6 +643,7 @@ public final class AssetsPanel {
             case MATERIAL -> "Open in Material tab";
             case PARTICLE -> "Edit in Particle tab";
             case UI_LAYOUT -> "Open in UI Layout tab";
+            case SCENE -> "Open in World";
             default -> "Open";
         };
     }

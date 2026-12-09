@@ -61,6 +61,25 @@ class WorkspaceStoreTest {
     }
 
     @Test
+    void theLastScenePerGameRoundTripsAndIsKeptByOtherChanges() throws IOException {
+        WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
+        Path game = tempDirectory.resolve("demos/demo-scenes");
+        store.save(WorkspaceStore.WorkspaceState.empty().withLastScene(game, "scene.forest")
+                .withUi(WorkspaceStore.UiSettings.DEFAULTS.withScale(125)).withTiledPath("tiled")
+                .withUiLayoutPreview(game, WorkspaceStore.UiLayoutPreview.DEFAULTS)
+                .withSceneViewLighting(game, WorkspaceStore.SceneViewLighting.DEFAULTS).addRecent(tempDirectory));
+        WorkspaceStore.WorkspaceState loaded = store.load();
+        assertThat(loaded.lastScene(game)).contains("scene.forest");
+        assertThat(loaded.lastScene(tempDirectory)).isEmpty();
+        assertThat(Files.readString(store.file())).contains("\"lastScenes\"");
+        assertThat(loaded.withLastScene(game, null).lastScene(game)).as("forgotten").isEmpty();
+
+        Files.writeString(store.file(), """
+                { "schemaVersion": 1, "recentProjects": [], "lastScenes": { "g": 3, "h": "scene.cave" } }""");
+        assertThat(store.load().lastScenes()).containsOnlyKeys("h");   // a bad value is dropped
+    }
+
+    @Test
     void sceneViewParticlesRoundTripsPerGameAndDefaultsToOff() throws IOException {
         WorkspaceStore store = new WorkspaceStore(tempDirectory.resolve("workspace.json"));
         Path game = tempDirectory.resolve("demos/demo-particles");

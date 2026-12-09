@@ -15,7 +15,8 @@ import java.util.Objects;
  * View's particles and writes {@code scene-view-particles.png} (or {@code scene-view-lit.png} with the lighting too).
  * With {@code --ui-layout <id>} (F-062) it opens that layout's UI Layout tab, optionally at {@code --profile <id>}
  * ({@code desktop}, {@code desktop1080}, {@code fullscreen}, {@code phone}, {@code tablet}), and writes
- * {@code ui-<id>.png} (or {@code ui-<id>-<profile>.png}).
+ * {@code ui-<id>.png} (or {@code ui-<id>-<profile>.png}). With {@code --scene <id>} (F-070) the World opens that
+ * scene file first.
  */
 public final class ScreenshotRun {
 
@@ -41,6 +42,7 @@ public final class ScreenshotRun {
     private final String uiLayout;
     private final String profile;
     private final List<Shot> shots;
+    private String scene;
     private int index;
     private int frames;
 
@@ -98,6 +100,17 @@ public final class ScreenshotRun {
         } else {
             this.shots = SHOTS;
         }
+    }
+
+    /** {@code --scene <id>} (F-070): the scene file to open in the World before the pictures; null for the default. */
+    public ScreenshotRun withScene(String sceneId) {
+        this.scene = sceneId;
+        return this;
+    }
+
+    /** The scene to open, or null for the one the game opens at. */
+    public String scene() {
+        return scene;
     }
 
     /** Whether the Scene View's lighting preview is turned on for the picture (F-060). */

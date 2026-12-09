@@ -28,6 +28,18 @@ class EditorMainArgsTest {
     }
 
     @Test
+    void sceneOpensThatSceneFileForAnyPicture() {
+        ScreenshotRun run = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
+                "--game", "demo-scenes", "--scene", "scene.forest"});
+        assertThat(run.scene()).isEqualTo("scene.forest");
+        assertThat(run.shots()).hasSize(4);
+        assertThat(EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".", "--game", "g"})
+                .scene()).isNull();
+        assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--scene", "scene.forest"}))
+                .hasMessageContaining("--project and --game");
+    }
+
+    @Test
     void materialRunTakesOnePictureOfTheTab() {
         ScreenshotRun run = EditorMain.screenshotRun(new String[] {"--screenshot", "shots", "--project", ".",
                 "--game", "demo-materials", "--material", "material.glow"});
