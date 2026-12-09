@@ -65,14 +65,15 @@ The editor reopens with the panels where you left them. View › Reset Layout pu
    click it under Recent Projects. Every game under `demos/` is listed:
    - `built-in demo` for `demo-*` games;
    - `generated` for games made with `newGame`.
-2. **Run a game.** **Run** starts `:demos:<game>:desktop:run`, the dev launcher with hot reload
+2. **Run a game.** **Run** starts `:projects:<game>:desktop:run` (`:demos:<game>:...` for a built-in demo; the same
+   holds for every task path in this chapter), the dev launcher with hot reload
    and the F1 dev tools. Task Output shows its log, and **Cancel Task** stops it.
 3. **Create a game.** Fill in name, package and title, pick a template and press **Create Game**.
    This runs `newGame` (chapter 06 §1). Problems lists every invalid input together, and nothing is
    written.
 4. **Remove a generated game.** Use the **…** button beside the game, then **Move to Recycle
    Bin…**:
-   - The confirmation shows the exact `demos/<game>` folder.
+   - The confirmation shows the exact `projects/<game>` folder.
    - The editor removes the game's lines from `settings.gradle` and moves the folder to the
      Recycle Bin.
    - It never deletes permanently. If the Recycle Bin is not available, it reports an error.
@@ -110,7 +111,7 @@ written until you save.
   - **Entity references** (an `EntityRef` field) cannot be set from a scene file. They come from a
     Tiled object reference or from code, so the row is read-only.
 - **The component schema.** The editor learns your components' fields by running
-  `./gradlew :demos:<game>:core:componentSchema` when you open a game whose schema is missing or
+  `./gradlew :projects:<game>:core:componentSchema` when you open a game whose schema is missing or
   older than its code or prefabs. The result is `core/build/ember/component-schema.json`. After you
   change a component class in a kit, press **Refresh schema** in the Inspector. While there is no
   schema, components are edited as JSON.
@@ -1021,11 +1022,11 @@ made. Open it with **View › Build** or **Tasks › Build › *target*** (it do
 
 | Target | Runs | Makes |
 | --- | --- | --- |
-| Tests | `:demos:<game>:core:test` | nothing kept |
-| Windows x64, Linux x64, macOS x64, macOS Apple Silicon | `:demos:<game>:desktop:packageWinX64` (`LinuxX64`, `MacX64`, `MacM1`) | `desktop/build/construo/dist/<name>-<target>.zip` |
-| Android debug APK | `:demos:<game>:android:assembleDebug` | the `.apk` |
-| Android release APK | `:demos:<game>:android:assembleRelease` | the `.apk` and `mapping.txt` |
-| Android bundle (AAB) | `:demos:<game>:android:bundleRelease` | the `.aab` and `mapping.txt` |
+| Tests | `:projects:<game>:core:test` | nothing kept |
+| Windows x64, Linux x64, macOS x64, macOS Apple Silicon | `:projects:<game>:desktop:packageWinX64` (`LinuxX64`, `MacX64`, `MacM1`) | `desktop/build/construo/dist/<name>-<target>.zip` |
+| Android debug APK | `:projects:<game>:android:assembleDebug` | the `.apk` |
+| Android release APK | `:projects:<game>:android:assembleRelease` | the `.apk` and `mapping.txt` |
+| Android bundle (AAB) | `:projects:<game>:android:bundleRelease` | the `.aab` and `mapping.txt` |
 
 The panel shows the build's output under **Build output** as it runs (Task Output has the same lines);
 **Cancel build** there stops it. Each desktop package downloads a Java runtime (about 200 MB), so it takes a
@@ -1063,7 +1064,7 @@ one only warns.
 
 **What is kept.** When the build succeeds, the panel finds the files it made (only files newer than the
 build's start):
-- **A game made with New Game** keeps a copy in `demos/<game>/releases/<version>/<target>/`, for example
+- **A game made with New Game** keeps a copy in `projects/<game>/releases/<version>/<target>/`, for example
   `releases/0.1.0/android-bundle/`, with a `release.json`: version, version code, target, time, commit
   (and whether there were uncommitted changes), each file's SHA-256 and the checklist. A second build of
   the same version and target goes to `android-bundle-2`, then `-3`; nothing is overwritten or deleted.
@@ -1390,7 +1391,7 @@ Scene menu has the same lists under **Play on Emulator** and **Play on Phone**.
 **What happens** (Task Output shows each step, the toolbar shows where it is):
 1. For an AVD that is not running, the editor starts it (*Starting the emulator ember-api23...*)
    and waits for it to finish booting, at most 4 minutes. A cold boot can take a few minutes.
-2. It runs `:demos:<game>:android:installDebug` for that one device (`ANDROID_SERIAL`).
+2. It runs `:projects:<game>:android:installDebug` for that one device (`ANDROID_SERIAL`).
 3. It launches the app (*Launched dev.ember2d.demo.input on emulator-5554.*).
 4. The app's log (`adb logcat` for its process) streams into Task Output until the app ends.
 

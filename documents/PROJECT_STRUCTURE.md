@@ -20,7 +20,8 @@ ember2d/
 │   ├── kit-platformer-box2d/    # bridge: the platformer kit on Box2D (ADR-024)
 │   ├── kit-topdown/             # genre: movement + packages shooter, rpg
 │   └── kit-novel/               # genre: visual novel staging and reader features
-├── demos/                       # each demo doubles as a project template
+├── demos/                       # built-in demos; each demo doubles as a project template
+├── projects/                    # games made with New Game (ADR-029); a game's releases/ is never committed
 │   ├── demo-platformer/
 │   │   ├── core/                # game code and assets (shared by both launchers)
 │   │   ├── desktop/             # desktop launcher
@@ -31,7 +32,7 @@ ember2d/
 ├── tools/
 │   ├── editor/                  # standalone desktop authoring workbench (not a game dependency; ADR-027)
 │   ├── android-api-check/       # build-only Android module: lints shared sources against minSdk (I-016)
-│   ├── new-game/                # project generator: ./gradlew newGame creates demos/<game> (F-027, I-580)
+│   ├── new-game/                # project generator: ./gradlew newGame creates projects/<game> (F-027, I-580)
 │   ├── asset-tools/             # ./gradlew assetManifest and makeClips (F-028, I-590)
 │   └── tiled-types/             # Gradle task: generate Tiled custom types from prefabs (F-009)
 ├── assets-src/                  # source art: Aseprite files, Tiled projects and templates, Ink sources
@@ -52,7 +53,7 @@ ember2d/
 ├── gradle.properties
 └── README.md                    # short project readme pointing to documents/README.md
 ```
-All paths in the documents are relative to `documents/` (for example `specs/F-001-CORE-LIFECYCLE.md` means `documents/specs/F-001-CORE-LIFECYCLE.md`), except code paths such as `ember-core/...`, `kits/...`, `demos/...`, `tools/...` and `assets-src/...`, which are relative to the repository root.
+All paths in the documents are relative to `documents/` (for example `specs/F-001-CORE-LIFECYCLE.md` means `documents/specs/F-001-CORE-LIFECYCLE.md`), except code paths such as `ember-core/...`, `kits/...`, `demos/...`, `projects/...`, `tools/...` and `assets-src/...`, which are relative to the repository root.
 
 ## Notes
 - **Demo assets** live in each demo's `core/assets/` folder (shared by desktop and Android), produced from `assets-src/` (atlas packing via a Gradle task, Ink compiled to JSON).

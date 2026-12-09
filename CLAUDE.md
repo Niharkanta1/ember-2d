@@ -1,6 +1,6 @@
 # CLAUDE.md — standing instructions for Ember2D
 
-Ember2D is a 2D game framework on libGDX (Java), desktop + Android. This file only points into the docs;
+Ember2D is a 2D game engine on libGDX (Java), desktop + Android, with an optional editor (ADR-029). This file only points into the docs;
 it does not replace them.
 
 ## Source of truth

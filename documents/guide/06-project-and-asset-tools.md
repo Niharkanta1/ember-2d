@@ -13,15 +13,15 @@ The wiki page "Working Without an Editor" covers every other job (prefabs, enemi
 ```sh
 ./gradlew newGame -PgameName=forest-run -PgamePackage=com.example.forest -PgameTitle="Forest Run" -Ptemplate=blank
 ```
-- **What it creates:** `demos/forest-run/core`, `desktop` and `android`, in your package, with the classes `ForestRunGame` (the config) and `ForestRunComponents` (the component setup). It adds the three `include` lines to `settings.gradle`.
+- **What it creates:** `projects/forest-run/core`, `desktop` and `android`, in your package, with the classes `ForestRunGame` (the config) and `ForestRunComponents` (the component setup). It adds the three `include` lines to `settings.gradle`.
 - **Templates:**
   - `blank`: one scene that shows the title, a font, input bindings (with gamepad), an architecture test and a `tiledTypes` task.
   - `platformer`, `shooter`, `rpg`, `novel`: a full renamed copy of that demo.
 - **Checks first:** bad names, bad packages, a title with quotes and an existing folder are all reported together, and nothing is written.
 - **Next:**
   ```sh
-  ./gradlew :demos:forest-run:desktop:run
-  ./gradlew :demos:forest-run:android:installDebug
+  ./gradlew :projects:forest-run:desktop:run
+  ./gradlew :projects:forest-run:android:installDebug
   ```
 
 ## 2. The manifest without typing
@@ -59,7 +59,7 @@ What's left by hand is optional: `"mode": "once"` for a death clip, or footstep 
 
 ## 4. Prefabs in Tiled
 ```sh
-./gradlew :demos:forest-run:core:tiledTypes
+./gradlew :projects:forest-run:core:tiledTypes
 ```
 - **What it writes:** `assets/maps/forest-run.tiled-project` (in games made from the blank template) with every registered component and prefab.
 - **In Tiled:** open the project, and an object's **Class** offers your prefabs, with their fields as properties to override per object.
@@ -68,7 +68,7 @@ What's left by hand is optional: `"mode": "once"` for a death clip, or footstep 
 ## 5. A worked example
 Going from nothing to an animated hero with these tools:
 1. `newGame -PgameName=forest-run -PgamePackage=com.example.forest`.
-2. Copy `Idle (32x32).png` and `Run (32x32).png` into `demos/forest-run/core/assets/gfx/hero/`.
+2. Copy `Idle (32x32).png` and `Run (32x32).png` into `projects/forest-run/core/assets/gfx/hero/`.
 3. `makeClips -Pgame=forest-run -Pfrom=gfx/hero`.
 4. Give an entity an `Animator` (`clipSet` `anim.hero`, `clip` `run`), a `Sprite` and a `Transform`, and add `AnimationSystem` and `SpriteRenderSystem` to the scene.
 

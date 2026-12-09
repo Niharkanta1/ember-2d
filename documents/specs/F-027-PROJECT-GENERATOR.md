@@ -1,6 +1,6 @@
 # F-027 — Project generator
 
-- Status: Ready (written and approved in I-580, 2026-11-27: the developer asked for the generator, "build the generator")
+- Status: Ready (written and approved in I-580, 2026-11-27: the developer asked for the generator, "build the generator"); amended 2026-12-09, see the end
 - Phase: 6 (tooling)
 - Module: `tools/new-game` (build-time tool; not part of any game)
 - Depends on: F-020 (packaging), the demos as templates
@@ -93,3 +93,17 @@ public final class NewGame {
   - binary files are identical copies.
 - Refusing an existing folder without writing anything.
 - By hand in I-580: generate a game from each template into the real repository, run `./gradlew build` with them, run the blank game on desktop, then remove the test games.
+
+## Amendment 2026-12-09 (developer request, ADR-029)
+- New games are created in `projects/<gameName>` (Gradle path `:projects:<gameName>`, settings line
+  `include 'projects:<gameName>:<module>'`) instead of `demos/<gameName>`. The built-in demos, which are
+  the templates, stay in `demos/`.
+- Renaming rule 5 also maps `:demos:demo-<t>` to `:projects:<gameName>`, and `demos/demo-<t>` to
+  `projects/<gameName>`.
+- A name is refused if `projects/<gameName>` or `demos/<gameName>` exists, or if `settings.gradle` already
+  includes a game of that name.
+- The root build's module rules, the `componentSchema` task, `assetManifest -Pgame` (which looks in
+  `projects/` first) and the editor accept games in both folders.
+- Verified 2026-12-09: a game generated from the platformer template into `projects/` passed its tests, the
+  desktop compile, the Android debug build, `assetManifest`, `componentSchema` and
+  `verifyModuleDependencies`, and was then removed.

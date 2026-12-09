@@ -1,7 +1,7 @@
 # Ember2D — SPEC-Driven Development Package
 
 **Working name:** Ember2D (verify trademark/domain availability before public release).
-**Tagline:** A focused 2D game framework for platformers, shooters, bullet hell, RPGs and visual novels on libGDX — for desktop and Android.
+**Tagline:** A focused 2D game engine for platformers, shooters, bullet hell, RPGs and visual novels on libGDX — for desktop and Android.
 
 This package is a living engineering specification, not a code implementation. It defines scope, architecture, module contracts, milestones, validation and a specification-first workflow.
 

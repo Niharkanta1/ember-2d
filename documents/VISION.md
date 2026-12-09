@@ -1,7 +1,7 @@
 # Vision & Product Definition
 
 ## Vision
-Create a small, modular, Java-first 2D game framework on libGDX, with practical reusable runtime systems and a content pipeline built on proven external tools, enabling rapid creation of platformers, top-down shooters, bullet-hell games, top-down RPGs and visual novels for desktop and Android.
+Create a small, modular, Java-first 2D game engine on libGDX (it began as a framework; see ADR-029), with an optional desktop editor, with practical reusable runtime systems and a content pipeline built on proven external tools, enabling rapid creation of platformers, top-down shooters, bullet-hell games, top-down RPGs and visual novels for desktop and Android.
 
 Ember2D's value is **an opinionated integration layer plus genre kits**, not a re-implementation of libGDX. Where libGDX or its ecosystem already solves a problem well (asset loading, UI, tilemaps, particles, AI, dialogue), Ember2D wraps it thinly and adds conventions.
 
@@ -27,7 +27,8 @@ Ember2D's value is **an opinionated integration layer plus genre kits**, not a r
 8. Implement specifications in small, reviewable increments.
 9. No broad refactors without an approved change proposal.
 10. Every engine and kit change must keep the Android build working.
-11. The standalone desktop editor is a first-class authoring workbench built on the framework;
+11. The standalone desktop editor is a first-class authoring workbench built on the engine; it is optional, and
+    every feature also works from code and data files (the no-editor workflow);
     existing in-game dev tools and external authoring tools remain supported.
 
 ## Genre profiles (kits)
