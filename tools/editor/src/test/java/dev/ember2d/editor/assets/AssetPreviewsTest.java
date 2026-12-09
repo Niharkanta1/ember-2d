@@ -53,6 +53,10 @@ class AssetPreviewsTest {
         assertThat(AssetsPanel.openTarget(item("scenes/levels/forest.scene.json", "scene")))
                 .isEqualTo(AssetsPanel.OpenTarget.SCENE);
         assertThat(AssetsPanel.openLabel(Kind.SCENE)).isEqualTo("Open in World");
+        // F-063: the game's input.json opens in the Input tab; other JSON files do not
+        assertThat(AssetsPanel.openTarget(item("input.json", "json"))).isEqualTo(AssetsPanel.OpenTarget.INPUT);
+        assertThat(AssetsPanel.openTarget(item("data/input.json", "json"))).isNull();
+        assertThat(AssetsPanel.openLabel(Kind.INPUT)).isEqualTo("Open in Input tab");
     }
 
     @Test

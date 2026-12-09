@@ -1,5 +1,6 @@
 package dev.ember2d.editor.animation;
 
+import dev.ember2d.editor.io.JsonLayout;
 import dev.ember2d.editor.io.JsonTree;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -9,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -20,51 +20,11 @@ import java.util.Map;
  */
 public abstract sealed class AnimationDocument permits ClipsDocument, AsmDocument {
 
-    /** How the file is laid out. */
-    record Layout(String indent, String newline, String end, boolean flatArraysInline) {
-
-        static final Layout DEFAULT = new Layout(" ", "\n", "\n", true);
-
-        static Layout of(String text, JsonTree.Node root) {
-            int nl = text.indexOf('\n');
-            String newline = nl > 0 && text.charAt(nl - 1) == '\r' ? "\r\n" : "\n";
-            String indent = " ";
-            if (nl >= 0) {
-                int i = nl + 1;
-                int start = i;
-                while (i < text.length() && (text.charAt(i) == ' ' || text.charAt(i) == '\t')) {
-                    i++;
-                }
-                if (i > start) {
-                    indent = text.substring(start, i);
-                }
-            }
-            String end = text.substring(text.stripTrailing().length()).replace("\r\n", "\n");
-            Boolean flat = firstFlatArray(root);
-            return new Layout(indent, newline, end, flat == null || flat);
-        }
-
-        private static Boolean firstFlatArray(JsonTree.Node n) {
-            if (n.type == JsonTree.Type.ARRAY && !n.items.isEmpty() && flat(n)) {
-                return n.inline;
-            }
-            Iterable<JsonTree.Node> children = n.type == JsonTree.Type.OBJECT ? n.fields.values()
-                    : n.type == JsonTree.Type.ARRAY ? n.items : List.of();
-            for (JsonTree.Node c : children) {
-                Boolean b = firstFlatArray(c);
-                if (b != null) {
-                    return b;
-                }
-            }
-            return null;
-        }
-    }
-
     final JsonTree.Node root;
-    final Layout layout;
+    final JsonLayout layout;
     final String source;
 
-    AnimationDocument(JsonTree.Node root, Layout layout, String source) {
+    AnimationDocument(JsonTree.Node root, JsonLayout layout, String source) {
         this.root = root;
         this.layout = layout;
         this.source = source;
@@ -92,11 +52,7 @@ public abstract sealed class AnimationDocument permits ClipsDocument, AsmDocumen
 
     /** The file's text, in its own layout. */
     public String toJson() {
-        StringBuilder sb = new StringBuilder();
-        write(root, 0, false, null, sb);
-        sb.append(layout.end());
-        String text = sb.toString();
-        return "\r\n".equals(layout.newline()) ? text.replace("\n", "\r\n") : text;
+        return layout.write(root);
     }
 
     /** Whether two documents hold the same values (key order included). */
@@ -119,115 +75,6 @@ public abstract sealed class AnimationDocument permits ClipsDocument, AsmDocumen
         } finally {
             Files.deleteIfExists(temp);
         }
-    }
-
-    private static boolean flat(JsonTree.Node array) {
-        for (JsonTree.Node item : array.items) {
-            if (item.type == JsonTree.Type.OBJECT || item.type == JsonTree.Type.ARRAY) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** Whether to write a container on one line: forced inside a one-line parent, else its own, else a neighbour's. */
-    private boolean oneLine(JsonTree.Node n, boolean forced, Boolean neighbour) {
-        if (forced || n.fields != null && n.fields.isEmpty() || n.items != null && n.items.isEmpty()) {
-            return true;
-        }
-        if (n.inline != null) {
-            return n.inline;
-        }
-        if (neighbour != null) {
-            return neighbour;
-        }
-        return n.type == JsonTree.Type.ARRAY && flat(n) && layout.flatArraysInline();
-    }
-
-    /** The layout of the first sibling of the same kind that was read from the file, or null. */
-    private static Boolean neighbour(Iterable<JsonTree.Node> siblings, JsonTree.Node n) {
-        for (JsonTree.Node s : siblings) {
-            if (s != n && s.type == n.type && s.inline != null
-                    && (n.type != JsonTree.Type.ARRAY || flat(s) == flat(n))) {
-                return s.inline;
-            }
-        }
-        return null;
-    }
-
-    private void write(JsonTree.Node n, int depth, boolean forced, Boolean neighbour, StringBuilder sb) {
-        switch (n.type) {
-            case OBJECT -> {
-                boolean line = oneLine(n, forced, neighbour);
-                if (n.fields.isEmpty()) {
-                    sb.append("{}");
-                    return;
-                }
-                sb.append('{');
-                boolean first = true;
-                for (Map.Entry<String, JsonTree.Node> e : n.fields.entrySet()) {
-                    if (line) {
-                        sb.append(first ? "" : ", ");
-                    } else {
-                        sb.append(first ? "\n" : ",\n").append(layout.indent().repeat(depth + 1));
-                    }
-                    first = false;
-                    quote(e.getKey(), sb);
-                    sb.append(": ");
-                    JsonTree.Node v = e.getValue();
-                    write(v, depth + 1, line, v.inline == null ? neighbour(n.fields.values(), v) : null, sb);
-                }
-                if (!line) {
-                    sb.append('\n').append(layout.indent().repeat(depth));
-                }
-                sb.append('}');
-            }
-            case ARRAY -> {
-                boolean line = oneLine(n, forced, neighbour);
-                if (n.items.isEmpty()) {
-                    sb.append("[]");
-                    return;
-                }
-                sb.append('[');
-                for (int i = 0; i < n.items.size(); i++) {
-                    if (line) {
-                        sb.append(i == 0 ? "" : ", ");
-                    } else {
-                        sb.append(i == 0 ? "\n" : ",\n").append(layout.indent().repeat(depth + 1));
-                    }
-                    JsonTree.Node v = n.items.get(i);
-                    write(v, depth + 1, line, v.inline == null ? neighbour(n.items, v) : null, sb);
-                }
-                if (!line) {
-                    sb.append('\n').append(layout.indent().repeat(depth));
-                }
-                sb.append(']');
-            }
-            case STRING -> quote(n.text, sb);
-            default -> sb.append(n.text);
-        }
-    }
-
-    private static void quote(String s, StringBuilder sb) {
-        sb.append('"');
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '"' -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                default -> {
-                    if (c < 0x20) {
-                        sb.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        sb.append(c);
-                    }
-                }
-            }
-        }
-        sb.append('"');
     }
 
     // ------------------------------------------------------------------ helpers for subclasses

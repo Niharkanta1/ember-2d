@@ -1,5 +1,6 @@
 package dev.ember2d.editor.animation;
 
+import dev.ember2d.editor.io.JsonLayout;
 import dev.ember2d.editor.io.JsonTree;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -79,7 +80,7 @@ public final class AsmDocument extends AnimationDocument {
         }
     }
 
-    private AsmDocument(JsonTree.Node root, Layout layout, String source) {
+    private AsmDocument(JsonTree.Node root, JsonLayout layout, String source) {
         super(root, layout, source);
     }
 
@@ -94,7 +95,7 @@ public final class AsmDocument extends AnimationDocument {
 
     static AsmDocument parse(String text, String source) throws IOException {
         JsonTree.Node root = parseRoot(text, source, "a state machine");
-        return new AsmDocument(root, Layout.of(text, root), source);
+        return new AsmDocument(root, JsonLayout.of(text, root), source);
     }
 
     /**
@@ -119,7 +120,7 @@ public final class AsmDocument extends AnimationDocument {
         }
         root.put("states", states);
         root.put("transitions", JsonTree.Node.array());
-        return new AsmDocument(root, Layout.DEFAULT, source);
+        return new AsmDocument(root, JsonLayout.DEFAULT, source);
     }
 
     private AsmDocument with(JsonTree.Node newRoot) {

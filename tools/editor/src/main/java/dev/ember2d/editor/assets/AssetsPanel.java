@@ -61,7 +61,7 @@ public final class AssetsPanel {
 
     /** Where a file that is not previewed here opens. */
     public enum OpenTarget {
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE, UI_LAYOUT, SCENE
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE, UI_LAYOUT, SCENE, INPUT
     }
 
     /** Where {@code item} opens, or null when the Asset Preview shows it. */
@@ -75,6 +75,7 @@ public final class AssetsPanel {
             case PARTICLE -> OpenTarget.PARTICLE;   // F-061: previewed here, edited in a Particle tab
             case UI_LAYOUT -> OpenTarget.UI_LAYOUT;   // F-062
             case SCENE -> OpenTarget.SCENE;   // F-070
+            case INPUT -> OpenTarget.INPUT;   // F-063
             default -> null;
         };
     }
@@ -400,6 +401,10 @@ public final class AssetsPanel {
                 + item.path(), item.path().equals(selectedPath))) {
             select(item.path());
         }
+        if (AssetPreviews.kindOf(item) == AssetPreviews.Kind.INPUT && ImGui.isItemHovered()
+                && ImGui.isMouseDoubleClicked(0) && item.status() != AssetStatus.MISSING_FILE) {
+            host.open(item, OpenTarget.INPUT);   // F-063: double-click opens the Input tab
+        }
         if (colored) {
             ImGui.popStyleColor();
         }
@@ -644,6 +649,7 @@ public final class AssetsPanel {
             case PARTICLE -> "Edit in Particle tab";
             case UI_LAYOUT -> "Open in UI Layout tab";
             case SCENE -> "Open in World";
+            case INPUT -> "Open in Input tab";
             default -> "Open";
         };
     }

@@ -1,5 +1,6 @@
 package dev.ember2d.editor.animation;
 
+import dev.ember2d.editor.io.JsonLayout;
 import dev.ember2d.editor.io.JsonTree;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -85,7 +86,7 @@ public final class ClipsDocument extends AnimationDocument {
         }
     }
 
-    private ClipsDocument(JsonTree.Node root, Layout layout, String source) {
+    private ClipsDocument(JsonTree.Node root, JsonLayout layout, String source) {
         super(root, layout, source);
     }
 
@@ -100,7 +101,7 @@ public final class ClipsDocument extends AnimationDocument {
 
     static ClipsDocument parse(String text, String source) throws IOException {
         JsonTree.Node root = parseRoot(text, source, "a clip set");
-        return new ClipsDocument(root, Layout.of(text, root), source);
+        return new ClipsDocument(root, JsonLayout.of(text, root), source);
     }
 
     private ClipsDocument with(JsonTree.Node newRoot) {

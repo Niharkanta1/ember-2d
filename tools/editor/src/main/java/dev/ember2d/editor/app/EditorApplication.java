@@ -18,6 +18,7 @@ import dev.ember2d.editor.animation.NewAnimationDialog;
 import dev.ember2d.editor.autotile.AutotileFiles;
 import dev.ember2d.editor.autotile.AutotilePanel;
 import dev.ember2d.editor.autotile.NewAutotileTableDialog;
+import dev.ember2d.editor.input.InputPanel;
 import dev.ember2d.editor.map.MapEditorPanel;
 import dev.ember2d.editor.map.MapFiles;
 import dev.ember2d.editor.map.NewMapDialog;
@@ -153,7 +154,7 @@ public final class EditorApplication implements ApplicationListener {
         public void saveAllAndExit() {
             saveAllDocuments();
             if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || particlesDirty()
-                    || uiLayoutsDirty() || prefabsDirty()) {
+                    || uiLayoutsDirty() || inputsDirty() || prefabsDirty()) {
                 LOG.warn("Save All and Exit: some documents could not be saved; the editor stays open");
             } else {
                 exitGuard.saveSucceeded();
@@ -444,6 +445,14 @@ public final class EditorApplication implements ApplicationListener {
     private final imgui.type.ImInt newUiLayoutTemplate = new imgui.type.ImInt(1);
     private final ImString newUiLayoutName = new ImString(64);
     private String newUiLayoutProblem;
+    // ---- F-063: Input tabs (one per game) ----
+    private record OpenInput(InputPanel panel, ProjectInspector.GameProject game, InputPanel.Host host) {
+    }
+
+    private final List<OpenInput> openInputs = new ArrayList<>();
+    private OpenInput activeInput;
+    private OpenInput pendingCloseInput;
+    private OpenInput screenshotInput;
     private ProjectInspector.GameProject newMapGame;
     private boolean tilesetForNewMap;
     private int sceneDockId;
@@ -609,6 +618,7 @@ public final class EditorApplication implements ApplicationListener {
         CLOSE_MATERIAL,
         CLOSE_PARTICLE,
         CLOSE_UI_LAYOUT,
+        CLOSE_INPUT,
         EXIT
     }
 
@@ -700,6 +710,10 @@ public final class EditorApplication implements ApplicationListener {
             if (activeUiLayout != null) {
                 activeUiLayout.panel().setProfileOverride(run.profile());
             }
+        }
+        if (run.input()) {
+            openInput(game, inputFile(game));
+            screenshotInput = activeInput;
         }
         if (run.material() != null) {
             openMaterialById(game, run.material());
@@ -899,6 +913,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Materials", this::drawMaterials);
         frameGuard.panel("Particle Effects", this::drawParticles);
         frameGuard.panel("UI Layouts", this::drawUiLayouts);
+        frameGuard.panel("Input", this::drawInputs);
         frameGuard.panel("Inspector", this::drawInspector);
         frameGuard.panel("System Pipeline", this::drawSystemPipeline);
         frameGuard.panel("Task Output", this::drawTaskOutput);
@@ -948,7 +963,7 @@ public final class EditorApplication implements ApplicationListener {
      */
     public boolean closeRequested() {
         return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
-                || particlesDirty() || uiLayoutsDirty() || prefabsDirty())
+                || particlesDirty() || uiLayoutsDirty() || inputsDirty() || prefabsDirty())
                 == ExitGuard.Decision.ALLOW;
     }
 
@@ -959,8 +974,8 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void handleShortcuts() {
-        if (pendingConfirmation != ConfirmationAction.NONE) {
-            return;
+        if (pendingConfirmation != ConfirmationAction.NONE || inputListening()) {
+            return;   // F-063: Listen takes the next key itself
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Equal)
                 || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.KeypadAdd)) {
@@ -974,7 +989,9 @@ public final class EditorApplication implements ApplicationListener {
             setScale(100);
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeUiLayout != null) {
+            if (activeInput != null) {
+                activeInput.panel().requestSave(activeInput.host());
+            } else if (activeUiLayout != null) {
                 activeUiLayout.panel().requestSave(activeUiLayout.host());
             } else if (activeParticle != null) {
                 activeParticle.panel().requestSave(activeParticle.host());
@@ -992,7 +1009,17 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
-        if (activeUiLayout != null) {
+        if (activeInput != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeInput.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeInput.panel().redo();
+                }
+            }
+        } else if (activeUiLayout != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeUiLayout.panel().undo();
@@ -1285,6 +1312,18 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseUiLayout(activeUiLayout);
             }
             ImGui.separator();
+            if (ImGui.menuItem("Open Input Bindings", "", false, selectedEcsGame != null
+                    && Files.isRegularFile(inputFile(selectedEcsGame)))) {
+                openInput(selectedEcsGame, inputFile(selectedEcsGame));
+            }
+            boolean inputSavable = activeInput != null && activeInput.panel().dirty();
+            if (ImGui.menuItem("Save Input Bindings", "Ctrl+S", false, inputSavable)) {
+                activeInput.panel().requestSave(activeInput.host());
+            }
+            if (ImGui.menuItem("Close Input Bindings", "", false, activeInput != null)) {
+                requestCloseInput(activeInput);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Import Assets...", "", false, assetBrowser != null && !assetBrowser.writeBlocked())) {
                 assetsOpen.set(true);
                 assetBrowser.startImport();
@@ -1295,7 +1334,20 @@ public final class EditorApplication implements ApplicationListener {
             }
             ImGui.endMenu();
         }
-        if (activeUiLayout != null && ImGui.beginMenu("Edit")) {
+        if (activeInput != null && ImGui.beginMenu("Edit")) {
+            InputPanel input = activeInput.panel();
+            String undoLabel = input.undoLabel();
+            String redoLabel = input.redoLabel();
+            if (ImGui.menuItem(undoLabel == null ? "Undo" : "Undo " + undoLabel, "Ctrl+Z", false,
+                    input.canUndo())) {
+                input.undo();
+            }
+            if (ImGui.menuItem(redoLabel == null ? "Redo" : "Redo " + redoLabel, "Ctrl+Y", false,
+                    input.canRedo())) {
+                input.redo();
+            }
+            ImGui.endMenu();
+        } else if (activeInput == null && activeUiLayout != null && ImGui.beginMenu("Edit")) {
             UiLayoutPanel layout = activeUiLayout.panel();
             String undoLabel = layout.undoLabel();
             String redoLabel = layout.redoLabel();
@@ -1599,6 +1651,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenUiLayout layout : openUiLayouts) {
             imgui.internal.ImGui.dockBuilderDockWindow(uiLayoutWindowId(layout.panel()), sceneNode.get());
         }
+        for (OpenInput input : openInputs) {
+            imgui.internal.ImGui.dockBuilderDockWindow(inputWindowId(input.panel()), sceneNode.get());
+        }
         imgui.internal.ImGui.dockBuilderDockWindow(INSPECTOR_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PIPELINE_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(TASK_OUTPUT_WINDOW, bottomNode.get());
@@ -1714,6 +1769,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1778,6 +1834,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1833,6 +1890,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1862,6 +1920,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1890,6 +1949,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeAnimation = null;
                 prefabActive = true;
             }
@@ -1916,6 +1976,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeAnimation = null;
                 prefabActive = false;
             }
@@ -1965,6 +2026,7 @@ public final class EditorApplication implements ApplicationListener {
             case MATERIAL -> openMaterial(game, file);
             case PARTICLE -> openParticle(game, file);
             case UI_LAYOUT -> openUiLayout(game, file);
+            case INPUT -> openInput(game, file);   // F-063
             case SCENE -> requestOpenScene(file);   // F-070
             case AUTOTILE -> openTable(game, file);
             case PREFAB -> {
@@ -2006,6 +2068,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenUiLayout layout : openUiLayouts) {
             n += layout.panel().dirty() ? 1 : 0;
+        }
+        for (OpenInput input : openInputs) {
+            n += input.panel().dirty() ? 1 : 0;
         }
         return n + (prefabsDirty() ? 1 : 0);
     }
@@ -2118,6 +2183,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenUiLayout layout : openUiLayouts) {
             if (file.equals(layout.panel().file())) {
                 return "Close its UI Layout tab first.";
+            }
+        }
+        for (OpenInput input : openInputs) {
+            if (file.equals(input.panel().file())) {
+                return "Close its Input tab first.";
             }
         }
         return null;
@@ -2304,6 +2374,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeMaterial = null;
                     activeParticle = null;
                     activeUiLayout = null;
+                    activeInput = null;
                     activeAnimation = null;
                 }
             }
@@ -2444,6 +2515,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeMaterial = null;
                     activeParticle = null;
                     activeUiLayout = null;
+                    activeInput = null;
                     activeMap = null;
                 }
             }
@@ -2476,6 +2548,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeMap = null;
                 return;
             }
@@ -2493,6 +2566,7 @@ public final class EditorApplication implements ApplicationListener {
         activeMaterial = null;
         activeParticle = null;
         activeUiLayout = null;
+        activeInput = null;
         activeMap = null;
     }
 
@@ -2670,6 +2744,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeMaterial = material;
                     activeParticle = null;
                     activeUiLayout = null;
+                    activeInput = null;
                     activeAnimation = null;
                     activeTable = null;
                     activeMap = null;
@@ -2700,6 +2775,7 @@ public final class EditorApplication implements ApplicationListener {
         activeMaterial = material;
         activeParticle = null;
         activeUiLayout = null;
+        activeInput = null;
         activeAnimation = null;
         activeTable = null;
         activeMap = null;
@@ -2909,6 +2985,7 @@ public final class EditorApplication implements ApplicationListener {
                 if (panel.focused()) {
                     activeParticle = particle;
                     activeUiLayout = null;
+                    activeInput = null;
                     activeMaterial = null;
                     activeAnimation = null;
                     activeTable = null;
@@ -2939,6 +3016,7 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.setWindowFocus(particleWindowId(particle.panel()));
         activeParticle = particle;
         activeUiLayout = null;
+        activeInput = null;
         activeMaterial = null;
         activeAnimation = null;
         activeTable = null;
@@ -3170,6 +3248,7 @@ public final class EditorApplication implements ApplicationListener {
                 panel.draw(layout.host());
                 if (panel.focused()) {
                     activeUiLayout = layout;
+                    activeInput = null;
                     activeParticle = null;
                     activeMaterial = null;
                     activeAnimation = null;
@@ -3200,6 +3279,7 @@ public final class EditorApplication implements ApplicationListener {
     private void focusUiLayout(OpenUiLayout layout) {
         ImGui.setWindowFocus(uiLayoutWindowId(layout.panel()));
         activeUiLayout = layout;
+        activeInput = null;
         activeParticle = null;
         activeMaterial = null;
         activeAnimation = null;
@@ -3360,6 +3440,121 @@ public final class EditorApplication implements ApplicationListener {
         ImGui.endPopup();
     }
 
+    // ---- F-063: the Input tab ----
+
+    private static String inputWindowId(InputPanel panel) {
+        return "###input:" + panel.file();
+    }
+
+    /** The game's input file: {@code input.json} at the root of its assets. */
+    private static Path inputFile(ProjectInspector.GameProject game) {
+        return GameManifest.assetsDirFor(game).resolve("input.json");
+    }
+
+    private void drawInputs() {
+        OpenInput close = null;
+        for (OpenInput input : List.copyOf(openInputs)) {
+            InputPanel panel = input.panel();
+            String title = Icons.label(Icons.SETTINGS, "Input: ") + panel.title() + (panel.dirty() ? " *" : "")
+                    + tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited())
+                    + inputWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            if (screenshotRun != null && input == screenshotInput) {
+                ImGui.setNextWindowFocus();   // F-063: the screenshot shows this tab
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                panel.draw(input.host());
+                if (panel.focused()) {
+                    activeInput = input;
+                    activeUiLayout = null;
+                    activeParticle = null;
+                    activeMaterial = null;
+                    activeAnimation = null;
+                    activeTable = null;
+                    activeMap = null;
+                    prefabActive = false;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = input;
+            }
+        }
+        if (close != null) {
+            requestCloseInput(close);
+        }
+    }
+
+    private boolean inputsDirty() {
+        for (OpenInput input : openInputs) {
+            if (input.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether an Input tab is waiting for Listen's key or mouse button (the shortcuts are off). */
+    private boolean inputListening() {
+        for (OpenInput input : openInputs) {
+            if (input.panel().listening()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void focusInput(OpenInput input) {
+        ImGui.setWindowFocus(inputWindowId(input.panel()));
+        activeInput = input;
+        activeUiLayout = null;
+        activeParticle = null;
+        activeMaterial = null;
+        activeAnimation = null;
+        activeTable = null;
+        activeMap = null;
+    }
+
+    /** Opens a game's input bindings in its Input tab (File › Open Input Bindings, Assets); one tab per game. */
+    private void openInput(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenInput input : openInputs) {
+            if (normalized.equals(input.panel().file())) {
+                focusInput(input);
+                return;
+            }
+        }
+        InputPanel panel = InputPanel.open(normalized, game.name(), game.builtInDemo() ? DEMO_NOT_SAVED : null);
+        OpenInput input = new OpenInput(panel, game, file1 -> Log.get("editor.input")
+                .info("Input bindings saved; a running game reads them again (hot reload)"));
+        openInputs.add(input);
+        Log.get("editor.input").info("Opened input bindings " + normalized);
+        focusInput(input);
+    }
+
+    private void requestCloseInput(OpenInput input) {
+        if (input.panel().dirty()) {
+            pendingCloseInput = input;
+            openConfirmation(ConfirmationAction.CLOSE_INPUT);
+        } else {
+            closeInput(input);
+        }
+    }
+
+    private void closeInput(OpenInput input) {
+        input.panel().dispose();
+        openInputs.remove(input);
+        if (activeInput == input) {
+            activeInput = null;
+        }
+    }
+
     private void requestCloseUiLayout(OpenUiLayout layout) {
         if (layout.panel().dirty()) {
             pendingCloseUiLayout = layout;
@@ -3406,6 +3601,7 @@ public final class EditorApplication implements ApplicationListener {
                     activeMaterial = null;
                     activeParticle = null;
                     activeUiLayout = null;
+                    activeInput = null;
                 }
             }
             ImGui.end();
@@ -3553,6 +3749,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenUiLayout layout : List.copyOf(openUiLayouts)) {
             if (layout.game().root().equals(game.root())) {
                 closeUiLayout(layout);
+            }
+        }
+        for (OpenInput input : List.copyOf(openInputs)) {
+            if (input.game().root().equals(game.root())) {
+                closeInput(input);
             }
         }
         materialManifests.remove(game.root().toAbsolutePath().normalize());
@@ -4351,6 +4552,7 @@ public final class EditorApplication implements ApplicationListener {
                 activeMaterial = null;
                 activeParticle = null;
                 activeUiLayout = null;
+                activeInput = null;
                 activeAnimation = null;
                 prefabActive = inspectPrefab;
             }
@@ -4667,6 +4869,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenUiLayout layout : openUiLayouts) {
             candidates.addAll(layout.panel().problems());
         }
+        for (OpenInput input : openInputs) {
+            candidates.addAll(input.panel().problems());
+        }
         if (prefabs != null) {
             candidates.addAll(prefabs.problems(componentSchema));
         }
@@ -4972,6 +5177,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_INPUT -> {
+                InputPanel panel = pendingCloseInput == null ? null : pendingCloseInput.panel();
+                ImGui.text("The input bindings have unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save(pendingCloseInput.host()) == null) {
+                        closeInput(pendingCloseInput);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseInput != null) {
+                        closeInput(pendingCloseInput);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -5008,6 +5235,11 @@ public final class EditorApplication implements ApplicationListener {
                 for (OpenUiLayout layout : openUiLayouts) {
                     if (layout.panel().dirty()) {
                         ImGui.text("Unsaved UI layout: " + layout.panel().file());
+                    }
+                }
+                for (OpenInput input : openInputs) {
+                    if (input.panel().dirty()) {
+                        ImGui.text("Unsaved input bindings: " + input.panel().file());
                     }
                 }
                 if (prefabs != null) {
@@ -5896,6 +6128,11 @@ public final class EditorApplication implements ApplicationListener {
                 layout.panel().save(layout.host());
             }
         }
+        for (OpenInput input : openInputs) {
+            if (input.panel().dirty()) {
+                input.panel().save(input.host());
+            }
+        }
     }
 
     /** F-060: the Scene View's Lighting and Light gizmos toggles and preview layers, as remembered for the game. */
@@ -6127,6 +6364,10 @@ public final class EditorApplication implements ApplicationListener {
                 layout.panel().dispose();
             }
             openUiLayouts.clear();
+            for (OpenInput input : openInputs) {
+                input.panel().dispose();
+            }
+            openInputs.clear();
             for (AnimationAssets assets : animationAssets.values()) {
                 assets.dispose();
             }

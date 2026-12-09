@@ -16,7 +16,7 @@ import java.util.Objects;
  * With {@code --ui-layout <id>} (F-062) it opens that layout's UI Layout tab, optionally at {@code --profile <id>}
  * ({@code desktop}, {@code desktop1080}, {@code fullscreen}, {@code phone}, {@code tablet}), and writes
  * {@code ui-<id>.png} (or {@code ui-<id>-<profile>.png}). With {@code --scene <id>} (F-070) the World opens that
- * scene file first.
+ * scene file first. With {@code --input} (F-063) it opens the game's Input tab and writes {@code input.png}.
  */
 public final class ScreenshotRun {
 
@@ -41,8 +41,9 @@ public final class ScreenshotRun {
     private final boolean sceneViewParticles;
     private final String uiLayout;
     private final String profile;
-    private final List<Shot> shots;
+    private List<Shot> shots;
     private String scene;
+    private boolean input;
     private int index;
     private int frames;
 
@@ -106,6 +107,20 @@ public final class ScreenshotRun {
     public ScreenshotRun withScene(String sceneId) {
         this.scene = sceneId;
         return this;
+    }
+
+    /** {@code --input} (F-063): one picture of the game's Input tab, {@code input.png}. */
+    public ScreenshotRun withInput(boolean on) {
+        this.input = on;
+        if (on) {
+            this.shots = List.of(new Shot("input.png", Theme.Kind.DARK, 100));
+        }
+        return this;
+    }
+
+    /** Whether the picture shows the game's Input tab (F-063). */
+    public boolean input() {
+        return input;
     }
 
     /** The scene to open, or null for the one the game opens at. */

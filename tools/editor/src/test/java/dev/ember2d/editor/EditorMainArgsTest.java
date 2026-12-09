@@ -102,4 +102,14 @@ class EditorMainArgsTest {
         assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "s", "--project", ".",
                 "--game", "g", "--ui-layout", "ui.hud", "--particle", "fx.smoke"})).hasMessageContaining("give one");
     }
+
+    @Test
+    void inputRunTakesOnePictureOfTheInputTab() {
+        ScreenshotRun run = EditorMain.screenshotRun(new String[] {"--screenshot", "out", "--project", ".",
+                "--game", "demo-input", "--input"});
+        assertThat(run.input()).isTrue();
+        assertThat(run.shots()).singleElement().extracting(ScreenshotRun.Shot::file).isEqualTo("input.png");
+        assertThatThrownBy(() -> EditorMain.screenshotRun(new String[] {"--screenshot", "out", "--project", ".",
+                "--game", "g", "--input", "--material", "m"})).hasMessageContaining("give one");
+    }
 }
