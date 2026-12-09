@@ -2,6 +2,7 @@ package dev.ember2d.input.internal;
 
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember2d.input.TouchControlsConfig;
+import dev.ember2d.input.TouchControlsPlacement;
 import dev.ember2d.input.TouchLayout;
 import java.util.Arrays;
 import java.util.List;
@@ -21,9 +22,9 @@ import java.util.Objects;
 public final class TouchControls {
 
     /** Names of the stick controls in a {@link TouchLayout}. */
-    public static final String JOYSTICK = "joystick";
-    public static final String DPAD = "dpad";
-    public static final String AIM_STICK = "aimStick";
+    public static final String JOYSTICK = TouchControlsPlacement.JOYSTICK;
+    public static final String DPAD = TouchControlsPlacement.DPAD;
+    public static final String AIM_STICK = TouchControlsPlacement.AIM_STICK;
     /** Fraction of the D-pad radius that reads as no direction. */
     static final float DPAD_DEAD = 0.25f;
     private static final float DIAGONAL = (float) Math.sqrt(0.5);
@@ -199,23 +200,13 @@ public final class TouchControls {
         return stickPointer >= 0;
     }
 
-    private float stickDefaultX() {
-        return isDpad() ? config.dpad().x() : config.joystick().x();
-    }
-
-    private float stickDefaultY() {
-        return isDpad() ? config.dpad().y() : config.joystick().y();
-    }
-
     /** The stick's resting centre: its default (or moved) position inside the safe area. */
     public float stickHomeX() {
-        TouchLayout.Entry e = layout.get(stickName());
-        return insetLeft + (e != null && e.moved() ? e.x() : stickDefaultX()) * density;
+        return TouchControlsPlacement.stickX(config, layout, density, insetLeft);
     }
 
     public float stickHomeY() {
-        TouchLayout.Entry e = layout.get(stickName());
-        return insetBottom + (e != null && e.moved() ? e.y() : stickDefaultY()) * density;
+        return TouchControlsPlacement.stickY(config, layout, density, insetBottom);
     }
 
     /** Where the stick base is drawn: its touch origin while a floating joystick is held, else its home. */
@@ -236,8 +227,7 @@ public final class TouchControls {
     }
 
     public float stickRadius() {
-        float r = isDpad() ? config.dpad().radius() : config.joystick().radius();
-        return r * density * layout.scaleOf(stickName());
+        return TouchControlsPlacement.stickRadius(config, layout, density);
     }
 
     // ---- aim stick (I-320) ----
@@ -256,7 +246,7 @@ public final class TouchControls {
     }
 
     public float aimRadius() {
-        return config.aimStick().radius() * density * layout.scaleOf(AIM_STICK);
+        return TouchControlsPlacement.aimRadius(config, layout, density);
     }
 
     /** Where the aim base is drawn: its touch origin while held, else its idle home. */
@@ -264,16 +254,14 @@ public final class TouchControls {
         if (aimHeld()) {
             return aimOriginX;
         }
-        TouchLayout.Entry e = layout.get(AIM_STICK);
-        return screenWidth - insetRight - (e != null && e.moved() ? e.x() : config.aimStick().x()) * density;
+        return TouchControlsPlacement.aimX(config, layout, screenWidth, density, insetRight);
     }
 
     public float aimBaseY() {
         if (aimHeld()) {
             return aimOriginY;
         }
-        TouchLayout.Entry e = layout.get(AIM_STICK);
-        return insetBottom + (e != null && e.moved() ? e.y() : config.aimStick().y()) * density;
+        return TouchControlsPlacement.aimY(config, layout, density, insetBottom);
     }
 
     public float aimKnobX() {
@@ -316,19 +304,15 @@ public final class TouchControls {
     }
 
     public float buttonX(int i) {
-        TouchLayout.Entry e = layout.get(buttonName(i));
-        float x = e != null && e.moved() ? e.x() : config.buttons().get(i).x();
-        return screenWidth - insetRight - x * density;
+        return TouchControlsPlacement.buttonX(config, layout, i, screenWidth, density, insetRight);
     }
 
     public float buttonY(int i) {
-        TouchLayout.Entry e = layout.get(buttonName(i));
-        float y = e != null && e.moved() ? e.y() : config.buttons().get(i).y();
-        return y >= 0f ? insetBottom + y * density : screenHeight - insetTop + y * density;
+        return TouchControlsPlacement.buttonY(config, layout, i, screenHeight, density, insetTop, insetBottom);
     }
 
     public float buttonRadius(int i) {
-        return config.buttons().get(i).radius() * density * layout.scaleOf(buttonName(i));
+        return TouchControlsPlacement.buttonRadius(config, layout, i, density);
     }
 
     public boolean pressed(int i) {

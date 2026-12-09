@@ -67,6 +67,22 @@ public final class InputBindings {
         this.touchControls = touchControls;
     }
 
+    /**
+     * Every binding name the runtime accepts, sorted: keyboard keys, {@code MOUSE_*}, touch gestures and
+     * {@code PAD_*} (F-063: the editor's binding pickers and checks).
+     */
+    public static List<String> inputNames() {
+        return InputNames.all();
+    }
+
+    /**
+     * The binding name of a libGDX key code ({@code Input.Keys}), or null when the key has none (F-063: the editor's
+     * Listen).
+     */
+    public static String keyName(int keycode) {
+        return keycode >= 0 && keycode <= com.badlogic.gdx.Input.Keys.MAX_KEYCODE ? InputNames.name(keycode) : null;
+    }
+
     /** Bindings with only an empty {@value #GAMEPLAY} context. */
     public static InputBindings empty() {
         return new InputBindings(List.of(GAMEPLAY), new LinkedHashMap<>(), new LinkedHashMap<>(),
