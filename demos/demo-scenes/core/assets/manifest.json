@@ -1,0 +1,8 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "tex.tile", "path": "gfx/tile.png", "type": "texture", "group": "global"},
+  {"id": "scene.cave", "path": "scenes/cave.scene.json", "type": "scene", "group": "global"},
+  {"id": "scene.forest", "path": "scenes/forest.scene.json", "type": "scene", "group": "global"},
+  {"id": "scene.town", "path": "scenes/town.scene.json", "type": "scene", "group": "global"}
+] }

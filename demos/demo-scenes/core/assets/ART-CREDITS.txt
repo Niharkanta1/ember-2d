@@ -1,0 +1,5 @@
+Scenes - asset credits
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).
+
+gfx/tile.png is a plain white 16x16 square made for this demo (no licence needed); scenes tint it.

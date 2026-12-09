@@ -1,0 +1,146 @@
+{
+	"version": 1,
+	"entities": [
+		{
+			"id": "a626e378-665f-4ddc-bc10-c3fb614d885b",
+			"name": "Area",
+			"position": [
+				0,
+				-5
+			],
+			"components": {
+				"Area": {
+					"title": "Forest",
+					"color": "#2E5A2E"
+				}
+			}
+		},
+		{
+			"id": "c59a6409-51dc-4c82-8135-39421292bdf1",
+			"name": "Player",
+			"tags": [
+				"player"
+			],
+			"position": [
+				-5.5,
+				0
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "@",
+					"align": "CENTER",
+					"color": "#FFE066"
+				}
+			}
+		},
+		{
+			"id": "e3abea7d-c7e3-4bf3-a059-0589469d0041",
+			"name": "Door < Town",
+			"tags": [
+				"door"
+			],
+			"position": [
+				-8.5,
+				0
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "< Town",
+					"align": "CENTER",
+					"color": "#7FDBFF"
+				},
+				"Door": {
+					"target": "scene.town"
+				}
+			}
+		},
+		{
+			"id": "17f7957f-18aa-459b-9b5c-916e7222c1d9",
+			"name": "Door Cave v",
+			"tags": [
+				"door"
+			],
+			"position": [
+				6,
+				-3.5
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "Cave v",
+					"align": "CENTER",
+					"color": "#7FDBFF"
+				},
+				"Door": {
+					"target": "scene.cave"
+				}
+			}
+		},
+		{
+			"id": "485e2926-5891-4f92-bdad-265a081d6205",
+			"name": "Tree",
+			"position": [
+				-2,
+				2
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "T",
+					"align": "CENTER",
+					"color": "#8FD18F"
+				}
+			}
+		},
+		{
+			"id": "43f20bf4-0682-43ca-a26f-d6d7fc167747",
+			"name": "Tree 2",
+			"position": [
+				1,
+				-1
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "T",
+					"align": "CENTER",
+					"color": "#8FD18F"
+				}
+			}
+		},
+		{
+			"id": "d599d627-c4e5-4eca-8093-654073648435",
+			"name": "Tree 3",
+			"position": [
+				3.5,
+				2.5
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "T",
+					"align": "CENTER",
+					"color": "#8FD18F"
+				}
+			}
+		},
+		{
+			"id": "d7bc697c-cdad-4775-bfb6-43df1efb5a77",
+			"name": "Tree 4",
+			"position": [
+				7,
+				1.5
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "T",
+					"align": "CENTER",
+					"color": "#8FD18F"
+				}
+			}
+		}
+	]
+}

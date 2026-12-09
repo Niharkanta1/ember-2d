@@ -1,0 +1,108 @@
+{
+	"version": 1,
+	"entities": [
+		{
+			"id": "109ccd95-d391-4ad2-b554-afd5e246eb29",
+			"name": "Area",
+			"position": [
+				0,
+				-5
+			],
+			"components": {
+				"Area": {
+					"title": "Cave",
+					"color": "#2A2633"
+				}
+			}
+		},
+		{
+			"id": "894ddf59-ee56-406c-9be6-466f22428e67",
+			"name": "Player",
+			"tags": [
+				"player"
+			],
+			"position": [
+				-5,
+				0
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "@",
+					"align": "CENTER",
+					"color": "#FFE066"
+				}
+			}
+		},
+		{
+			"id": "14a01257-ccbb-4669-997c-6f603a9b767f",
+			"name": "Door ^ Forest",
+			"tags": [
+				"door"
+			],
+			"position": [
+				-8,
+				-3
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "^ Forest",
+					"align": "CENTER",
+					"color": "#7FDBFF"
+				},
+				"Door": {
+					"target": "scene.forest"
+				}
+			}
+		},
+		{
+			"id": "64cd5f64-85ea-4c0a-8f6b-40a9cc0386a6",
+			"name": "Crystal",
+			"position": [
+				2,
+				1
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "*",
+					"align": "CENTER",
+					"color": "#C08FFF"
+				}
+			}
+		},
+		{
+			"id": "bdbb04d6-c5c3-4e04-8a85-9d87c07ffe62",
+			"name": "Crystal 2",
+			"position": [
+				5,
+				-2
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "*",
+					"align": "CENTER",
+					"color": "#8FE3FF"
+				}
+			}
+		},
+		{
+			"id": "25c5e2ce-4f39-46f3-be6b-2035cd131f6d",
+			"name": "Bat",
+			"position": [
+				0,
+				3
+			],
+			"components": {
+				"Text": {
+					"font": "font.pixel",
+					"text": "v^v",
+					"align": "CENTER",
+					"color": "#AAAAAA"
+				}
+			}
+		}
+	]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "quit": ["ESCAPE", "BACK", "PAD_BACK"]
+      },
+      "axes": {
+        "move": {"left": ["LEFT", "A", "PAD_LEFT", "PAD_LSTICK_LEFT"], "right": ["RIGHT", "D", "PAD_RIGHT", "PAD_LSTICK_RIGHT"], "up": ["UP", "W", "PAD_UP", "PAD_LSTICK_UP"], "down": ["DOWN", "S", "PAD_DOWN", "PAD_LSTICK_DOWN"]}
+      }
+    },
+    "ui": {
+      "actions": {
+        "ui_back": ["ESCAPE", "BACK", "PAD_B"],
+        "ui_confirm": ["ENTER", "SPACE", "PAD_A"]
+      },
+      "axes": {
+        "ui_nav": {"left": ["LEFT", "A", "PAD_LEFT"], "right": ["RIGHT", "D", "PAD_RIGHT"], "up": ["UP", "W", "PAD_UP"], "down": ["DOWN", "S", "PAD_DOWN"]}
+      }
+    }
+  }
+}
