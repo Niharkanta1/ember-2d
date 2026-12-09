@@ -1,0 +1,29 @@
+{
+ "version": 1,
+ "rooms": [
+  {
+   "map": "room.start",
+   "max": 1
+  },
+  {
+   "map": "room.exit",
+   "max": 1
+  },
+  {
+   "map": "room.vault",
+   "max": 1
+  },
+  {
+   "map": "room.cross",
+   "weight": 3
+  },
+  {
+   "map": "room.hall",
+   "weight": 1
+  },
+  {
+   "map": "room.shaft",
+   "weight": 4
+  }
+ ]
+}

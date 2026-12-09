@@ -1,7 +1,7 @@
 # F-073 — Level files and level state: export generated levels as Tiled maps, save and restore them in play
 
-- Status: Ready, I-1410 implemented 2026-12-09 (written 2026-12-09 under the developer's standing approval for
-  Phase I: "go with best recommended options"; decisions 1A–7A below); I-1411 next
+- Status: Implemented 2026-12-09 (I-1410 and I-1411; written 2026-12-09 under the developer's standing approval for
+  Phase I: "go with best recommended options"; decisions 1A–7A below); guide 06 §8b awaits review
 - Phase: 6 (level generation framework, ADR-030 decisions 4A and 6A)
 - Module / package: `kit-procgen`, new package `dev.ember2d.kit.procgen.state`; small additions in the root package
   (`LevelGenerator`, `GeneratedLevel`) and `build` (`MapBuilder`, `TmxWriter`); one word in `ember-core`'s
@@ -310,3 +310,25 @@ Differences from the sketch above, each kept small:
   with `spawn = false` skipped, objects with a type), and checks the counts match.
 - Tests: `LevelStateTest` (15, kit), `MapSpawnerTest.aGenIdPropertyIsNotAComponentField` (ember-core),
   `GeneratedLevelExportTest` (editor: the TMX and TMJ exports pass `MapDocument.check()`).
+
+## Implementation notes (I-1411, 2026-12-09)
+- **Demo `demos/demo-level-saves`:** a 56 x 40 room-graph dungeon (`levelgen/dungeon.graph.json`: rooms, coins off
+  the main path, two or three chests with `Chest.gold`, checked). The hero moves a cell per step (`Play`, no physics);
+  the vault room's heart is taken like a coin (5 gold). The game logic is in `Play`, without drawing, so the tests
+  drive it; the scene changes the map cells and entities in place. Title switches: **Rooms: changed** (the generator
+  reads `rooms/dungeon_changed`, other weights and no pillars room) and **Saves keep a snapshot**. Export TMX is a
+  `LevelFiles` hook the desktop dev launcher sets (the shared code touches no files, rule 9).
+- **Measured:** save 952 bytes, with snapshot 7,250 bytes; restore 0.24 ms on desktop (generate 0.26 ms, 200 seeds);
+  API 23 emulator (release): first restore after start 1.8 to 2.8 ms, reading the save included.
+- **Emulator:** `--es script save` then `--es script restore` logs generated `f07d270f09140fe5` and restored
+  `cac42344d8eb82e7` (EXACT), the stored desktop values; with `--ez changed true` the restore is SNAPSHOT with the same
+  checksum. `DATA_CHANGED` was run on desktop only (the scripted save keeps a snapshot).
+- **Deviations from the acceptance criteria:**
+  - Criterion 1 covers the demo's own graph: the stored export `assets/levels/dungeon_7F3A21C9.tmx` passes the
+    editor's round-trip test (`MapDocumentRoundTripTest` checks every demo map) and reads back with the built map's
+    tiles and objects. The four `demo-procgen` pipelines are not exported here (existing demos are not edited);
+    pipelines and graphs share `LevelExport`. The read-back uses the demo's headless TMX reader, not libGDX's
+    `TmxMapLoader` (which needs textures). The TMJ export is checked by the editor test with a TSJ tileset, since the
+    demo's tileset is TSX.
+  - Criterion 3: the 200-seed sweep restores random changes of every kind (tiles, removals, moves, typed properties,
+    added objects), compared by checksum plus every object's ID, layer, position and properties.

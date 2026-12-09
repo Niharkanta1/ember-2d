@@ -146,3 +146,7 @@ include 'demos:demo-audio:android'
 include 'demos:demo-level-graphs:core'
 include 'demos:demo-level-graphs:desktop'
 include 'demos:demo-level-graphs:android'
+// demo-level-saves (F-073, I-1411)
+include 'demos:demo-level-saves:core'
+include 'demos:demo-level-saves:desktop'
+include 'demos:demo-level-saves:android'

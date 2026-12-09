@@ -1,0 +1,20 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "atlas.saves", "path": "gfx/saves.atlas", "type": "atlas", "group": "global"},
+  {"id": "hero", "path": "prefabs/hero.json", "type": "prefab", "group": "global"},
+  {"id": "pickup/coin", "path": "prefabs/pickup/coin.json", "type": "prefab", "group": "global"},
+  {"id": "pickup/heart", "path": "prefabs/pickup/heart.json", "type": "prefab", "group": "global"},
+  {"id": "chest", "path": "prefabs/chest.json", "type": "prefab", "group": "global"},
+  {"id": "map.tiles_dungeon", "path": "maps/tiles_dungeon.tmx", "type": "map", "group": "global"},
+  {"id": "rooms/dungeon", "path": "rooms/dungeon.rooms.json", "type": "json", "group": "global"},
+  {"id": "rooms/dungeon_changed", "path": "rooms/dungeon_changed.rooms.json", "type": "json", "group": "global"},
+  {"id": "room.start", "path": "rooms/start.tmx", "type": "map", "group": "global"},
+  {"id": "room.exit", "path": "rooms/exit.tmx", "type": "map", "group": "global"},
+  {"id": "room.vault", "path": "rooms/vault.tmx", "type": "map", "group": "global"},
+  {"id": "room.cross", "path": "rooms/cross.tmx", "type": "map", "group": "global"},
+  {"id": "room.hall", "path": "rooms/hall.tmx", "type": "map", "group": "global"},
+  {"id": "room.shaft", "path": "rooms/shaft.tmx", "type": "map", "group": "global"},
+  {"id": "room.pillars", "path": "rooms/pillars.tmx", "type": "map", "group": "global"},
+  {"id": "levelgen/dungeon", "path": "levelgen/dungeon.graph.json", "type": "json", "group": "global"}
+] }

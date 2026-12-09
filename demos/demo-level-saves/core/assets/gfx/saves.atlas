@@ -1,0 +1,16 @@
+
+saves.png
+size: 80,16
+format: RGBA8888
+filter: Nearest,Nearest
+repeat: none
+hero
+  bounds: 0,0,16,16
+coin
+  bounds: 16,0,16,16
+heart
+  bounds: 32,0,16,16
+chest
+  bounds: 48,0,16,16
+chest_open
+  bounds: 64,0,16,16

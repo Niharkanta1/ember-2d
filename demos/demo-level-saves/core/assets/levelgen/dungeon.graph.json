@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "size": [
+  56,
+  40
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall"
+ ],
+ "tiles": "map.tiles_dungeon",
+ "attempts": 30,
+ "nodes": [
+  {
+   "id": "fill",
+   "type": "fill",
+   "kind": "empty"
+  },
+  {
+   "id": "rooms",
+   "type": "rooms_graph",
+   "in": "fill",
+   "rooms": "rooms/dungeon",
+   "count": 7,
+   "branches": 3,
+   "special": [
+    "treasure"
+   ],
+   "corridor": [
+    2,
+    4
+   ],
+   "loops": 0.15,
+   "floorTile": 13,
+   "wallTile": 43,
+   "floorLayer": "floor",
+   "wallLayer": "walls"
+  },
+  {
+   "id": "things",
+   "type": "place",
+   "in": "rooms",
+   "rules": [
+    {
+     "prefab": "pickup/coin",
+     "density": 3,
+     "path": "off",
+     "minApart": 1
+    },
+    {
+     "prefab": "chest",
+     "count": [
+      2,
+      3
+     ],
+     "minFromStart": 6,
+     "minApart": 5,
+     "required": true,
+     "properties": {
+      "Chest.gold": 10
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "type": "check",
+   "in": "things",
+   "minPath": 15,
+   "rooms": [
+    "treasure"
+   ],
+   "objects": true
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "check"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "atlas.saves/coin",
+   "origin": [
+    8,
+    8
+   ]
+  }
+ }
+}

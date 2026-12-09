@@ -1,0 +1,12 @@
+Level Saves Demo - asset credits
+
+Copied unchanged from demo-level-graphs (and before that demo-procgen): maps/dungeon.png comes from demo-shooter: it
+is from the developer's "shooter-tiny" asset pack, whose licence the developer confirmed on 2026-11-27 allows
+including it in this project. maps/dungeon.tsx, maps/tiles_dungeon.tmx, the room maps in rooms/ and
+rooms/dungeon.rooms.json are original, written by assets-src/demo-procgen/make_assets.py.
+
+New in this demo, original, written by assets-src/demo-level-saves/make_assets.py: gfx/saves.png and gfx/saves.atlas
+(hero, coin, heart, chest, open chest), levelgen/dungeon.graph.json, rooms/dungeon_changed.rooms.json, the prefabs, input.json
+and manifest.json. levels/ holds a level exported by the demo's Export TMX button (desktop dev runs).
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).

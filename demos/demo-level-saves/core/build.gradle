@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Level saves demo: game code shared by the desktop and Android launchers.'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    api project(':ember-core')
+    api project(':kits:kit-procgen')
+}
+
+// Tiled custom types (F-009): writes every registered component and prefab into a Tiled project, so maps can place
+// prefabs as object classes and override their fields per object. Run it after adding a component or prefab, then
+// open assets/maps/demo-level-saves.tiled-project in Tiled: ./gradlew :demos:demo-level-saves:core:tiledTypes
+tasks.register('tiledTypes', JavaExec) {
+    description = 'Writes prefab and component types into assets/maps/demo-level-saves.tiled-project (F-009).'
+    group = 'ember2d'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember2d.data.TiledTypes'
+    args 'dev.ember2d.demo.levelsaves.DemoLevelSavesComponents', file('assets').path, file('assets/maps/demo-level-saves.tiled-project').path
+}
+
+// Prints the stored checksums' current values (after a deliberate change): ./gradlew :demos:demo-level-saves:core:checksums
+tasks.register('checksums', JavaExec) {
+    description = 'Prints the checksums of the fixed seeds checked by ChecksumTest (F-073).'
+    group = 'ember2d'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.ember2d.demo.levelsaves.ChecksumTest'
+    workingDir = file('.')
+}
+
+// ExportAndSpawnTest compares the export with assets/levels/; after a deliberate change, write it again with
+// ./gradlew :demos:demo-level-saves:core:test -PwriteExport=true
+tasks.named('test', Test) {
+    systemProperty 'demo.levelsaves.writeExport', providers.gradleProperty('writeExport').getOrElse('false')
+}

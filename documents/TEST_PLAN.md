@@ -239,6 +239,17 @@
   bottom-up rows, typed object properties and `genId`; `LevelEntities` in spawn order); `ember-core`
   `MapSpawnerTest.aGenIdPropertyIsNotAComponentField`; editor `GeneratedLevelExportTest` (a TMX export with a TSX
   tileset and a TMJ export with a TSJ tileset pass `MapDocument.check()`).
+- Level saves demo (F-073, I-1411), `demos/demo-level-saves`: `RestoreTest` (200 seeds with 20 random changes each
+  restore `EXACT` in one attempt, equal to generate-then-apply by checksum and every object's ID, layer, position and
+  properties; the played level returns with hero and gold; with the changed room set 50 seeds give `SNAPSHOT` with the
+  saved level or, without a snapshot, `DATA_CHANGED` with a fresh level and no changes; save sizes and restore time),
+  `SeparateProcessTest` (a save written by another JVM restores the same level), `ChecksumTest` (generated and
+  restored checksums of five seeds, `gradlew :demos:demo-level-saves:core:checksums`), `ExportAndSpawnTest` (the
+  stored export `assets/levels/dungeon_7F3A21C9.tmx` equals the current one and reads back with the built map's tiles
+  and objects; a restored level spawns without the taken coins and with `Chest.open` in the components);
+  the editor's `MapDocumentRoundTripTest` checks the stored export. Emulator (API 23, release): `adb shell am start
+  ... --es script save`, then `--es script restore` (and `--ez changed true`) log the outcome and checksum, compared
+  with the stored desktop values.
 
 ## Manual smoke test (per demo, on desktop and on an Android phone)
 1. Launch the packaged build (Construo zip / installed APK or AAB).

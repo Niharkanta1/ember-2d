@@ -6,13 +6,16 @@ I-1280):
 - **pipelines** in JSON: shape generators, room stitching, painting, placement and checks, run with a seed;
 - the result is an **ordinary tile map**: rendering, collision, `MapSpawner`, lights, vision and AI work unchanged;
 - the **same seed gives the same level** on every device, and every level is **checked playable**;
-- **level graphs** (F-072, section 8a) branch and merge: shapes made apart and put together.
+- **level graphs** (F-072, section 8a) branch and merge: shapes made apart and put together;
+- **saving and exporting** (F-073, section 8b): a save holds the recipe and the changes made in play; a level exports
+  as a Tiled map that uses the project's tilesets.
 
 The example is the **procedural levels demo**, `demos/demo-procgen`.
 
 > Status: draft, written 2026-12-01 from the delivered code and demo; waiting for the developer's review.
 > Section 8a (level graphs, F-072) added 2026-12-09 from `kit-procgen`'s `graph` package and `demo-level-graphs`;
-> waiting for review.
+> waiting for review. Section 8b (saving and exporting, F-073) added 2026-12-09 from the `state` package and
+> `demo-level-saves`; waiting for review.
 
 | Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
 |---|---|---|---|
@@ -186,6 +189,65 @@ graph's declared parameters: releasing one makes the level again with the new va
 - **Tools:** `generateAsync(graph, seed, params, GraphRun.defaults().keepStates())` keeps every node's result
   (`job.nodeState(id)`); `job.failedNode()` and `job.lastReason()` say which node failed and why.
 
+## 8b. Saving and exporting levels
+The example is the **level saves demo**, `demos/demo-level-saves`: `gradlew :demos:demo-level-saves:desktop:run`.
+A hero walks a generated dungeon (arrow keys or WASD, the on-screen arrows on phones), takes coins, opens chests by
+walking into them and digs walls (X, Space or **Dig**). **Save**, **Quit**, then **Continue** on the title: the same
+level comes back with the coins gone, the chests open and the walls dug.
+
+A save does not store the level. It stores the **recipe** and the **changes** (package
+`dev.ember2d.kit.procgen.state`):
+
+```java
+GeneratedLevel level = generator.generate("levelgen/dungeon", seed, params);
+LevelState state = LevelState.of(level, params);   // graph ID, seed, the attempt that worked, parameters, checksum
+state.keepSnapshot(level);                         // optional: the level as generated, for after an update
+level.finish(ppu);
+IntArray spawned = new MapSpawner(prefabs).spawn(world, level.map());
+LevelEntities ids = LevelEntities.of(level, spawned);   // generated object ID <-> entity
+
+state.changes().removeObject(ids.genId(coin));          // a coin taken
+state.changes().setProperty(ids.genId(chest), "Chest.open", true);
+state.changes().setTile("walls", x, y, 0);              // a wall dug
+save.put("level", state, LevelState.CODEC);             // in your SaveData, under any key
+```
+
+Continue:
+
+```java
+LevelRestore r = generator.restore(save.get("level", LevelState.CODEC, null));
+GeneratedLevel level = r.level();   // changes applied; finish, draw and spawn it as usual
+```
+
+- **Changes:** `setTile(layer, x, y, gid)` (0 clears), `removeObject`, `moveObject`, `setProperty` (string, int,
+  float or boolean; `MapSpawner` passes `Chest.open` to the component's field as for a hand-made map), `addObject`
+  (returns an ID such as `"+1"` for the other calls). A later change to the same cell or object replaces the earlier
+  one. Changes name objects by their `genId`, which stays the same for the same seed.
+- **Only the attempt that worked runs again:** the save keeps its seed, so a level that took five attempts restores
+  in one.
+- **After an update** that changed the generator data (a room set, a graph, a step), the regenerated level no longer
+  has the saved checksum. `r.outcome()` says what happened:
+
+  | Outcome | When | The level |
+  |---|---|---|
+  | `EXACT` | the data gives the same level | regenerated, changes applied |
+  | `SNAPSHOT` | the data changed, the save kept a snapshot | the saved level, changes applied |
+  | `DATA_CHANGED` | the data changed, no snapshot | a new level from the same seed, changes **not** applied |
+
+  With `DATA_CHANGED` the game decides what to tell the player (`r.message()` has a line). The demo's title has
+  **Rooms: changed** (the room set a later version might ship) and **Saves keep a snapshot** to try all three.
+- **Size:** the demo's save is about 950 bytes of JSON; with a snapshot about 7 KB (56 x 40, two tile layers).
+- **Grid kinds are not saved:** play changes the map (tiles and objects). A game whose movement reads the grid, like
+  the demo's, updates it from the tiles (the demo walks where the `walls` layer is empty).
+
+**Export as a Tiled map:** `LevelExport.tmx(level, tilesets, params)` returns TMX text that refers to the project's
+own TSX tilesets (`LevelExport.tilesetsOf(tileSourceTmxText, "maps", "levels")` finds them and makes the paths
+relative), so the file opens in Tiled and the editor's Map tab. Its map properties record `ember.level.source`,
+`.seed`, `.attemptSeed`, `.checksum` and `.param.<name>`; objects keep their type, name, properties and `genId`.
+`LevelExport.tmj` writes Tiled JSON and needs JSON (`.tsj`) tilesets. The kit returns text; your tool writes the file.
+In the demo, desktop dev runs have **Export TMX**, which writes `levels/dungeon_<seed>.tmx` next to the demo's maps
+(`assets/levels/dungeon_7F3A21C9.tmx` is one).
+
 ## 9. Measured
 Generation over consecutive seeds, every attempt counted:
 
@@ -201,10 +263,15 @@ the flooded dungeon 0.52 ms and 1.33 ms, the platformer stage 0.36 ms and 0.67 m
 its pipeline on desktop (within 1 %); on the emulator the difference is 0 to 0.04 ms a level, within the spread
 between runs.
 
+Restoring a save (F-073, `demo-level-saves`, 56 x 40 dungeon, 11 changes): 0.24 ms on desktop (generating the level
+takes 0.26 ms); on the emulator the first restore after starting the app takes 2 to 3 ms, reading the save included.
+
 Building the map takes under 0.4 ms. The town needs about five attempts (contradictions of the context model);
 spread over frames it is fine for a loading screen.
 
 ## 10. Limits
 - No streamed or infinite worlds; orthogonal maps only.
-- The dev tools cannot write files: TMX export is `toTmx()` text, not a button.
-- The demo is a viewer: playability is checked by the reachabilities, there is no hero to play.
+- The dev tools cannot write files: TMX export is text (`toTmx()`, or `LevelExport` with the project's tilesets);
+  the level saves demo shows an Export TMX button in desktop dev runs.
+- The procgen and level graphs demos are viewers: playability is checked by the reachabilities. The level saves demo
+  has a hero to play.

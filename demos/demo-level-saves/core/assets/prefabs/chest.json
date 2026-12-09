@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "components": {
+  "Chest": {
+   "gold": 10,
+   "open": false
+  },
+  "Sprite": {
+   "regionId": "atlas.saves/chest",
+   "origin": [
+    8,
+    8
+   ]
+  }
+ }
+}
