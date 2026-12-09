@@ -452,8 +452,11 @@ visible and do not break ordinary game builds.
   `ember.ui.UiLayouts` (small fixed widget set, nine-patches, tabs, vertical sliders, `uiReferenceHeight`,
   the `fullscreen` action), the UI Layout tab with profile and language previews, and the feature demo
   `demo-ui-layout`. Guide: chapter 03 *Layouts from data* and chapter 08 section 11d (await review).
-- **I-1372 (spec F-063 Draft, awaiting approval):** `input.json` editor, conflicts, touch layout
-  preview with safe areas.
+- **I-1372 (spec F-063, approved 2026-12-09, done 2026-12-09):** the Input tab for `input.json`:
+  contexts, actions, axes, bindings by list or Listen, touch thresholds and controls, conflicts, the
+  runtime's problems, and a touch preview on phone/tablet profiles with safe areas and drag to move.
+  Runtime: `TouchControlsPlacement`, `InputBindings.inputNames()`/`keyName`. Feature demo `demo-input`.
+  Guide: chapter 08 section 11e (awaits review).
 - **I-1373 (spec F-064 Draft, awaiting approval):** audio list, playback with category volumes,
   scene music and crossfade test, checks.
 - **I-1374 (spec F-065 Draft, awaiting approval):** string tables grid, checks, Add Language, CSV

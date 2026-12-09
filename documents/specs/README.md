@@ -67,7 +67,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-060 | Editor lighting placement and preview | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1363 done 2026-12-08) |
 | F-061 | Editor particle effects (`.p`) | 7 | `tools/editor` | Implemented (approved 2026-12-08; I-1364 done 2026-12-08) |
 | F-062 | UI layout data (`ember.ui.UiLayout`) and editor UI layout editor | 7 | `ember-core` (`ember.ui`, `ember.app`), `tools/asset-tools`, `tools/editor` | Implemented (approved 2026-12-08; I-1371 done 2026-12-09) |
-| F-063 | Editor input bindings and touch controls | 7 | `tools/editor` | Draft (awaiting approval; I-1372) |
+| F-063 | Editor input bindings and touch controls | 7 | `tools/editor`, `ember-core` (`ember.input`) | Implemented (approved 2026-12-09; I-1372 done 2026-12-09) |
 | F-064 | Editor audio panel | 7 | `tools/editor` | Draft (awaiting approval; I-1373) |
 | F-065 | Editor localisation tables | 7 | `tools/editor` | Draft (awaiting approval; I-1374) |
 | F-066 | Editor build and release manager | 7 | `tools/editor` | Draft (awaiting approval; I-1381) |

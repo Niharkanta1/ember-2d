@@ -892,6 +892,74 @@ gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-ui-
 
 **Built-in demos** (`demo-*` games): layouts can be edited to try them, but nothing is saved.
 
+## 11e. Input bindings and touch controls
+A game's controls are in `core/assets/input.json` (chapter 02, *Input*; touch controls in chapter 03). The editor edits that file in
+an **Input tab**, one per game. The sample game is `demos/demo-input`: a dot that walks (`move`), dashes
+(`dash`) and jumps (`jump`). Its top left lists each action's bindings as the game has them now.
+
+**Opening it:**
+- **File › Open Input Bindings**;
+- in the Assets panel, double-click `input.json`, or right-click it › **Open in Input tab**.
+
+**Left side: contexts, actions and axes.**
+- **+ Context** adds a context (a set of controls a scene turns on, such as `ui` or `vehicle`).
+  Right-click a context's header to rename or remove it. `gameplay` is always there.
+- Each context lists its **Actions** (button presses) and **Axes** (directions). The **+** after a
+  heading adds one. A 2D axis has left/right/up/down and **Normalize diagonals**. A 1D axis has
+  negative/positive.
+- Action and axis names are unique in the file. Use letters, digits and `_`.
+- Right-click an action to **Rename…**, **Move to context** or **Remove** it. Right-click an axis to
+  rename or remove it. A rename also changes the touch buttons and sticks that use the name.
+- **Bindings** are the small buttons after each action or direction:
+  - Click a binding to move it left or right, or remove it.
+  - The **+** adds one: pick any key, mouse, pad or touch name from the list (type to search), or press
+    **Listen…** and then press the key or mouse button. **Esc** cancels Listen, and the editor's own
+    shortcuts are off while it waits.
+  - Pad and touch inputs are always picked from the list.
+  - A binding shown in yellow is also used by another action or direction in the same context. The
+    same key in two different contexts is fine.
+
+**Right side: touch.**
+- **Preview** (top): the controls as the game places them on a **Phone (landscape)** (2400x1080, notch on
+  the left), **Phone (portrait)**, **Small phone** (1280x720) or **Tablet** (2048x1536) screen.
+  - The safe area's edges are shaded.
+  - The floating joystick's area (left half) and the aim stick's area (right half) are tinted.
+  - Drag a control to move it. Its x and y change in dp, and the drag is one undo step.
+- **On-screen touch controls** turns the `touchControls` section on or off, with **opacity**.
+  - **Stick:** None, Joystick (axis, floating or fixed, x, y, radius, dead zone) or D-pad (axis, x, y,
+    radius, diagonals).
+  - **Aim stick:** axis, x from the right, y, radius, dead zone, and an optional **fire** action with
+    **fireAt**.
+  - **Buttons:** up to eight. Each has an action, a label, x from the right, y (a negative y is
+    measured down from the top) and a radius.
+- **Touch gestures** sets the tap, double-tap, long-press and swipe thresholds. A grey value is the
+  default; the **x** beside a set value removes it from the file.
+
+**Checks** (under the bindings, and in Problems while the tab is open):
+- every problem the game's own input loader reports;
+- bindings used twice in one context;
+- touch controls that do not fit a profile: partly off the safe area, a stick crossing the middle of
+  the screen, or two controls overlapping;
+- actions with no bindings yet, shown in grey only (not sent to Problems).
+
+**Saving:**
+- Save stays off while the game would not load the file.
+- Each change is one undo step (`Ctrl+Z`, `Ctrl+Y`), and `Ctrl+S` saves. The title shows `*` while
+  there are unsaved changes.
+- The file is written back in its own layout (indent, line endings, one-line lists), so only the
+  edited lines change. Lines wrapped by hand inside a one-line list are joined.
+- The tab reads the file again when it changes on disk and has no edits.
+
+**Seeing a change in the game:** while the game runs from F5, saving the tab reloads the bindings
+(hot reload). In `demo-input` the bindings list updates within half a second.
+
+**Screenshot runs:** `--input` takes a picture of the tab:
+```
+gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-input --input"
+```
+
+**Built-in demos** (`demo-*` games): bindings can be edited to try them, but nothing is saved.
+
 ## 12. Prefabs
 A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
 02). Its ID is its path under `prefabs/` without `.json`, so `prefabs/enemies/slime.json` is
@@ -1245,7 +1313,7 @@ editor) does not open: Problems shows why, and the file is left untouched.
 ## 17. Shortcuts
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+S` | Save the scene, or the focused map, autotile table, animation, material or prefab |
+| `Ctrl+S` | Save the scene, or the focused map, autotile table, animation, material, input bindings or prefab |
 | `Ctrl+Z` | Undo (outside text fields) |
 | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo (outside text fields) |
 | `Delete` | Remove the selected entity (World panel focused) |
