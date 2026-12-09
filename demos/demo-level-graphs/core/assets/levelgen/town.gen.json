@@ -1,0 +1,114 @@
+{
+ "version": 1,
+ "size": [
+  48,
+  28
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall"
+ ],
+ "tiles": "map.tiles_dungeon",
+ "attempts": 30,
+ "steps": [
+  {
+   "step": "wfc",
+   "out": "",
+   "backtracks": 300,
+   "context": true,
+   "sample": {
+    "rows": [
+     "####.######.####",
+     "#..#.#....#.#..#",
+     "#..#.#....#.#..#",
+     "##.#.###.##.##.#",
+     "................",
+     "#.####.#.####.##",
+     "#.#..#.#.#..#..#",
+     "#.#..#...#..#..#",
+     "#.####.#.####.##",
+     "................"
+    ],
+    "tiles": {
+     "#": 2,
+     ".": 1
+    },
+    "kinds": {
+     "#": "wall",
+     ".": "floor"
+    }
+   }
+  },
+  {
+   "step": "border"
+  },
+  {
+   "step": "connect"
+  },
+  {
+   "step": "tiles",
+   "layer": "floor",
+   "tiles": {
+    "floor": [
+     13,
+     13,
+     13,
+     12,
+     21,
+     22,
+     30,
+     31
+    ],
+    "wall": [
+     13,
+     13,
+     13,
+     12,
+     21,
+     22,
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "step": "tiles",
+   "layer": "walls",
+   "tiles": {
+    "wall": [
+     43,
+     44,
+     52,
+     54
+    ]
+   }
+  },
+  {
+   "step": "marks",
+   "start": "leftmost",
+   "exit": "farthest"
+  },
+  {
+   "step": "check",
+   "minPath": 20
+  },
+  {
+   "step": "place",
+   "rules": [
+    {
+     "prefab": "enemy/slime",
+     "density": 1.5,
+     "minFromStart": 6,
+     "minApart": 3
+    },
+    {
+     "prefab": "pickup/coin",
+     "density": 1,
+     "at": "dead_end"
+    }
+   ]
+  }
+ ]
+}

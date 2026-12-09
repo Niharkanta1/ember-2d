@@ -76,7 +76,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-070 | Editor multiple scenes per game (scene list, new/rename/duplicate/delete, Play This Scene) | 7 | `tools/editor`, `ember-core` (`ember.app`), `tools/new-game` | Implemented (approved 2026-12-09; I-1347 done 2026-12-09) |
 | F-071 | Editor play targets: docked game view, emulator and phone | 7 | `tools/editor`, `ember-devtools` | Implemented 2026-12-09 (I-1348) |
 | F-067 | Per-tile collision, occlusion and navigation shapes | 7 | `ember-core` (`tilemap`, `light`), `ember-box2d`, `tools/editor` | Implemented (approved 2026-12-07; runtime slices 2026-12-07, editor slice 2026-12-08; I-1356) |
-| F-072 | Level graphs: node-based level generation data (`*.graph.json`) and its evaluator (ADR-030) | 6 | `kit-procgen` (`graph`), `demo-level-graphs` | Ready (approved 2026-12-09, decisions 1A–5A); I-1400 done 2026-12-09, I-1401 next |
+| F-072 | Level graphs: node-based level generation data (`*.graph.json`) and its evaluator (ADR-030) | 6 | `kit-procgen` (`graph`), `demo-level-graphs` | Implemented (approved 2026-12-09, decisions 1A–5A; I-1400 and I-1401 done 2026-12-09); guide 06 §8a awaits review |
 | F-073 to F-078 | Level files and state, map objects and rooms in the editor, Level Graph tab, bake and customise, room-based worlds, large worlds (ADR-030; planned, not written) | 6, 7 | `kit-procgen`, `tools/editor` | Planned |
 | F-079 to F-082 | Map worlds (Tiled `.world`, room transitions), progression (locks, keys, abilities), minimaps, editor World view (ADR-030 amendment 1, accepted 2026-12-09; not written) | 6, 7 | `ember-core` (`tilemap`), `kit-common`, `kit-procgen`, `kit-platformer`, `tools/editor` | Planned |
 

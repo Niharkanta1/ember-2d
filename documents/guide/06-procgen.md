@@ -5,11 +5,14 @@ I-1280):
 - a **level grid** of cell kinds that every step reads and writes, with marks (start, exit) and tagged regions;
 - **pipelines** in JSON: shape generators, room stitching, painting, placement and checks, run with a seed;
 - the result is an **ordinary tile map**: rendering, collision, `MapSpawner`, lights, vision and AI work unchanged;
-- the **same seed gives the same level** on every device, and every level is **checked playable**.
+- the **same seed gives the same level** on every device, and every level is **checked playable**;
+- **level graphs** (F-072, section 8a) branch and merge: shapes made apart and put together.
 
 The example is the **procedural levels demo**, `demos/demo-procgen`.
 
 > Status: draft, written 2026-12-01 from the delivered code and demo; waiting for the developer's review.
+> Section 8a (level graphs, F-072) added 2026-12-09 from `kit-procgen`'s `graph` package and `demo-level-graphs`;
+> waiting for review.
 
 | Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
 |---|---|---|---|
@@ -134,6 +137,55 @@ Keep state in the context (steps are shared by every generation of their pipelin
   .checksum()` is the same on desktop and Android (checked on the API 23 emulator).
 - `GeneratedLevel.toTmx()` gives the level as a Tiled map to inspect or to bake a good seed into a hand-made level.
 
+## 8a. Level graphs
+A **level graph** (`*.graph.json`, F-072) is a pipeline that can branch and merge: every node is a step with an
+`id`, its input (`in`) and its own parameters. Two branches make shapes on their own, a `merge` node puts one into the
+other, and the nodes after it work on the result. The example is `demos/demo-level-graphs`:
+
+| Graph | What it does |
+| --- | --- |
+| Dungeon (converted) | demo-procgen's dungeon pipeline turned into a graph: the same levels, the same checksums |
+| Flooded dungeon | a dungeon of rooms and a cave branch merged where the dungeon has floor; water painted after the merge, slimes on dry floor |
+| Platformer | a chain of room segments and a noise-hills branch merged around them; the exit is the farthest spot a jump reaches |
+
+Run it: `gradlew :demos:demo-level-graphs:desktop:run` (`-Ddemo.levelgraphs.level=0..2` through `JAVA_TOOL_OPTIONS`
+opens a graph directly, `-Ddemo.levelgraphs.time=true` runs Time once the first level shows). The sliders are the
+graph's declared parameters: releasing one makes the level again with the new value. **New seed**, **Again** and
+**Time** work as in demo-procgen; F1 > Panels > **Level** lists every node's time.
+
+```json
+{ "version": 1, "size": [56, 40], "tileSize": 16, "kinds": ["empty", "floor", "wall", "water"],
+  "tiles": "map.tiles_flooded", "attempts": 30,
+  "params": [ {"name": "rooms", "type": "int", "default": 7, "min": 4, "max": 10} ],
+  "nodes": [
+    {"id": "base", "type": "fill", "kind": "empty"},
+    {"id": "dungeon", "type": "rooms_graph", "in": "base", "rooms": "rooms/dungeon", "count": {"$": "rooms"}},
+    {"id": "caves", "type": "cave", "fill": 0.56, "smooth": 4, "minRegion": 0, "floor": "water", "wall": "empty"},
+    {"id": "flood", "type": "merge", "in": {"a": "dungeon", "b": "caves"}, "mode": "kinds", "kinds": ["water"],
+     "where": ["floor"], "tiles": "keep"},
+    {"id": "water", "type": "tiles", "in": "flood", "layer": "floor", "tiles": {"water": [73, 74, 75, 76]}},
+    {"id": "out", "type": "output", "in": "water"} ] }
+```
+(Shortened from `levelgen/flooded_dungeon.graph.json`, which also places enemies and checks the level.)
+
+- **Nodes:** `id` (unique), `type` (any step name, `merge` or `output`), `in` (one input, or `{"a": ..., "b": ...}`
+  for `merge`); a node without `in` starts a branch on an empty level. `enabled: false` passes its input through;
+  `label` and `editor` are for the editor. Every other field is the step's parameter, as in a pipeline.
+- **Order:** inputs before the nodes that use them, otherwise file order. Nodes that do not lead to `output` are not
+  run and are listed as warnings.
+- **`merge`** picks cells and puts b's kind there (or `as`), b's tiles (`tiles: "keep"` keeps a's) and b's objects
+  (`objects`: `split`, `a`, `b`, `both`). `mode`: `over` (every cell where b is not empty), `kinds` (b's kind in
+  `kinds`), `rect`, `region` (a's tagged region); `where` limits it to cells where a's kind is in the list.
+- **Parameters:** `params` declares names with a type, default, `min` and `max`; `{"$": "rooms"}` anywhere in a node
+  uses the value. `depth` and `difficulty` are built in. A game passes values in `GenParams.values`; a wrong type or a
+  value out of range is an error, not a guess.
+- **Random numbers:** each node has its own stream from the attempt seed and its ID, so changing one node leaves the
+  nodes that are not after it unchanged. Placed objects get a `genId` (`"pickups/3"`), the same for the same seed.
+- **Pipelines still work:** `generate(id, ...)` takes either; `PipelineGraphs.convert(pipeline)` turns a pipeline into
+  a graph with the same results (the demo's `ConversionTest` checks all four demo-procgen pipelines over 1,000 seeds).
+- **Tools:** `generateAsync(graph, seed, params, GraphRun.defaults().keepStates())` keeps every node's result
+  (`job.nodeState(id)`); `job.failedNode()` and `job.lastReason()` say which node failed and why.
+
 ## 9. Measured
 Generation over consecutive seeds, every attempt counted:
 
@@ -143,6 +195,11 @@ Generation over consecutive seeds, every attempt counted:
 | Cave, autotiled, placed (64 x 36) | 1.8 ms | 1.4 ms, worst 3.7 ms |
 | Room grid (40 x 32) | 0.2 ms | 0.3 ms, worst 0.7 ms |
 | Town by wave function collapse (48 x 28) | 82 ms, worst 435 ms | 194 ms, worst 469 ms |
+
+Level graphs (F-072, `demo-level-graphs`): the converted dungeon 0.26 ms on desktop and 0.37 ms on the emulator,
+the flooded dungeon 0.52 ms and 1.33 ms, the platformer stage 0.36 ms and 0.67 ms. A linear graph costs the same as
+its pipeline on desktop (within 1 %); on the emulator the difference is 0 to 0.04 ms a level, within the spread
+between runs.
 
 Building the map takes under 0.4 ms. The town needs about five attempts (contradictions of the context model);
 spread over frames it is fine for a loading screen.

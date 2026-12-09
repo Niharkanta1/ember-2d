@@ -1,0 +1,17 @@
+enemies.png
+size: 64,64
+format: RGBA8888
+filter: Nearest,Nearest
+repeat: none
+slime
+  bounds: 48,0,16,16
+
+pickups.png
+size: 64,64
+format: RGBA8888
+filter: Nearest,Nearest
+repeat: none
+coin
+  bounds: 0,0,16,16
+heart
+  bounds: 16,0,16,16

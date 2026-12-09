@@ -1,0 +1,180 @@
+{
+ "version": 1,
+ "size": [
+  64,
+  36
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "air",
+  "rock"
+ ],
+ "tiles": "map.tiles_terrain",
+ "attempts": 30,
+ "params": [
+  {
+   "name": "segments",
+   "type": "int",
+   "default": 4,
+   "min": 2,
+   "max": 5
+  },
+  {
+   "name": "hills",
+   "type": "float",
+   "default": 0.42,
+   "min": 0.35,
+   "max": 0.5
+  },
+  {
+   "name": "roughness",
+   "type": "float",
+   "default": 0.22,
+   "min": 0.0,
+   "max": 0.3
+  }
+ ],
+ "nodes": [
+  {
+   "id": "chain",
+   "type": "rooms_chain",
+   "rooms": "rooms/chain",
+   "count": {
+    "$": "segments"
+   },
+   "floor": "air",
+   "wall": "rock",
+   "editor": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "hills",
+   "type": "noise",
+   "ground": "rock",
+   "air": "air",
+   "base": {
+    "$": "hills"
+   },
+   "amplitude": {
+    "$": "roughness"
+   },
+   "scale": 9,
+   "editor": {
+    "x": 0,
+    "y": 160
+   }
+  },
+  {
+   "id": "terrain",
+   "type": "merge",
+   "in": {
+    "a": "chain",
+    "b": "hills"
+   },
+   "where": [
+    "empty"
+   ],
+   "editor": {
+    "x": 220,
+    "y": 60
+   }
+  },
+  {
+   "id": "frame",
+   "type": "border",
+   "in": "terrain",
+   "kind": "rock",
+   "editor": {
+    "x": 440,
+    "y": 60
+   }
+  },
+  {
+   "id": "exit",
+   "type": "marks",
+   "in": "frame",
+   "on": "air",
+   "ground": true,
+   "solid": [
+    "rock"
+   ],
+   "reach": "jump",
+   "exit": "farthest",
+   "editor": {
+    "x": 640,
+    "y": 60
+   }
+  },
+  {
+   "id": "playable",
+   "type": "check",
+   "in": "exit",
+   "reach": "jump",
+   "minPath": 6,
+   "editor": {
+    "x": 840,
+    "y": 60
+   }
+  },
+  {
+   "id": "paint",
+   "type": "autotile",
+   "in": "playable",
+   "table": "tiles/grass",
+   "kinds": [
+    "rock"
+   ],
+   "layer": "terrain",
+   "editor": {
+    "x": 1040,
+    "y": 60
+   }
+  },
+  {
+   "id": "pickups",
+   "type": "place",
+   "in": "paint",
+   "reach": "jump",
+   "solid": [
+    "rock"
+   ],
+   "rules": [
+    {
+     "prefab": "pickup/coin",
+     "on": "air",
+     "at": "ground",
+     "density": 4,
+     "minApart": 2
+    },
+    {
+     "prefab": "enemy/slime",
+     "on": "air",
+     "at": "ground",
+     "anchor": "bottom",
+     "count": [
+      3,
+      6
+     ],
+     "minFromStart": 4,
+     "minApart": 3
+    }
+   ],
+   "editor": {
+    "x": 1240,
+    "y": 60
+   }
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "pickups",
+   "editor": {
+    "x": 1440,
+    "y": 60
+   }
+  }
+ ]
+}

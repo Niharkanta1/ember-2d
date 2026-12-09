@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "size": [
+  40,
+  32
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "air",
+  "rock"
+ ],
+ "tiles": "map.tiles_terrain",
+ "attempts": 30,
+ "steps": [
+  {
+   "step": "fill",
+   "kind": "rock"
+  },
+  {
+   "step": "rooms_grid",
+   "rooms": "rooms/slots",
+   "slots": [
+    4,
+    4
+   ],
+   "floor": "air",
+   "wall": "rock"
+  },
+  {
+   "step": "check",
+   "reach": "jump"
+  },
+  {
+   "step": "autotile",
+   "table": "tiles/grass",
+   "kinds": [
+    "rock"
+   ],
+   "layer": "terrain"
+  },
+  {
+   "step": "place",
+   "reach": "jump",
+   "solid": [
+    "rock"
+   ],
+   "rules": [
+    {
+     "prefab": "pickup/coin",
+     "on": "air",
+     "at": "ground",
+     "density": 4,
+     "minApart": 2
+    }
+   ]
+  }
+ ]
+}

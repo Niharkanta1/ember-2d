@@ -141,3 +141,8 @@ include 'demos:demo-input:android'
 include 'demos:demo-audio:core'
 include 'demos:demo-audio:desktop'
 include 'demos:demo-audio:android'
+
+// demo-level-graphs (F-072, I-1401)
+include 'demos:demo-level-graphs:core'
+include 'demos:demo-level-graphs:desktop'
+include 'demos:demo-level-graphs:android'

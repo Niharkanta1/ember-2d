@@ -47,6 +47,11 @@ public final class GraphAccess {
          *     does not parse as its type or lies outside its min and max
          */
         ObjectMap<String, JsonValue> values(LevelGraph graph, GenParams params);
+
+        /** The generator's evaluation plan cached on a graph (graphs are immutable), or null. */
+        Object plan(LevelGraph graph);
+
+        void plan(LevelGraph graph, Object plan);
     }
 
     private static Bridge bridge;

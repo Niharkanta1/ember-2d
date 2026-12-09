@@ -1,0 +1,179 @@
+{
+ "version": 1,
+ "size": [
+  56,
+  40
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall",
+  "water"
+ ],
+ "tiles": "map.tiles_flooded",
+ "attempts": 30,
+ "params": [
+  {
+   "name": "rooms",
+   "type": "int",
+   "default": 7,
+   "min": 4,
+   "max": 10
+  },
+  {
+   "name": "loops",
+   "type": "float",
+   "default": 0.15,
+   "min": 0,
+   "max": 0.5
+  },
+  {
+   "name": "lakes",
+   "type": "float",
+   "default": 0.56,
+   "min": 0.45,
+   "max": 0.7
+  }
+ ],
+ "nodes": [
+  {
+   "id": "base",
+   "type": "fill",
+   "kind": "empty",
+   "editor": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "dungeon",
+   "type": "rooms_graph",
+   "in": "base",
+   "rooms": "rooms/dungeon",
+   "count": {
+    "$": "rooms"
+   },
+   "branches": 3,
+   "special": [
+    "treasure"
+   ],
+   "corridor": [
+    2,
+    4
+   ],
+   "loops": {
+    "$": "loops"
+   },
+   "floorTile": 13,
+   "wallTile": 43,
+   "floorLayer": "floor",
+   "wallLayer": "walls",
+   "editor": {
+    "x": 220,
+    "y": 0
+   }
+  },
+  {
+   "id": "caves",
+   "type": "cave",
+   "fill": {
+    "$": "lakes"
+   },
+   "smooth": 4,
+   "minRegion": 0,
+   "floor": "water",
+   "wall": "empty",
+   "editor": {
+    "x": 220,
+    "y": 160
+   }
+  },
+  {
+   "id": "flood",
+   "type": "merge",
+   "in": {
+    "a": "dungeon",
+    "b": "caves"
+   },
+   "mode": "kinds",
+   "kinds": [
+    "water"
+   ],
+   "where": [
+    "floor"
+   ],
+   "tiles": "keep",
+   "editor": {
+    "x": 440,
+    "y": 60
+   }
+  },
+  {
+   "id": "water",
+   "type": "tiles",
+   "in": "flood",
+   "layer": "floor",
+   "tiles": {
+    "water": [
+     73,
+     74,
+     75,
+     76
+    ]
+   },
+   "editor": {
+    "x": 640,
+    "y": 60
+   }
+  },
+  {
+   "id": "enemies",
+   "type": "place",
+   "in": "water",
+   "rules": [
+    {
+     "prefab": "enemy/slime",
+     "density": 3,
+     "perDepth": 1,
+     "minFromStart": 8,
+     "minApart": 2,
+     "on": "floor"
+    },
+    {
+     "prefab": "pickup/coin",
+     "density": 2,
+     "path": "off",
+     "on": "floor"
+    }
+   ],
+   "editor": {
+    "x": 840,
+    "y": 60
+   }
+  },
+  {
+   "id": "playable",
+   "type": "check",
+   "in": "enemies",
+   "minPath": 15,
+   "rooms": [
+    "treasure"
+   ],
+   "objects": true,
+   "editor": {
+    "x": 1040,
+    "y": 60
+   }
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "playable",
+   "editor": {
+    "x": 1240,
+    "y": 60
+   }
+  }
+ ]
+}

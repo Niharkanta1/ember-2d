@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="11" height="9" tilewidth="16" tileheight="16" infinite="0" nextlayerid="9" nextobjectid="99">
+ <tileset firstgid="1" source="../maps/dungeon.tsx"/>
+ <layer id="1" name="floor" width="11" height="9">
+  <data encoding="csv">
+13,12,13,31,22,12,13,13,21,12,13,
+30,31,13,22,13,13,13,30,30,31,21,
+13,13,30,12,21,31,31,13,13,13,30,
+12,22,13,13,13,22,21,30,13,31,12,
+21,22,12,31,12,21,12,13,12,21,31,
+13,13,31,13,22,13,12,12,22,13,21,
+22,13,22,12,31,21,13,22,21,30,21,
+12,13,13,30,13,13,13,31,12,12,22,
+12,13,31,30,22,12,31,13,13,21,21
+</data>
+ </layer>
+ <layer id="2" name="walls" width="11" height="9">
+  <data encoding="csv">
+54,44,52,44,43,0,54,52,54,44,43,
+54,0,0,0,0,0,0,0,0,0,54,
+43,0,0,43,0,0,0,52,0,0,52,
+52,0,0,0,0,0,0,0,0,0,54,
+0,0,0,0,0,0,0,0,0,0,0,
+52,0,0,0,0,0,0,0,0,0,43,
+52,0,0,43,0,0,0,54,0,0,52,
+54,0,0,0,0,0,0,0,0,0,44,
+54,54,44,43,43,0,44,52,44,54,52
+</data>
+ </layer>
+ <objectgroup id="3" name="connectors">
+  <object id="1" x="0" y="64" width="16" height="16"><properties><property name="side" value="left"/></properties></object>
+  <object id="2" x="160" y="64" width="16" height="16"><properties><property name="side" value="right"/></properties></object>
+  <object id="3" x="80" y="0" width="16" height="16"><properties><property name="side" value="up"/></properties></object>
+  <object id="4" x="80" y="128" width="16" height="16"><properties><property name="side" value="down"/></properties></object>
+ </objectgroup>
+</map>

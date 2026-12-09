@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "rooms": [
+  {
+   "map": "room.slot_lr",
+   "weight": 3
+  },
+  {
+   "map": "room.slot_lrd",
+   "weight": 2
+  },
+  {
+   "map": "room.slot_lru",
+   "weight": 2
+  },
+  {
+   "map": "room.slot_all",
+   "weight": 1
+  }
+ ]
+}

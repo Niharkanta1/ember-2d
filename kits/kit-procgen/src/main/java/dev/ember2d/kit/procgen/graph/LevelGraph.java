@@ -91,6 +91,16 @@ public final class LevelGraph {
             public ObjectMap<String, JsonValue> values(LevelGraph graph, GenParams params) {
                 return graph.values(params);
             }
+
+            @Override
+            public Object plan(LevelGraph graph) {
+                return graph.plan;
+            }
+
+            @Override
+            public void plan(LevelGraph graph, Object plan) {
+                graph.plan = plan;
+            }
         });
     }
 
@@ -108,6 +118,8 @@ public final class LevelGraph {
     private final List<String> runOrder;
     private final String output;
     private final List<String> warnings;
+    /** The generator's evaluation plan, built on first use (immutable; a race builds it twice, harmlessly). */
+    private volatile Object plan;
 
     private LevelGraph(String id, String file, int width, int height, int tileSize, CellKinds kinds, String tiles,
             int attempts, List<GraphParam> params, List<GraphNode> nodes, List<String> runOrder, String output,

@@ -1,7 +1,7 @@
 # F-072 — Level graphs: node-based level generation data and its evaluator
 
-- Status: Ready (expanded 2026-12-09; approved by the developer 2026-12-09 with decisions 1A, 2A, 3A, 4A, 5A and
-  ADR-030 1A–9A)
+- Status: Implemented 2026-12-09 (I-1400, I-1401; expanded and approved by the developer 2026-12-09 with decisions
+  1A, 2A, 3A, 4A, 5A and ADR-030 1A–9A)
 - Phase: 6 (adopted extras; first slice of the level generation framework, ADR-030)
 - Module / package: `kit-procgen`, new package `dev.ember2d.kit.procgen.graph`; small additions in the root package
   (`LevelGenerator`, `GenerationJob`, `GenContext`, `GenParams`) and `build` (`PlacedObject.genId`); new feature demo
@@ -9,7 +9,7 @@
 - Depends on: F-040 (steps, pipelines, `RandomXS`, `GenerationJob`, `GeneratedLevel`), F-008 (assets, hot reload),
   F-009 (generated maps are ordinary `TileMap`s)
 - Used by (planned): F-073 (level files and level state), F-075 (editor Level Graph tab), F-076 to F-078
-- Tasks: I-1400 (done 2026-12-09), I-1401 (approved 2026-12-09, next)
+- Tasks: I-1400 (done 2026-12-09), I-1401 (done 2026-12-09)
 - Decision record: ADR-030 (Accepted 2026-12-09, 1A–9A)
 
 ## Goal
@@ -381,6 +381,72 @@ NodeState caves = job.nodeState("caves");          // the cave branch before the
     measured with the demo's Time button in I-1401, as planned. By construction the evaluator and `merge` allocate
     nothing per cell. Branch copies reuse pooled states, but `TileLayers.copyFrom` still allocates its layer arrays,
     as pipelines' `reset` always did.
+
+## Implementation notes (I-1401, done 2026-12-09)
+- **Demo:** `demos/demo-level-graphs` (core, desktop, android), started as a copy of `demo-procgen`'s module with
+  every name changed (`demo-procgen` itself is not edited). Its assets are `demo-procgen`'s, unchanged (so its four
+  pipelines can be compared), plus what `assets-src/demo-level-graphs/make_assets.py` writes: four water tiles
+  (`maps/water.png`, `water.tsx`, original), `maps/tiles_flooded.tmx`, two chain segments and `rooms/chain`, and the
+  three graphs:
+  - `levelgen/dungeon_graph.graph.json`: `PipelineGraphs.convert` of the dungeon pipeline, written by the script
+    and checked against the Java conversion by a test;
+  - `levelgen/flooded_dungeon.graph.json` (parameters `rooms`, `loops`, `lakes`): `fill` → `rooms_graph`, a `cave`
+    branch of water and empty cells, `merge` (`mode: kinds`, `kinds: [water]`, `where: [floor]`, `tiles: keep`),
+    `tiles` paints the water after the merge, `place` on dry floor, `check`;
+  - `levelgen/platformer.graph.json` (parameters `segments`, `hills`, `roughness`): `rooms_chain` from the left, a
+    `noise` hills branch merged into every cell outside the segments (`where: [empty]`), `border`, the exit `marks`
+    at the farthest spot a jump reaches, `check`, `autotile`, `place`.
+- **Scene** (`GraphScene`): the three graphs, New seed, Again, Time, a slider per declared number parameter (releasing
+  it makes the level again; values are kept per graph), the Level panel with node times. Scripted runs:
+  `-Ddemo.levelgraphs.level=0..2` and `-Ddemo.levelgraphs.time=true` on desktop, intent extras `graph` and `time`
+  on Android (`adb shell am start -n dev.ember2d.demo.levelgraphs/.android.AndroidLauncher --ei graph 1 --ez time
+  true`), so the emulator figures below come from `adb` and logcat, without taps.
+- **Tests (demo core, 19):** `ConversionTest` (criterion 1: the four pipelines and their conversions give the same
+  checksum, attempts and object IDs for seeds 0 to 999 and 7F3A21C9; the stored dungeon graph equals the Java
+  conversion), `ChecksumTest` (stored checksums of the three graphs and four pipelines; the pipeline lines equal
+  `demo-procgen`'s file, the converted dungeon's equal the dungeon's), `SeedSweepTest` (criterion 4: 1,000 seeds of
+  each graph, exit and every object reachable, nothing in wall, rock or water; parameters change the level and the
+  same values give the same checksum; water appears), `ArchitectureTest`. `gradlew :demos:demo-level-graphs:core:
+  seedSweep -Pseeds=N` prints per-graph and per-node times and the linear-graph overhead. In `kit-procgen`:
+  `BranchCopyTimingTest`.
+- **Evaluator changes found by the measurements** (no API change): the parts of an evaluation that do not change
+  between runs (order, inputs, steps, unresolved parameters) are built once per parsed graph and cached on it through
+  the internal bridge; a job uses the context's state as its first pooled state; the merge scratch, the node-state
+  map and the parameter values are made only when a graph needs them; `output` hands its input over without timing
+  it (two clock reads cost about 8 µs an attempt on the API 23 emulator, a pipeline has no such node).
+- **Deviations:**
+  - The platformer stage merges the hills into **every cell outside the segments**, not "into the open sky area":
+    a sky fill under the hills left them under the chain, invisible. The last segment opens onto the hills and the
+    exit is placed after the merge.
+  - The flooded dungeon's water is **shallow**: walkable, but nothing is placed on it.
+  - The Time button also measures the linear-graph overhead (10 rounds of 50 seeds of three pipelines and their
+    conversions); the town is left out of that comparison (one wave function collapse step, 80 ms a level).
+  - `ConversionTest` takes about 165 s, nearly all of it the town over 1,000 seeds, twice.
+
+## Measured results (I-1401, 2026-12-09)
+Generation (data work, every attempt), mean and worst over consecutive seeds:
+
+| Graph (size) | Desktop, 1,000 seeds | API 23 emulator, release, 20 seeds | Attempts |
+| --- | --- | --- | --- |
+| Dungeon, converted (56 x 40) | 0.26 ms, worst 43 ms (first, JIT) | 0.37 ms, worst 1.2 ms | 2.7 to 3.5 |
+| Flooded dungeon (56 x 40) | 0.52 ms, worst 10 ms | 1.33 ms, worst 3.2 ms | 3.5 to 4.0 |
+| Platformer (64 x 36) | 0.36 ms, worst 10 ms | 0.67 ms, worst 1.1 ms | 1.0 |
+
+- **Node times** on the emulator: the cave branch is most of the flooded dungeon (0.62 ms); `merge` 0.08 ms
+  (56 x 40) and 0.21 ms (64 x 36); building the map 0.14 to 0.21 ms.
+- **Determinism (criterion 5):** the emulator's release build showed the same checksums as desktop for seed 7F3A21C9:
+  converted dungeon 533c40f44b79233d (also `demo-procgen`'s dungeon), flooded dungeon 095b3596a7b221ec, platformer
+  699df0faa8cc78ac.
+- **Overhead of a linear graph (criterion 8, target under 5 %):** desktop, 10 alternating rounds of 500 seeds:
+  dungeon +0.0 %, cave −0.5 %, rooms −0.4 %. The first measurement showed +6 to +9 % for the dungeon; it was the order of the runs (the second
+  paid for the first's garbage), not the evaluator. Emulator, 10 rounds of 50 seeds, two runs after the changes above:
+  dungeon +3.2 % and +9.7 %, cave +0.1 % and +4.3 %, rooms +8.7 % and +6.2 %: 0.00 to 0.04 ms a level, as large as
+  the spread between runs of the same build. **Met on desktop; on the emulator within noise but not shown under 5 %.**
+- **Branch copy (128 x 128, three layers, 200 objects; target 1 ms desktop, 5 ms emulator):** desktop
+  0.04 to 0.06 ms mean, 0.02 ms best (`BranchCopyTimingTest`, two runs): met. Not measured on the emulator: none of
+  the demo graphs uses a state twice, so they copy nothing; a copy is one `System.arraycopy` for the grid and one per
+  layer plus the objects, 15 to 25 times under the desktop target.
+- **Allocation:** nothing per cell in the evaluator or `merge` (by construction, see I-1400).
 
 ## Tasks (approved 2026-12-09)
 - **I-1400** `kit-procgen` graph package: format and parsing, evaluator with branch copies, `merge` and `output`,

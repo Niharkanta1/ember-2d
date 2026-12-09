@@ -221,6 +221,15 @@
   nodes and give objects `genId`s); `PipelineGraphsTest` (converted dungeon, cave and terrain pipelines equal the
   pipelines' checksums, attempts and `genId`s for 100 to 200 seeds; chain layout; reserved fields refused).
   `demo-procgen`'s stored checksums still pass.
+- Level graphs demo (F-072, I-1401), `demos/demo-level-graphs`: `ConversionTest` (the four `demo-procgen` pipelines,
+  copied, and their `PipelineGraphs.convert` graphs give the same checksums, attempts and `genId`s for seeds 0 to 999
+  and 7F3A21C9; the stored converted dungeon equals the Java conversion), `ChecksumTest` (stored checksums of the three
+  graphs and the four pipelines; the converted dungeon has the dungeon's), `SeedSweepTest` (1,000 seeds of each graph:
+  a level every seed, exit and every object reachable by walk or jump, nothing in wall, rock or water; parameters
+  change the level, the same values the same checksum), `gradlew :demos:demo-level-graphs:core:seedSweep -Pseeds=N`
+  (per-graph and per-node times, linear-graph overhead in alternating rounds); `kit-procgen` `BranchCopyTimingTest`
+  (128 x 128, three layers, 200 objects). Emulator (API 23, release): `adb shell am start ... --ei graph 0..2 --ez
+  time true` logs each graph's checksum for seed 7F3A21C9 and the Time figures, compared with desktop.
 
 ## Manual smoke test (per demo, on desktop and on an Android phone)
 1. Launch the packaged build (Construo zip / installed APK or AAB).

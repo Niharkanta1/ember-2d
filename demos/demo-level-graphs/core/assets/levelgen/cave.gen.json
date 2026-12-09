@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "size": [
+  64,
+  36
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "air",
+  "rock"
+ ],
+ "tiles": "map.tiles_terrain",
+ "attempts": 40,
+ "steps": [
+  {
+   "step": "cave",
+   "floor": "air",
+   "wall": "rock",
+   "fill": 0.47,
+   "smooth": 5,
+   "minRegion": 60,
+   "tunnel": 3
+  },
+  {
+   "step": "marks",
+   "on": "air",
+   "ground": true,
+   "solid": [
+    "rock"
+   ],
+   "start": "leftmost"
+  },
+  {
+   "step": "marks",
+   "on": "air",
+   "ground": true,
+   "solid": [
+    "rock"
+   ],
+   "reach": "jump",
+   "exit": "farthest"
+  },
+  {
+   "step": "check",
+   "reach": "jump",
+   "minPath": 8
+  },
+  {
+   "step": "autotile",
+   "table": "tiles/grass",
+   "kinds": [
+    "rock"
+   ],
+   "layer": "terrain"
+  },
+  {
+   "step": "place",
+   "reach": "jump",
+   "solid": [
+    "rock"
+   ],
+   "rules": [
+    {
+     "prefab": "pickup/coin",
+     "on": "air",
+     "at": "ground",
+     "density": 3,
+     "minApart": 2
+    },
+    {
+     "prefab": "enemy/slime",
+     "on": "air",
+     "at": "ground",
+     "anchor": "bottom",
+     "count": [
+      3,
+      6
+     ],
+     "minFromStart": 12,
+     "minApart": 4
+    }
+   ]
+  }
+ ]
+}

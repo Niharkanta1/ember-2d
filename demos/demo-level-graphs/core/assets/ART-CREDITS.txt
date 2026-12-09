@@ -1,0 +1,21 @@
+Level Graphs Demo - asset credits
+
+Most of this demo's assets are copied unchanged from demo-procgen (F-040), so its pipelines can be compared with
+demo-procgen's stored checksums:
+
+gfx/enemies.png, gfx/pickups.png and maps/dungeon.png come from demo-shooter: they are from the developer's
+"shooter-tiny" asset pack, whose licence the developer confirmed on 2026-11-27 allows including them in this
+project. gfx/procgen.atlas only names regions of them. maps/dungeon.tsx is copied from demo-shooter.
+
+maps/terrain.png is the terrain of the "Pixel Adventure" asset pack by Pixel Frog
+(https://pixelfrog-assets.itch.io/pixel-adventure-1, CC0), copied from demo-climate.
+
+maps/terrain.tsx, the room maps slot_*.tmx and the dungeon rooms in rooms/, maps/tiles_dungeon.tmx,
+maps/tiles_terrain.tmx, the four pipelines levelgen/*.gen.json, the room sets dungeon and slots, and
+tiles/grass.autotile.json are original, written by assets-src/demo-procgen/make_assets.py.
+
+New in this demo, original, written by assets-src/demo-level-graphs/make_assets.py: maps/water.png and
+maps/water.tsx (four water tiles), maps/tiles_flooded.tmx, rooms/chain_start.tmx, rooms/chain_exit.tmx,
+rooms/chain.rooms.json and the three level graphs levelgen/*.graph.json.
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).

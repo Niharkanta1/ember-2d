@@ -178,10 +178,10 @@ run-time room-based and fully procedural generation with save and restore, as on
 analysis and decisions 1 to 9 in ADR-030; editor tasks in `IMPLEMENTATION_PLAN_EDITOR.md` Phase I. Each task gets its
 own small feature demo (existing demos are not edited). Order (2026-12-09): F-072, F-073, F-079, F-081, F-080, then the editor (F-074 to F-076, World view), then F-077, F-078;
 F-072 to F-082 are part of this framework (ADR-030 amendment 1 adds F-079 to F-082).
-- **F-072 Level graphs** (Ready, approved 2026-12-09, decisions 1A–5A) — I-1400 (done 2026-12-09) `kit-procgen` package `graph`:
+- **F-072 Level graphs** (Implemented 2026-12-09, approved 2026-12-09, decisions 1A–5A) — I-1400 (done 2026-12-09) `kit-procgen` package `graph`:
   `*.graph.json` (nodes with inputs, `merge`, `output`, declared parameters with `{"$": "name"}` references, bypass),
   evaluator with branch copies, random numbers keyed by node ID, `genId` on generated objects, `GraphRun`/`NodeState`
-  for tools, `PipelineGraphs.convert` (same checksums as the pipeline); I-1401 feature demo `demo-level-graphs`,
+  for tools, `PipelineGraphs.convert` (same checksums as the pipeline); I-1401 (done 2026-12-09) feature demo `demo-level-graphs`,
   1,000-seed sweeps, stored checksums, desktop and emulator timings, guide `06-procgen.md` section
 - **F-073 Level files and level state** (to be written) — I-1410 export as TMX (TMJ on request) that refers to the
   project's TSX files and records graph, seed and parameters in map properties (passes the editor's round-trip gate);

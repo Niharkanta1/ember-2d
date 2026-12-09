@@ -61,13 +61,13 @@ public final class GenerationJob {
         GenParams gen = params == null ? new GenParams() : params;
         this.generator = generator;
         this.pipeline = null;
-        this.graph = new GraphEvaluator(graph, gen, run);
+        context = new GenContext(graph.width(), graph.height(), graph.kinds(), gen, graph.tileSize(), graph.tiles(),
+                generator.assets());
+        this.graph = new GraphEvaluator(graph, gen, run, context.state);
         this.sourceId = graph.id();
         int override = run == null ? 0 : GraphAccess.get().attempts(run);
         this.maxAttempts = override > 0 ? override : graph.attempts();
         this.seed = seed;
-        context = new GenContext(graph.width(), graph.height(), graph.kinds(), gen, graph.tileSize(), graph.tiles(),
-                generator.assets());
         stepNanos = this.graph.nanos;
         context.registry = generator.steps();
         startAttempt();
