@@ -2,7 +2,7 @@
 
 ## Apache License 2.0
 
-Copyright 2026 [Your Name / Organization]
+Copyright 2026 Ember2D by Deadwolf Games
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this project except in compliance with the License.
