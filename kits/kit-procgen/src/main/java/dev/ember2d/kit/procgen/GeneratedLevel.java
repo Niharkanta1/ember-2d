@@ -23,7 +23,13 @@ import dev.ember2d.tilemap.TileMap;
 public final class GeneratedLevel implements Disposable {
 
     private final LevelGenerator generator;
-    private final Pipeline pipeline;
+    private final String sourceId;
+    private final int width;
+    private final int height;
+    private final int tileSize;
+    private final String tiles;
+    private final CellKinds kinds;
+    private final String[] stepNames;
     private final long seed;
     private final long attemptSeed;
     private final int attempts;
@@ -38,18 +44,32 @@ public final class GeneratedLevel implements Disposable {
 
     GeneratedLevel(LevelGenerator generator, Pipeline pipeline, long seed, long attemptSeed, int attempts,
             GenContext c, long[] stepNanos) {
+        this(generator, pipeline.id, pipeline.width, pipeline.height, pipeline.tileSize, pipeline.tiles,
+                pipeline.kinds, pipeline.stepNames, seed, attemptSeed, attempts, c.state, stepNanos);
+    }
+
+    /** A level from a pipeline or a level graph (F-072): step names are a graph's node IDs in run order. */
+    GeneratedLevel(LevelGenerator generator, String sourceId, int width, int height, int tileSize, String tiles,
+            CellKinds kinds, String[] stepNames, long seed, long attemptSeed, int attempts, LevelState state,
+            long[] stepNanos) {
         this.generator = generator;
-        this.pipeline = pipeline;
+        this.sourceId = sourceId;
+        this.width = width;
+        this.height = height;
+        this.tileSize = tileSize;
+        this.tiles = tiles;
+        this.kinds = kinds;
+        this.stepNames = stepNames;
         this.seed = seed;
         this.attemptSeed = attemptSeed;
         this.attempts = attempts;
-        grid = new IntGrid(pipeline.width, pipeline.height);
-        grid.copyFrom(c.grid);
-        layers = new TileLayers(pipeline.width, pipeline.height);
-        layers.copyFrom(c.layers);
+        grid = new IntGrid(width, height);
+        grid.copyFrom(state.grid);
+        layers = new TileLayers(width, height);
+        layers.copyFrom(state.layers);
         objects = new PlacedObjects();
-        objects.copyFrom(c.objects);
-        shared = new com.badlogic.gdx.utils.ObjectMap<>(c.shared);
+        objects.copyFrom(state.objects);
+        shared = new com.badlogic.gdx.utils.ObjectMap<>(state.shared);
         this.stepNanos = stepNanos;
     }
 
@@ -60,10 +80,10 @@ public final class GeneratedLevel implements Disposable {
      */
     public GeneratedLevel finish(float pixelsPerUnit) {
         if (map == null) {
-            TiledMap source = pipeline.tiles == null ? null : generator.assets().get(pipeline.tiles, TiledMap.class);
-            tiled = MapBuilder.build(pipeline.width, pipeline.height, pipeline.tileSize, layers, objects, source);
-            map = TileMap.of(tiled, pipeline.id + " (seed " + seed + ")", pixelsPerUnit);
-            tileUnits = pipeline.tileSize / pixelsPerUnit;
+            TiledMap source = tiles == null ? null : generator.assets().get(tiles, TiledMap.class);
+            tiled = MapBuilder.build(width, height, tileSize, layers, objects, source);
+            map = TileMap.of(tiled, sourceId + " (seed " + seed + ")", pixelsPerUnit);
+            tileUnits = tileSize / pixelsPerUnit;
         }
         return this;
     }
@@ -93,8 +113,9 @@ public final class GeneratedLevel implements Disposable {
         return attempts;
     }
 
+    /** The pipeline's or level graph's asset ID. */
     public String pipeline() {
-        return pipeline.id;
+        return sourceId;
     }
 
     public IntGrid grid() {
@@ -102,7 +123,7 @@ public final class GeneratedLevel implements Disposable {
     }
 
     public CellKinds kinds() {
-        return pipeline.kinds;
+        return kinds;
     }
 
     public TileLayers layers() {
@@ -119,7 +140,7 @@ public final class GeneratedLevel implements Disposable {
         return (T) shared.get(key);
     }
 
-    /** Nanoseconds each step took in the successful attempt. */
+    /** Nanoseconds each step (a graph's nodes in run order) took in the successful attempt. */
     public long stepNanos(int i) {
         return stepNanos[i];
     }
@@ -128,8 +149,9 @@ public final class GeneratedLevel implements Disposable {
         return stepNanos.length;
     }
 
+    /** A pipeline step's name, or a graph node's ID (run order). */
     public String stepName(int i) {
-        return pipeline.stepNames[i];
+        return stepNames[i];
     }
 
     /** The start mark's cell middle in world units (after {@link #finish}; cells before), or null without one. */
@@ -148,24 +170,25 @@ public final class GeneratedLevel implements Disposable {
 
     /** A checksum of the cells, marks, painted tiles and objects: equal levels give equal checksums everywhere. */
     public long checksum() {
+        return checksum(grid, layers, objects);
+    }
+
+    /** The level checksum of a grid, layers and objects (also a graph node's, F-072). */
+    static long checksum(IntGrid grid, TileLayers layers, PlacedObjects objects) {
         long h = Checksum.START;
         for (int c : grid.cells()) {
             h = Checksum.add(h, c);
         }
-        for (String m : new java.util.TreeSet<>(markNames())) {
+        java.util.List<String> marks = new java.util.ArrayList<>();
+        for (String m : grid.markNames()) {
+            marks.add(m);
+        }
+        for (String m : new java.util.TreeSet<>(marks)) {
             GridPoint2 p = grid.mark(m);
             h = Checksum.add(Checksum.add(Checksum.add(h, m), p.x), p.y);
         }
         h = layers.checksum(h);
         return objects.checksum(h);
-    }
-
-    private java.util.List<String> markNames() {
-        java.util.List<String> out = new java.util.ArrayList<>();
-        for (String m : grid.markNames()) {
-            out.add(m);
-        }
-        return out;
     }
 
     /**

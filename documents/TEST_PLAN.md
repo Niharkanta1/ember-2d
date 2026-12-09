@@ -210,6 +210,17 @@
 - RPG: interaction range and selection, inventory add/remove/stack, dialogue flow and state save.
 - Visual novel: every staging tag; save mid-scene and load restores background, characters, music and story position; skip stops at unread text; backlog.
 - Common: damage, invulnerability window, death event, trigger zones, pool reuse, `DialogueRunner` state round trip.
+- Level graphs (F-072, I-1400): `LevelGraphTest` (every parse error reported at once with node index and ID; header
+  and parameter declarations; cycles and a missing output; run order topological with ties by file order, unconnected
+  nodes warned; a state used twice is copied, never shared; `merge` modes `over`/`kinds`/`rect`/`region` with `skip`,
+  `where`, `as`, `tiles`, `objects`, marks, regions and shared values on 10 x 10 levels; a merge of a node with itself;
+  bypass of chain, source and merge nodes; `$` references with defaults, game values, `depth` and nested lists; bad game
+  values rejected before any node runs; node-keyed random streams (an unchanged branch keeps its checksum over 100
+  seeds when another node changes); stable unique `genId`s outside the checksum; attempts and `failedNode`;
+  `keepStates`; graph IDs through `LevelGenerator` and hot reload keeping the last good graph; pipelines reject graph
+  nodes and give objects `genId`s); `PipelineGraphsTest` (converted dungeon, cave and terrain pipelines equal the
+  pipelines' checksums, attempts and `genId`s for 100 to 200 seeds; chain layout; reserved fields refused).
+  `demo-procgen`'s stored checksums still pass.
 
 ## Manual smoke test (per demo, on desktop and on an Android phone)
 1. Launch the packaged build (Construo zip / installed APK or AAB).

@@ -140,6 +140,10 @@ public final class Pipeline {
             for (JsonValue s = list.child; s != null; s = s.next, i++) {
                 String path = "steps[" + i + "]";
                 String name = s.isObject() ? s.getString("step", null) : null;
+                if ("merge".equals(name) || "output".equals(name)) {
+                    problems.add(path + ".step: " + name + " is a level graph node (F-072), not a pipeline step");
+                    continue;
+                }
                 Step step = name == null ? null : registry.create(name);
                 if (step == null) {
                     problems.add(path + ".step: " + (name == null ? "required" : "unknown step \"" + name + "\"")

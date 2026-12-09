@@ -9,7 +9,7 @@
 - Depends on: F-040 (steps, pipelines, `RandomXS`, `GenerationJob`, `GeneratedLevel`), F-008 (assets, hot reload),
   F-009 (generated maps are ordinary `TileMap`s)
 - Used by (planned): F-073 (level files and level state), F-075 (editor Level Graph tab), F-076 to F-078
-- Tasks: I-1400, I-1401 (approved 2026-12-09, not started)
+- Tasks: I-1400 (done 2026-12-09), I-1401 (approved 2026-12-09, next)
 - Decision record: ADR-030 (Accepted 2026-12-09, 1A–9A)
 
 ## Goal
@@ -342,7 +342,47 @@ NodeState caves = job.nodeState("caves");          // the cave branch before the
 5. **Feature demo:** **5A** a new `demo-level-graphs` with the three graphs above (recommended) / 5B tests only, no
    demo until the editor slice.
 
-## Tasks (approved 2026-12-09; not started)
+## Implementation notes (I-1400, done 2026-12-09)
+- **Files:**
+  - `kits/kit-procgen/src/main/java/dev/ember2d/kit/procgen/graph/`: `LevelGraph`, `GraphNode`, `GraphParam`,
+    `GraphRun`, `NodeState`, `PipelineGraphs`, `package-info`.
+  - `graph/internal/`: `MergeNode`, `OutputNode`, `ParamRefs` (references and deep JSON copies), `GraphAccess`.
+  - Root package: `LevelState` (grid, layers, objects and shared values of one result) and `GraphEvaluator` (both
+    package-private).
+  - Changed: `GenContext` (bound to a `LevelState`), `GenerationJob` (graph jobs, `nodeState`, `failedNode`,
+    `lastReason`), `LevelGenerator` (`graph(id)`, graph IDs in `generate`/`generateAsync`, the `LevelGraph` overload,
+    hot reload of graphs), `GeneratedLevel` (pipeline or graph source; `checksum` shared with node states),
+    `Pipeline` (refuses `merge`/`output` steps), `ProcgenKit` (registers `merge` and `output`),
+    `build.PlacedObjects` (`genId`, `addCopy`, `assignGenIds`).
+- **Evaluation:** a node works in place on its input's state when it is that state's last user and on a pooled copy
+  otherwise, so a chain copies nothing. States are reused across attempts. `merge` reads `b` and releases it after its
+  last user.
+- **Step parameters:** a node's step sees the same object a pipeline step does: `"step": <type>` first, then the
+  node's fields in file order, without the reserved ones. Steps that read every field (`marks`) skip `step` already.
+- **Tests:** `LevelGraphTest` (16) and `PipelineGraphsTest` (3) in `kit-procgen`; the kit's 35 earlier tests, its
+  architecture rules and `demo-procgen`'s stored checksums are unchanged.
+- **Deviations:**
+  - The evaluator is the package-private `GraphEvaluator` in the root package, not `graph.internal`, because it
+    binds `GenContext`'s package-private state. Graph data that is not public API reaches it through the kit-internal
+    `graph.internal.GraphAccess` bridge, which `LevelGraph` sets when its class loads (no reflection).
+  - Small public additions beyond the sketch: `LevelGraph.file()` and `param(name)`, `GraphParam.problem(value)`
+    (for editor forms), `PipelineGraphs.SPACING`, `PlacedObjects.addCopy` and `assignGenIds`.
+  - **Pipelines get `genId`s too:** `"<index>:<step>/<k>"`, the same IDs as the converted graph, so F-073 can save
+    changes to objects of pipeline levels.
+  - **Pipelines refuse `merge` and `output`** with "a level graph node, not a pipeline step".
+  - **`merge` options:** `objects`: `a` keeps all of a's objects, `b` takes all of b's, `both` takes all of both
+    (a's first). Layers only `b` has are added after a's, with b's layer properties. `merge` rejects unknown fields.
+  - **`merge` and `output` are always known,** even with a registry that did not call `ProcgenKit.register`.
+  - **Messages:** the file is named once in the `ProcgenDataException` header; each problem reads
+    `nodes[<i>] "<id>": ...`. A cycle is listed from the node that comes first in the file. A failed graph still
+    raises `LevelGenerationException` ("Pipeline <id> ..."); its reason starts with the failing node's ID, which
+    `GenerationJob.failedNode()` also gives.
+  - **Performance and allocation figures** (criterion 8: overhead, branch copy times on desktop and the emulator) are
+    measured with the demo's Time button in I-1401, as planned. By construction the evaluator and `merge` allocate
+    nothing per cell. Branch copies reuse pooled states, but `TileLayers.copyFrom` still allocates its layer arrays,
+    as pipelines' `reset` always did.
+
+## Tasks (approved 2026-12-09)
 - **I-1400** `kit-procgen` graph package: format and parsing, evaluator with branch copies, `merge` and `output`,
   parameters, bypass, node-keyed random streams, `genId`, `GraphRun`/`NodeState`, `PipelineGraphs.convert`,
   `LevelGenerator` and `GenerationJob` additions; unit tests.

@@ -15,16 +15,14 @@ import dev.ember2d.kit.procgen.grid.IntGrid;
 @PublicApi
 public final class GenContext {
 
-    final IntGrid grid;
+    /** The level the running step works on: the context's own for pipelines, each node's for graphs (F-072). */
+    LevelState state;
     final CellKinds kinds;
-    final TileLayers layers;
-    final PlacedObjects objects = new PlacedObjects();
     final GenParams gen;
     final int tileSize;
     final String tiles;
     final dev.ember2d.assets.Assets assets;
     StepRegistry registry;
-    final com.badlogic.gdx.utils.ObjectMap<String, Object> shared = new com.badlogic.gdx.utils.ObjectMap<>();
     RandomXS rng;
     JsonValue params;
     String stepName;
@@ -32,8 +30,7 @@ public final class GenContext {
     GenContext(int width, int height, CellKinds kinds, GenParams gen, int tileSize, String tiles,
             dev.ember2d.assets.Assets assets) {
         this.assets = assets;
-        grid = new IntGrid(width, height);
-        layers = new TileLayers(width, height);
+        state = new LevelState(width, height);
         this.kinds = kinds;
         this.gen = gen;
         this.tileSize = tileSize;
@@ -41,7 +38,7 @@ public final class GenContext {
     }
 
     public IntGrid grid() {
-        return grid;
+        return state.grid;
     }
 
     public CellKinds kinds() {
@@ -63,11 +60,11 @@ public final class GenContext {
     }
 
     public TileLayers layers() {
-        return layers;
+        return state.layers;
     }
 
     public PlacedObjects objects() {
-        return objects;
+        return state.objects;
     }
 
     /** Tile size in pixels. */
@@ -99,7 +96,7 @@ public final class GenContext {
         return r;
     }
 
-    /** The running step's name. */
+    /** The running step's name (a graph node's ID in level graphs, F-072). */
     public String stepName() {
         return stepName;
     }
@@ -107,11 +104,11 @@ public final class GenContext {
     /** A value an earlier step shared (for example {@code "rooms"}), or null. */
     @SuppressWarnings("unchecked")
     public <T> T shared(String key) {
-        return (T) shared.get(key);
+        return (T) state.shared.get(key);
     }
 
     public void share(String key, Object value) {
-        shared.put(key, value);
+        state.shared.put(key, value);
     }
 
     /** A kind's id by the name in a parameter, or the default name. */
@@ -129,9 +126,6 @@ public final class GenContext {
     }
 
     void reset() {
-        grid.clear();
-        layers.clear();
-        objects.clear();
-        shared.clear();
+        state.clear();
     }
 }

@@ -9,13 +9,18 @@ import dev.ember2d.kit.procgen.gen.CaveStep;
 import dev.ember2d.kit.procgen.gen.NoiseStep;
 import dev.ember2d.kit.procgen.gen.WalkStep;
 import dev.ember2d.kit.procgen.gen.WfcStep;
+import dev.ember2d.kit.procgen.graph.internal.MergeNode;
+import dev.ember2d.kit.procgen.graph.internal.OutputNode;
 import dev.ember2d.kit.procgen.paint.KindTiles;
 import dev.ember2d.kit.procgen.paint.PaintSteps;
 import dev.ember2d.kit.procgen.place.MarkStep;
 import dev.ember2d.kit.procgen.place.PlaceStep;
 import dev.ember2d.kit.procgen.rooms.RoomSteps;
 
-/** Registers the built-in pipeline steps and the {@code walk} reachability (F-040). */
+/**
+ * Registers the built-in pipeline steps, the level graph nodes {@code merge} and {@code output} (F-072) and the
+ * {@code walk} reachability (F-040).
+ */
 @PublicApi
 public final class ProcgenKit {
 
@@ -35,6 +40,8 @@ public final class ProcgenKit {
         steps.step("marks", MarkStep::new);
         steps.step("place", PlaceStep::new);
         steps.step("check", CheckStep::new);
+        steps.step(MergeNode.TYPE, MergeNode::new);
+        steps.step(OutputNode.TYPE, OutputNode::new);
         steps.reach("walk", new WalkReachability("wall"));
     }
 }

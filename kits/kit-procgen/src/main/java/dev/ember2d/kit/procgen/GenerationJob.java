@@ -2,6 +2,10 @@ package dev.ember2d.kit.procgen;
 
 import dev.ember2d.core.Log;
 import dev.ember2d.core.PublicApi;
+import dev.ember2d.kit.procgen.graph.GraphRun;
+import dev.ember2d.kit.procgen.graph.LevelGraph;
+import dev.ember2d.kit.procgen.graph.NodeState;
+import dev.ember2d.kit.procgen.graph.internal.GraphAccess;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,14 +13,17 @@ import java.util.List;
  * A generation in progress (F-040). {@link #work} runs steps for up to a time budget and returns, so a loading
  * screen can generate a little every frame and show {@link #progress}; the engine runs no threads of its own
  * (ARCHITECTURE.md, Threading), so this is how generation stays off the gameplay frames. A failed check starts the
- * next attempt with a derived seed.
+ * next attempt with a derived seed. Runs pipelines step by step and level graphs node by node (F-072).
  */
 @PublicApi
 public final class GenerationJob {
 
     private static final Log LOG = Log.get("procgen");
 
-    private final Pipeline pipeline;
+    private final Pipeline pipeline;           // null for a graph
+    private final GraphEvaluator graph;        // null for a pipeline
+    private final String sourceId;
+    private final int maxAttempts;
     private final LevelGenerator generator;
     private final long seed;
     private final GenContext context;
@@ -26,6 +33,7 @@ public final class GenerationJob {
     private int step;
     private long attemptSeed;
     private String lastReason;
+    private String failedNode;
     private GeneratedLevel result;
     private LevelGenerationException failure;
     private boolean cancelled;
@@ -33,10 +41,34 @@ public final class GenerationJob {
     GenerationJob(LevelGenerator generator, Pipeline pipeline, long seed, GenParams params) {
         this.generator = generator;
         this.pipeline = pipeline;
+        this.graph = null;
+        this.sourceId = pipeline.id;
+        this.maxAttempts = pipeline.attempts;
         this.seed = seed;
         context = new GenContext(pipeline.width, pipeline.height, pipeline.kinds,
                 params == null ? new GenParams() : params, pipeline.tileSize, pipeline.tiles, generator.assets());
         stepNanos = new long[pipeline.steps.length];
+        context.registry = generator.steps();
+        startAttempt();
+    }
+
+    /**
+     * A level graph job (F-072).
+     *
+     * @throws ProcgenDataException for a parameter value that does not parse as its type or lies outside its range
+     */
+    GenerationJob(LevelGenerator generator, LevelGraph graph, long seed, GenParams params, GraphRun run) {
+        GenParams gen = params == null ? new GenParams() : params;
+        this.generator = generator;
+        this.pipeline = null;
+        this.graph = new GraphEvaluator(graph, gen, run);
+        this.sourceId = graph.id();
+        int override = run == null ? 0 : GraphAccess.get().attempts(run);
+        this.maxAttempts = override > 0 ? override : graph.attempts();
+        this.seed = seed;
+        context = new GenContext(graph.width(), graph.height(), graph.kinds(), gen, graph.tileSize(), graph.tiles(),
+                generator.assets());
+        stepNanos = this.graph.nanos;
         context.registry = generator.steps();
         startAttempt();
     }
@@ -49,7 +81,11 @@ public final class GenerationJob {
     private void startAttempt() {
         attemptSeed = attemptSeed(seed, attempt);
         seeds.add(attemptSeed);
-        context.reset();
+        if (graph != null) {
+            graph.startAttempt();
+        } else {
+            context.reset();
+        }
         step = 0;
     }
 
@@ -75,13 +111,19 @@ public final class GenerationJob {
     }
 
     private void runStep() {
+        if (graph != null) {
+            runNode();
+            return;
+        }
         int i = step;
+        String salt = i + ":" + pipeline.stepNames[i];   // also the node ID of a converted pipeline (F-072)
         context.stepName = pipeline.stepNames[i];
         context.params = pipeline.params[i];
-        context.rng = new RandomXS(attemptSeed).split(i + ":" + pipeline.stepNames[i]);
+        context.rng = new RandomXS(attemptSeed).split(salt);
         long start = System.nanoTime();
         try {
             pipeline.steps[i].run(context);
+            context.state.objects.assignGenIds(salt);
             stepNanos[i] = System.nanoTime() - start;
             step++;
             if (step == pipeline.steps.length) {
@@ -89,15 +131,35 @@ public final class GenerationJob {
                         stepNanos.clone());
             }
         } catch (GenerationFailed e) {
-            lastReason = e.getMessage();
-            attempt++;
-            if (attempt >= pipeline.attempts) {
-                failure = new LevelGenerationException(pipeline.id, seeds, lastReason);
-                LOG.warn(failure.getMessage());
-            } else {
-                LOG.debug(pipeline.id + ": attempt " + attempt + " failed (" + lastReason + "), retrying");
-                startAttempt();
+            failed(e, salt);
+        }
+    }
+
+    private void runNode() {
+        String id = graph.nextId();
+        try {
+            LevelState level = graph.runNext(context, attemptSeed);
+            step++;
+            if (level != null) {
+                result = new GeneratedLevel(generator, sourceId, graph.graph.width(), graph.graph.height(),
+                        graph.graph.tileSize(), graph.graph.tiles(), graph.graph.kinds(), graph.ids, seed,
+                        attemptSeed, attempt + 1, level, stepNanos.clone());
             }
+        } catch (GenerationFailed e) {
+            failed(e, id);
+        }
+    }
+
+    private void failed(GenerationFailed e, String node) {
+        lastReason = e.getMessage();
+        failedNode = node;
+        attempt++;
+        if (attempt >= maxAttempts) {
+            failure = new LevelGenerationException(sourceId, seeds, lastReason);
+            LOG.warn(failure.getMessage());
+        } else {
+            LOG.debug(sourceId + ": attempt " + attempt + " failed (" + lastReason + "), retrying");
+            startAttempt();
         }
     }
 
@@ -110,12 +172,33 @@ public final class GenerationJob {
         if (result != null) {
             return 1f;
         }
-        return step / (float) pipeline.steps.length;
+        return step / (float) (graph != null ? graph.nodeCount() : pipeline.steps.length);
     }
 
     /** Stops; {@link #result} then throws. Safe at any time. */
     public void cancel() {
         cancelled = true;
+    }
+
+    /**
+     * A copy of a graph node's result in the current (or successful) attempt, for tools (F-072): kept only by jobs
+     * started with {@link GraphRun#keepStates()}; null otherwise, for a node that has not run, and for pipelines.
+     */
+    public NodeState nodeState(String nodeId) {
+        return graph == null ? null : graph.nodeState(nodeId);
+    }
+
+    /**
+     * The node (a graph node's ID, or a pipeline's {@code "<index>:<step>"}) that failed the last failed attempt, or
+     * null when none failed.
+     */
+    public String failedNode() {
+        return failedNode;
+    }
+
+    /** The reason the last failed attempt gave, or null when none failed. */
+    public String lastReason() {
+        return lastReason;
     }
 
     /** Attempts so far (1 while the first runs). */

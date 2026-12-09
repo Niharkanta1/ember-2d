@@ -5,12 +5,15 @@ import com.badlogic.gdx.utils.ObjectMap;
 import dev.ember2d.assets.Assets;
 import dev.ember2d.core.Log;
 import dev.ember2d.core.PublicApi;
+import dev.ember2d.kit.procgen.graph.GraphRun;
+import dev.ember2d.kit.procgen.graph.LevelGraph;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Generates levels from pipelines (F-040): JSON assets read once and kept (parsed again after a hot reload), run with
- * a seed. The same pipeline, seed and parameters give the same level on every platform.
+ * Generates levels from pipelines (F-040) and level graphs (F-072): JSON assets read once and kept (parsed again after
+ * a hot reload), run with a seed. The same pipeline or graph, seed and parameters give the same level on every
+ * platform. A graph file has {@code "nodes"}, a pipeline {@code "steps"}; both kinds of ID work everywhere.
  */
 @PublicApi
 public final class LevelGenerator {
@@ -20,6 +23,7 @@ public final class LevelGenerator {
     private final Assets assets;
     private final StepRegistry steps;
     private final ObjectMap<String, Pipeline> pipelines = new ObjectMap<>();
+    private final ObjectMap<String, LevelGraph> graphs = new ObjectMap<>();
     private int generation;
 
     public LevelGenerator(Assets assets, StepRegistry steps) {
@@ -55,11 +59,51 @@ public final class LevelGenerator {
         return p;
     }
 
+    /**
+     * A level graph by asset ID (F-072), parsed once and kept; parsed again after a hot reload, keeping the previous
+     * graph (and logging the problems) when the new file is invalid.
+     *
+     * @throws ProcgenDataException for an unknown ID or invalid data
+     */
+    public LevelGraph graph(String id) {
+        checkReload();
+        LevelGraph g = graphs.get(id);
+        if (g == null) {
+            if (!assets.contains(id)) {
+                throw new ProcgenDataException(assets.path(id), List.of("the manifest has no JSON asset \"" + id
+                        + "\""));
+            }
+            g = LevelGraph.parse(assets.get(id, JsonValue.class), id, assets.path(id), steps);
+            graphs.put(id, g);
+        }
+        return g;
+    }
+
+    /** Whether an asset ID names a level graph (its JSON has {@code "nodes"}) rather than a pipeline. */
+    private boolean isGraph(String id) {
+        if (graphs.containsKey(id)) {
+            return true;
+        }
+        if (pipelines.containsKey(id) || !assets.contains(id)) {
+            return false;
+        }
+        JsonValue json = assets.get(id, JsonValue.class);
+        return json != null && json.isObject() && json.has("nodes");
+    }
+
     private void checkReload() {
         if (assets.generation() == generation) {
             return;
         }
         generation = assets.generation();
+        for (ObjectMap.Entry<String, LevelGraph> e : new ObjectMap<>(graphs).entries()) {
+            try {
+                graphs.put(e.key, LevelGraph.parse(assets.get(e.key, JsonValue.class), e.key, assets.path(e.key),
+                        steps));
+            } catch (ProcgenDataException ex) {
+                LOG.error(ex.getMessage() + "\n  (keeping the previous graph)");
+            }
+        }
         for (ObjectMap.Entry<String, Pipeline> e : new ObjectMap<>(pipelines).entries()) {
             try {
                 pipelines.put(e.key, Pipeline.parse(assets.get(e.key, JsonValue.class), e.key, assets.path(e.key),
@@ -71,7 +115,7 @@ public final class LevelGenerator {
     }
 
     /**
-     * Generates a level now (blocking).
+     * Generates a level now (blocking) from a pipeline or graph ID.
      *
      * @throws LevelGenerationException if every attempt failed its checks
      */
@@ -81,8 +125,27 @@ public final class LevelGenerator {
         return job.result();
     }
 
-    /** Starts a generation that runs a little at a time ({@link GenerationJob#work}), for loading screens. */
+    /**
+     * Starts a generation from a pipeline or graph ID that runs a little at a time ({@link GenerationJob#work}), for
+     * loading screens.
+     *
+     * @throws ProcgenDataException for invalid data or, for a graph, a parameter value of the wrong type or range
+     */
     public GenerationJob generateAsync(String pipelineId, long seed, GenParams params) {
+        checkReload();
+        if (isGraph(pipelineId)) {
+            return new GenerationJob(this, graph(pipelineId), seed, params, GraphRun.defaults());
+        }
         return new GenerationJob(this, pipeline(pipelineId), seed, params);
+    }
+
+    /**
+     * Starts a generation of a parsed graph, for example an unsaved one in a tool (F-072).
+     *
+     * @param run tool options ({@link GraphRun#keepStates()}, attempts), or {@link GraphRun#defaults()}
+     * @throws ProcgenDataException for a parameter value of the wrong type or range
+     */
+    public GenerationJob generateAsync(LevelGraph graph, long seed, GenParams params, GraphRun run) {
+        return new GenerationJob(this, graph, seed, params, run == null ? GraphRun.defaults() : run);
     }
 }

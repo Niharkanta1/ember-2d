@@ -21,6 +21,11 @@ public final class PlacedObjects {
         public float y;
         /** The object layer it goes on: {@link MapBuilder#MARKERS} (not spawned) for places and cover points. */
         public String layer;
+        /**
+         * A stable ID within the level, {@code "<nodeId>/<k>"} (F-072): set by the generator after the step or graph
+         * node that placed the object; kept through copies and merges; not part of the checksum.
+         */
+        public String genId;
         public final ObjectMap<String, Object> properties = new ObjectMap<>();
 
         public PlacedObject(String type, float x, float y) {
@@ -66,10 +71,29 @@ public final class PlacedObjects {
     public void copyFrom(PlacedObjects other) {
         objects.clear();
         for (PlacedObject o : other.objects) {
-            PlacedObject c = add(o.type, o.x, o.y);
-            c.name = o.name;
-            c.layer = o.layer;
-            c.properties.putAll(o.properties);
+            addCopy(o);
+        }
+    }
+
+    /** Adds a copy of an object (type, name, position, layer, properties and {@code genId}); returns the copy. */
+    public PlacedObject addCopy(PlacedObject o) {
+        PlacedObject c = add(o.type, o.x, o.y);
+        c.name = o.name;
+        c.layer = o.layer;
+        c.genId = o.genId;
+        c.properties.putAll(o.properties);
+        return c;
+    }
+
+    /**
+     * Gives every object without a {@code genId} the ID {@code "<owner>/<k>"}, k counting from 0 in list order (F-072).
+     */
+    public void assignGenIds(String owner) {
+        int k = 0;
+        for (PlacedObject o : objects) {
+            if (o.genId == null) {
+                o.genId = owner + "/" + k++;
+            }
         }
     }
 
