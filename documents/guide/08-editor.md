@@ -960,6 +960,58 @@ gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-inp
 
 **Built-in demos** (`demo-*` games): bindings can be edited to try them, but nothing is saved.
 
+## 11f. Sounds and music
+A game's sounds and music are manifest entries of type `sound` and `music` (chapter 02, *Audio*). The
+**Audio** panel lists them, plays them and checks them. It writes no files. The sample game is
+`demos/demo-audio`: its scene file starts `music.calm`, keys **1**–**3** play three sounds, **M**
+crossfades to `music.storm`, **Up**/**Down** change the music volume and **Left**/**Right** the sfx volume.
+
+**Opening it:**
+- **View › Audio** (it docks beside Task Output and Problems);
+- in the Assets panel, select a sound or music file, then **Open in Audio panel** in the Asset Preview.
+
+**Top row:**
+- **Master**, **Music** and **Sfx** volumes. They set how loud the editor plays: a sound plays at
+  master × sfx and music at master × music, as in the game. They are not saved; a game sets its own
+  volumes in code, for example from an options screen.
+- A filter (ID or path), **Sound** and **Music** toggles, and **Stop all**.
+
+**Left: the list.** Each sound or music asset with its length, format, size and an icon for its worst
+check. Double-click plays it.
+- Lengths come from the file headers: WAV and OGG show their length; MP3 shows "-".
+
+**Right: the selected item.**
+- Its path, size, type and category, and the format line, for example
+  "WAV PCM 16-bit, mono, 22050 Hz, 2.75 s". A sound with `maxInstances` in the manifest shows it.
+- **Play** and **Stop**. Music has **Loop** and a progress bar. Sounds can overlap (at most eight at once).
+- **Checks:**
+  - errors: the file is missing; the extension is not `wav`, `ogg` or `mp3`; a WAV that is not 8- or
+    16-bit PCM; a header that cannot be read;
+  - a warning for a sound effect bigger than about 1 MB once decoded: Android's SoundPool may not play
+    it. Make it music or shorten it;
+  - in grey only: nothing names the asset.
+  Errors and warnings also go to Problems while the panel is open.
+- **Used by:** scene files that play it as music (with their fade and loop), other asset files that
+  reference it (click to open, as in section 13), and lines that name the ID in the game's code
+  (`core/src/main`, not tests) or in its data files (for example an ink tag `sfx: sfx.pop` or a weather entry's sound).
+
+**Crossfade test** (under the details): pick **From** and **To** music and the seconds. **Start** plays
+From; **Crossfade** fades to To the way the game's `audio.playMusic(id, seconds)` does: To rises from 0
+to full while From falls to 0, both in a straight line over the seconds, and then From stops. The two
+bars show each track's level.
+
+**Scene music:** in the Scene panel's **Scene Settings › Music**, **Preview** plays the scene's track with
+its fade and loop, at the Audio panel's volumes. **Stop** stops it at once. Only one music plays in the
+editor at a time.
+
+**No audio device:** the list, details and checks still work; playback is off with
+"Audio output is not available".
+
+**Screenshot runs:** `--audio` takes a picture of the panel; `--select <id>` selects an asset first:
+```
+gradlew :tools:editor:run --args="--screenshot shots --project . --game demo-audio --audio --select music.calm"
+```
+
 ## 12. Prefabs
 A prefab is a JSON file under `core/assets/prefabs/` that lists components and their values (chapter
 02). Its ID is its path under `prefabs/` without `.json`, so `prefabs/enemies/slime.json` is

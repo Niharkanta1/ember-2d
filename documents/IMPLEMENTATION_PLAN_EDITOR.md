@@ -457,8 +457,11 @@ visible and do not break ordinary game builds.
   runtime's problems, and a touch preview on phone/tablet profiles with safe areas and drag to move.
   Runtime: `TouchControlsPlacement`, `InputBindings.inputNames()`/`keyName`. Feature demo `demo-input`.
   Guide: chapter 08 section 11e (awaits review).
-- **I-1373 (spec F-064 Draft, awaiting approval):** audio list, playback with category volumes,
-  scene music and crossfade test, checks.
+- **I-1373 (spec F-064, approved 2026-12-09, done 2026-12-09):** the Audio panel: sound and music
+  list with WAV/OGG header lengths, playback with preview category volumes, Used by (assets, scene
+  music, code and data files), checks (missing, unplayable format, large sound effect, unused), a
+  crossfade test with the runtime's fade, and Preview in Scene Settings › Music. No runtime change.
+  Feature demo `demo-audio`. Guide: chapter 08 section 11f (awaits review).
 - **I-1374 (spec F-065 Draft, awaiting approval):** string tables grid, checks, Add Language, CSV
   export/import with diff.
 
