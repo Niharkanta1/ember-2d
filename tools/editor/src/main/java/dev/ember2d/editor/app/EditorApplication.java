@@ -61,6 +61,7 @@ import dev.ember2d.editor.project.GeneratedGameProjectManager;
 import dev.ember2d.editor.scene.SceneFiles;
 import dev.ember2d.editor.project.GradleTaskRunner;
 import dev.ember2d.editor.project.PreviewResolution;
+import dev.ember2d.editor.project.GameTags;
 import dev.ember2d.editor.project.ProjectInspector;
 import dev.ember2d.editor.project.WorkspaceStore;
 import dev.ember2d.editor.scene.ComponentSchemaDocument;
@@ -186,6 +187,33 @@ public final class EditorApplication implements ApplicationListener {
     private final GeneratedGameProjectManager generatedGameProjectManager = new GeneratedGameProjectManager();
     private final EcsSceneDocumentStore ecsSceneStore = new EcsSceneDocumentStore();
     private final ImString projectRootInput = new ImString(System.getProperty("user.dir", "."), 2048);
+    // ---- Games list: tags and filter ----
+    private final GamesPanel gamesPanel = new GamesPanel(GameTags.defaultFile(workspaceStore), new GamesPanel.Host() {
+        @Override
+        public boolean busy() {
+            return taskRunner.isRunning();
+        }
+
+        @Override
+        public boolean isOpen(ProjectInspector.GameProject game) {
+            return selectedEcsGame != null && selectedEcsGame.root().equals(game.root());
+        }
+
+        @Override
+        public void run(ProjectInspector.GameProject game) {
+            runDesktopGame(game);
+        }
+
+        @Override
+        public void openWorld(ProjectInspector.GameProject game) {
+            openEcsWorld(game);
+        }
+
+        @Override
+        public void delete(ProjectInspector.GameProject game) {
+            requestDeleteProject(game);
+        }
+    });
     private final ImString gameNameInput = new ImString("my-game", 64);
     private final ImString gamePackageInput = new ImString("com.example.mygame", 128);
     private final ImString gameTitleInput = new ImString("My Game", 64);
@@ -1934,9 +1962,10 @@ public final class EditorApplication implements ApplicationListener {
                 openProject(projectRootInput.get());
             }
             ImGui.endDisabled();
-            ImGui.separator();
-            ImGui.text("Recent Projects");
-            if (workspaceState.recentProjects().isEmpty()) {
+            if (!ImGui.collapsingHeader("Recent Projects (" + workspaceState.recentProjects().size()
+                    + ")###recentProjects", ImGuiTreeNodeFlags.DefaultOpen)) {
+                // collapsed
+            } else if (workspaceState.recentProjects().isEmpty()) {
                 ImGui.textDisabled("No recent projects.");
             } else {
                 ImGui.beginDisabled(taskRunner.isRunning());
@@ -1955,60 +1984,17 @@ public final class EditorApplication implements ApplicationListener {
                 ImGui.endDisabled();
             }
             if (projectInspection != null && projectInspection.supported()) {
-                ImGui.separator();
-                ImGui.text("Games");
-                ImGui.sameLine();
-                ImGui.textDisabled(projectInspection.games().size() + " in " + projectInspection.root());
-                drawGamesTable();
-                drawCreateGameForm();
+                if (ImGui.collapsingHeader("Games (" + projectInspection.games().size() + ")###games",
+                        ImGuiTreeNodeFlags.DefaultOpen)) {
+                    ImGui.textDisabled(projectInspection.root().toString());
+                    gamesPanel.draw(projectInspection.games());
+                }
+                if (ImGui.collapsingHeader("Create Game###createGame")) {
+                    drawCreateGameForm();
+                }
             }
         }
         ImGui.end();
-    }
-
-    private void drawGamesTable() {
-        // One column so the table stays readable in the narrow left dock: name and kind on the
-        // first line, actions on the second.
-        if (!ImGui.beginTable("##games", 1, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg)) {
-            return;
-        }
-        ImGui.tableSetupColumn("Game", ImGuiTableColumnFlags.WidthStretch);
-        for (ProjectInspector.GameProject game : projectInspection.games()) {
-            ImGui.tableNextRow();
-            ImGui.tableSetColumnIndex(0);
-            boolean open = selectedEcsGame != null && selectedEcsGame.root().equals(game.root());
-            if (open) {
-                Theme.accent(game.name());
-            } else {
-                ImGui.text(game.name());
-            }
-            ImGui.sameLine();
-            ImGui.textDisabled(game.generatedByNewGame() ? "generated" : "built-in demo");
-            ImGui.beginDisabled(taskRunner.isRunning());
-            if (ImGui.button("Run##" + game.name())) {
-                runDesktopGame(game);
-            }
-            ImGui.sameLine();
-            if (ImGui.button("Open ECS World##" + game.name())) {
-                openEcsWorld(game);
-            }
-            if (game.generatedByNewGame()) {
-                ImGui.sameLine();
-                String popupId = "game-actions##" + game.name();
-                if (ImGui.button("...##more-" + game.name())) {
-                    ImGui.openPopup(popupId);
-                }
-                ImGui.setItemTooltip("More actions");
-                if (ImGui.beginPopup(popupId)) {
-                    if (ImGui.menuItem("Move to Recycle Bin...")) {
-                        requestDeleteProject(game);
-                    }
-                    ImGui.endPopup();
-                }
-            }
-            ImGui.endDisabled();
-        }
-        ImGui.endTable();
     }
 
     private void drawWorld() {
@@ -5797,8 +5783,6 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void drawCreateGameForm() {
-        ImGui.separator();
-        ImGui.text("Create Game");
         ImGui.inputTextWithHint("##gameName", "game-name", gameNameInput);
         ImGui.inputTextWithHint("##gamePackage", "com.example.mygame", gamePackageInput);
         ImGui.inputTextWithHint("##gameTitle", "Game title", gameTitleInput);

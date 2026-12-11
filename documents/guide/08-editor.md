@@ -62,16 +62,29 @@ The editor reopens with the panels where you left them. View › Reset Layout pu
 
 ## 3. Workspace: repositories and games
 1. **Open a repository.** Type its path in the Workspace panel and press **Open Repository**, or
-   click it under Recent Projects. Every game under `demos/` and `projects/` is listed:
-   - `built-in demo` for `demo-*` games;
-   - `generated` for games made with `newGame`.
+   click it under Recent Projects. Every game under `demos/` and `projects/` is listed under **Games**:
+   - **Projects** (`generated`, made with `newGame`) first, then **Demos** (`built-in demo`, the `demo-*` games);
+     each group folds open and shut;
+   - the list is a box that scrolls; drag its lower edge to make it taller. **Recent Projects**, **Games** and
+     **Create Game** are sections that fold too.
 2. **Run a game.** **Run** starts `:projects:<game>:desktop:run` (`:demos:<game>:...` for a built-in demo; the same
    holds for every task path in this chapter), the dev launcher with hot reload
    and the F1 dev tools. Task Output shows its log, and **Cancel Task** stops it.
-3. **Create a game.** Fill in name, package and title, pick a template and press **Create Game**.
+3. **Find a game.** Type in **Search games** to match names, or press **Tags** and tick tags: the list shows the
+   games with any of the ticked tags. A game's tags show under its name; click one to filter by it (click again,
+   or its `x` in the Showing row, to take it out).
+4. **Tag a game.** Use the **…** button beside the game, then **Tags**:
+   - Tick or untick **Demo**, **Platformer**, **Shooter**, **RPG**, **Custom**, or a custom tag another game has.
+   - Type a new tag and press **Add** (or Enter). Tags are up to 24 characters; `rpg` is stored as `RPG`.
+   - **Reset to defaults** goes back to the tags the editor gives a game you never tagged: demos get **Demo** and
+     the genre in their name (`demo-platformer` gets **Platformer**, `demo-rpg` **RPG**, `demo-shooter`
+     **Shooter**); generated games get **Custom**.
+   - Tags are kept in `~/.ember2d/editor/game-tags.json`, beside `workspace.json`, by game folder. The games
+     (and the demos) are not changed.
+5. **Create a game.** Fill in name, package and title, pick a template and press **Create Game**.
    This runs `newGame` (chapter 06 §1). Problems lists every invalid input together, and nothing is
    written.
-4. **Remove a generated game.** Use the **…** button beside the game, then **Move to Recycle
+6. **Remove a generated game.** Use the **…** button beside the game, then **Move to Recycle
    Bin…**:
    - The confirmation shows the exact `projects/<game>` folder.
    - The editor removes the game's lines from `settings.gradle` and moves the folder to the
