@@ -411,6 +411,8 @@ save.put("map", explored, Exploration.codec(data));
   - **Pan:** drag, or the `move` axis (arrows, stick).
   - **Legend:** set `style.font` to list the icons.
   - **Player movement:** lock it while the full map is open, as the demo does.
+  - **On phones:** touches on the on-screen buttons and stick pass through the open map, so the button that opened
+    it closes it again; other taps place markers. In the demo, Back also closes the map.
 
 **Scripted walk.** The demo has a scripted walk. It walks the castle route of §8c, then the shortest way across the
 cave:
