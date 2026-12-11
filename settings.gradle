@@ -155,3 +155,8 @@ include 'demos:demo-level-saves:android'
 include 'demos:demo-map-world:core'
 include 'demos:demo-map-world:desktop'
 include 'demos:demo-map-world:android'
+
+// demo-minimap (F-081, I-1486)
+include 'demos:demo-minimap:core'
+include 'demos:demo-minimap:desktop'
+include 'demos:demo-minimap:android'

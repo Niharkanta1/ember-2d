@@ -1,0 +1,5 @@
+Minimap Demo - asset credits
+
+fonts/PressStart2P-Regular.ttf and fonts/OFL.txt: Press Start 2P by CodeMan38, SIL Open Font License (copied unchanged from demo-level-saves).
+
+Everything else is original, written by assets-src/demo-minimap/make_assets.py: maps/tiles.png, maps/tiles.tsx, the six room maps, maps/castle.world, maps/cave.png, maps/cave.tsx, maps/cave_tiles.tmx, levelgen/cave.graph.json, gfx/hero.png, gfx/coin.png, the prefabs, input.json and manifest.json.

@@ -1,0 +1,126 @@
+{
+ "version": 1,
+ "size": [
+  128,
+  128
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall",
+  "water"
+ ],
+ "tiles": "map.cave_tiles",
+ "attempts": 30,
+ "nodes": [
+  {
+   "id": "rock",
+   "type": "cave",
+   "floor": "floor",
+   "wall": "wall",
+   "fill": 0.45,
+   "smooth": 5,
+   "minRegion": 80,
+   "tunnel": 2,
+   "editor": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "lakes",
+   "type": "cave",
+   "floor": "water",
+   "wall": "empty",
+   "fill": 0.6,
+   "smooth": 4,
+   "minRegion": 0,
+   "editor": {
+    "x": 0,
+    "y": 160
+   }
+  },
+  {
+   "id": "flood",
+   "type": "merge",
+   "in": {
+    "a": "rock",
+    "b": "lakes"
+   },
+   "mode": "kinds",
+   "kinds": [
+    "water"
+   ],
+   "where": [
+    "floor"
+   ],
+   "editor": {
+    "x": 220,
+    "y": 60
+   }
+  },
+  {
+   "id": "frame",
+   "type": "border",
+   "in": "flood",
+   "kind": "wall",
+   "editor": {
+    "x": 440,
+    "y": 60
+   }
+  },
+  {
+   "id": "marks",
+   "type": "marks",
+   "in": "frame",
+   "on": "floor",
+   "start": "leftmost",
+   "exit": "farthest",
+   "editor": {
+    "x": 640,
+    "y": 60
+   }
+  },
+  {
+   "id": "playable",
+   "type": "check",
+   "in": "marks",
+   "minPath": 60,
+   "editor": {
+    "x": 840,
+    "y": 60
+   }
+  },
+  {
+   "id": "paint",
+   "type": "tiles",
+   "in": "playable",
+   "layer": "ground",
+   "tiles": {
+    "floor": [
+     1
+    ],
+    "wall": [
+     2
+    ],
+    "water": [
+     3
+    ]
+   },
+   "editor": {
+    "x": 1040,
+    "y": 60
+   }
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "paint",
+   "editor": {
+    "x": 1240,
+    "y": 60
+   }
+  }
+ ]
+}
