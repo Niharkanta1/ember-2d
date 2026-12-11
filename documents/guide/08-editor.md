@@ -1028,6 +1028,9 @@ made. Open it with **View › Build** or **Tasks › Build › *target*** (it do
 | Android release APK | `:projects:<game>:android:assembleRelease` | the `.apk` and `mapping.txt` |
 | Android bundle (AAB) | `:projects:<game>:android:bundleRelease` | the `.aab` and `mapping.txt` |
 
+Every target uses the game's `core/assets/icon.png` as the app icon, or the Ember2D icon when there is none
+(guide 03, §9 "The app icon").
+
 The panel shows the build's output under **Build output** as it runs (Task Output has the same lines);
 **Cancel build** there stops it. Each desktop package downloads a Java runtime (about 200 MB), so it takes a
 while.

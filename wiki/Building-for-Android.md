@@ -53,7 +53,7 @@ emulator -avd ember-api23 -no-snapshot-load
 ```
 - **Permissions:** only `VIBRATE`. The engine needs nothing else; saves use app-private storage. Add permissions only for features you add.
 - **Orientation:** landscape with sensor rotation. Change `screenOrientation` for portrait games, and set the virtual resolution to match (for example 180 × 320).
-- **App icon:** the demos have **none** (the default system icon). Add `res/mipmap-*/ic_launcher.png` (or an adaptive icon) and `android:icon="@mipmap/ic_launcher"` before you publish.
+- **App icon:** the build makes the launcher icons from the game's `core/assets/icon.png`, or uses the Ember2D icon if there is none. They are `mipmap-*/ember_icon.png`, set by a manifest overlay. To use your own icon (an adaptive one, say), set `android:icon` in the manifest; Ember2D then adds nothing.
 - **Name:** `res/values/strings.xml` → `app_name`.
 
 **The launcher:**

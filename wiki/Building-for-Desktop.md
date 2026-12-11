@@ -112,7 +112,7 @@ app/platformer-demo.json                 launcher settings (main class, class pa
 | Human-readable name | `construo { humanName }` |
 | macOS bundle identifier | `identifier` on the mac targets |
 | JDK version | `jdkUrl` and `jdkSha256` per target (update both together) |
-| App icon | not configured in the demos. Construo supports an icon; see its documentation. This hasn't been tried in Ember2D. |
+| App icon | the game's `core/assets/icon.png`, or the Ember2D icon if there is none: the window icon (Windows, Linux), the Windows exe icon and the macOS `.icns`. An icon set in the game's `construo` block is kept. |
 
 ## 6. Other desktop outputs
 | Task | Output | Needs Java on the player's machine |

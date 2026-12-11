@@ -169,3 +169,156 @@ subprojects { p ->
         }
     }
 }
+
+// ----------------------------------------------------------------------------------------------------
+// App icons for every game (demos/ and projects/), with no game build file changes: the game's
+// core/assets/icon.png (square PNG, 512 x 512 recommended), or else the Ember2D icon (gradle/ember-icon.png,
+// written by assets-src/ember-icon/MakeEmberIcon.java).
+// - Desktop window: ember-desktop's DesktopWindow listener loads icon.png from the assets, else the Ember2D icon.
+// - Android: launcher mipmaps (ember_icon) generated from icon.png or the Ember2D icon, set as the app icon by a
+//   manifest overlay. A game whose AndroidManifest.xml sets android:icon itself is left alone.
+// - Desktop packages (Construo): the Windows exe icon and the macOS .icns, unless the game's build sets its own.
+// ----------------------------------------------------------------------------------------------------
+class EmberIcons {
+    /** The image scaled to a square size, halving first for a smooth result. */
+    static java.awt.image.BufferedImage scaled(File source, int size) {
+        def img = javax.imageio.ImageIO.read(source)
+        if (img == null) {
+            throw new GradleException("${source}: not a readable PNG")
+        }
+        int w = Math.max(img.width, img.height)
+        def current = img
+        while (w / 2 >= size) {
+            w = (int) (w / 2)
+            current = draw(current, w)
+        }
+        return w == size && current.width == size && current.height == size ? current : draw(current, size)
+    }
+
+    private static java.awt.image.BufferedImage draw(java.awt.image.BufferedImage img, int size) {
+        def out = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def g = out.createGraphics()
+        // enlarging (small pixel-art icons): keep the pixels sharp; shrinking: smooth
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, size > img.width
+                ? java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
+                : java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY)
+        g.drawImage(img, 0, 0, size, size, null)
+        g.dispose()
+        return out
+    }
+
+    static byte[] png(java.awt.image.BufferedImage img) {
+        def bytes = new ByteArrayOutputStream()
+        javax.imageio.ImageIO.write(img, 'png', bytes)
+        return bytes.toByteArray()
+    }
+}
+
+/**
+ * Android launcher icons from a game's icon.png or the Ember2D icon: mipmap-mdpi to -xxxhdpi {@code ember_icon.png},
+ * and a manifest overlay that makes it the app icon.
+ */
+abstract class EmberLauncherIcons extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getSource()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @OutputFile
+    abstract RegularFileProperty getManifest()
+
+    @TaskAction
+    void run() {
+        def sizes = [mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192]
+        sizes.each { dpi, px ->
+            def out = new File(outputDir.get().asFile, "mipmap-${dpi}/ember_icon.png")
+            out.parentFile.mkdirs()
+            out.bytes = EmberIcons.png(EmberIcons.scaled(source.get().asFile, px))
+        }
+        def m = manifest.get().asFile
+        m.parentFile.mkdirs()
+        m.setText('<?xml version="1.0" encoding="utf-8"?>\n'
+                + '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                + '    <application android:icon="@mipmap/ember_icon" />\n'
+                + '</manifest>\n', 'UTF-8')
+    }
+}
+
+/** A macOS .icns (128, 256 and 512 pixel PNGs) for the app bundle. */
+abstract class EmberMacIcon extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getSource()
+
+    @OutputFile
+    abstract RegularFileProperty getOutputFile()
+
+    @TaskAction
+    void run() {
+        def body = new ByteArrayOutputStream()
+        def data = new DataOutputStream(body)
+        [ic07: 128, ic08: 256, ic09: 512].each { type, px ->
+            byte[] png = EmberIcons.png(EmberIcons.scaled(source.get().asFile, px))
+            data.writeBytes(type)
+            data.writeInt(8 + png.length)
+            data.write(png)
+        }
+        def file = new ByteArrayOutputStream()
+        def out = new DataOutputStream(file)
+        out.writeBytes('icns')
+        out.writeInt(8 + body.size())
+        out.write(body.toByteArray())
+        outputFile.get().asFile.parentFile.mkdirs()
+        outputFile.get().asFile.bytes = file.toByteArray()
+    }
+}
+
+def emberIcon = file('gradle/ember-icon.png')
+subprojects { p ->
+    if (p.path ==~ /:(?:demos|projects):[^:]+:android/) {
+        p.pluginManager.withPlugin('com.android.application') {
+            // A game whose manifest sets android:icon manages its icon itself.
+            def appManifest = p.file('src/main/AndroidManifest.xml')
+            if (!appManifest.exists() || !appManifest.getText('UTF-8').contains('android:icon')) {
+                def gameIcon = p.parent.file('core/assets/icon.png')
+                def resDir = p.layout.buildDirectory.dir('generated/ember-icon/res')
+                def overlay = p.layout.buildDirectory.file('generated/ember-icon/AndroidManifest.xml')
+                def icons = p.tasks.register('emberLauncherIcons', EmberLauncherIcons) {
+                    group = 'ember2d'
+                    description = 'Writes the launcher icons from core/assets/icon.png or the Ember2D icon.'
+                    source.set(gameIcon.exists() ? gameIcon : emberIcon)
+                    outputDir.set(resDir)
+                    manifest.set(overlay)
+                }
+                p.android.sourceSets.main.res.srcDir(resDir.get().asFile)
+                p.androidComponents.onVariants(p.androidComponents.selector().all()) { variant ->
+                    variant.sources.manifests.addStaticManifestFile(overlay.get().asFile.path)
+                }
+                p.tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn icons }
+            }
+        }
+    }
+    if (p.path ==~ /:(?:demos|projects):[^:]+:desktop/) {
+        p.pluginManager.withPlugin('io.github.fourlastor.construo') {
+            p.afterEvaluate {
+                def gameIcon = p.parent.file('core/assets/icon.png')
+                def icon = gameIcon.exists() ? gameIcon : emberIcon
+                def mac = p.tasks.register('emberMacIcon', EmberMacIcon) {
+                    group = 'ember2d'
+                    description = 'Writes the macOS app icon (.icns) from icon.png or the Ember2D icon.'
+                    source.set(icon)
+                    outputFile.set(p.layout.buildDirectory.file('generated/ember-icon/icon.icns'))
+                }
+                p.construo.targets.all { t ->
+                    if (t instanceof io.github.fourlastor.construo.Target.Windows && !t.icon.isPresent()) {
+                        t.icon.set(icon)
+                    }
+                    if (t instanceof io.github.fourlastor.construo.Target.MacOs && !t.macIcon.isPresent()) {
+                        t.macIcon.set(mac.flatMap { it.outputFile })
+                    }
+                }
+            }
+        }
+    }
+}

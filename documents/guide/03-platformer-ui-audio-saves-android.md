@@ -335,6 +335,26 @@ Wiring and checks:
   Without these properties, the release build is signed with the debug key and warns `no upload key`. Such builds are fine for testing but cannot be uploaded.
 - **CI:** builds the bundle on pushes to `main` and attaches it with its mapping file as `platformer-demo-android-release`.
 
+
+### The app icon
+Put a square PNG at `core/assets/icon.png` (512 x 512 is plenty; small pixel-art icons are enlarged with sharp
+pixels). Without one, every build uses the Ember2D icon. Nothing else needs setting:
+
+| Where | Icon used |
+| --- | --- |
+| Desktop window (Windows, Linux) | `icon.png` from the assets, else the Ember2D icon; set by `DesktopWindow.focusListener`, which every launcher installs |
+| Windows package (`packageWinX64`) | the exe's icon |
+| macOS packages | the app bundle's `.icns` (128, 256, 512 px), made by the `emberMacIcon` task |
+| Android | launcher icons `mipmap-*/ember_icon.png` (48 to 192 px), made by the `emberLauncherIcons` task, with a manifest overlay that sets `android:icon` |
+
+- **Your own Android icon:** if your `AndroidManifest.xml` sets `android:icon` itself (for an adaptive icon, say),
+  Ember2D adds nothing on Android.
+- **Your own package icons:** an icon set in the game's `construo` block (`icon`, `macIcon`) is kept.
+- **Linux packages:** these are zips and carry no icon.
+- **Where this is set up:** all of it is in the root `build.gradle`, so game build files do not change. The default
+  icon is `gradle/ember-icon.png`; `assets-src/ember-icon/MakeEmberIcon.java` makes it from
+  `documents/images/ember.jpg`.
+
 ## 10. The demo, step by step
 - **Menus:** Play opens the level list. Unlocked levels show their best time, and locked levels are greyed out. Settings has volumes, Vibration and Edit controls (on touch screens), and Back.
 - **Levels:**
