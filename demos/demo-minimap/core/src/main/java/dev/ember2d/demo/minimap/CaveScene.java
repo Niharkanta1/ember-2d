@@ -129,7 +129,7 @@ final class CaveScene extends Scene {
         String hint = walk ? "Scripted walk" : android ? "S save  M map  C castle" : "Arrows  F5 save  M map  C castle";
         root.add(new Label(hint, ui.skin())).expand().bottom().left();
         SaveData slot = walk ? new SaveData() : DemoMinimapGame.slotData(context);
-        mapUi = new MapUi(ui, data, CastleScene.exploration(slot, "cave", data), font);
+        mapUi = new MapUi(ui, input, data, CastleScene.exploration(slot, "cave", data), font);
         if (walk) {
             walker = new CaveWalk(level);
             LOG.info("Minimap cave walk started: " + walker.length() + " cells from the start to the exit");
@@ -139,8 +139,12 @@ final class CaveScene extends Scene {
     @Override
     protected void update(float delta) {
         if (input.justPressed("quit")) {
-            Gdx.app.exit();
-            return;
+            if (mapUi.open()) {
+                mapUi.full.close();   // Back and Escape close the full map first
+            } else {
+                Gdx.app.exit();
+                return;
+            }
         }
         float raw = context().time().unscaledDelta();
         Transform t = world().get(hero, Transform.class);

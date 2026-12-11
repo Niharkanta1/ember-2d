@@ -130,7 +130,7 @@ final class CastleScene extends Scene {
 
         SaveData slot = walk ? new SaveData() : DemoMinimapGame.slotData(context);
         MinimapData data = mapData(context, map);
-        mapUi = new MapUi(ui(), data, exploration(slot, "map", data), context.assets().get("font.pixel",
+        mapUi = new MapUi(ui(), input, data, exploration(slot, "map", data), context.assets().get("font.pixel",
                 BitmapFont.class));
 
         WorldProgress saved = slot.get("world", WorldProgress.CODEC, null);
@@ -229,8 +229,12 @@ final class CastleScene extends Scene {
     @Override
     protected void update(float delta) {
         if (input.justPressed("quit")) {
-            Gdx.app.exit();
-            return;
+            if (mapUi.open()) {
+                mapUi.full.close();   // Back and Escape close the full map first
+            } else {
+                Gdx.app.exit();
+                return;
+            }
         }
         float raw = context().time().unscaledDelta();
         if (rooms.room() != null) {

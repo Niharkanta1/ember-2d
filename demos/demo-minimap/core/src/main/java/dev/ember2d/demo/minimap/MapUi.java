@@ -20,7 +20,8 @@ import java.util.Locale;
 
 /**
  * The minimap of a scene (F-081): the corner minimap (top right, 96 x 64 UI pixels) and the full map on the
- * {@code map} action (M, Tab, Select on gamepads, the M button on phones), with the draw time of both measured.
+ * {@code map} action (M, Tab, Select on gamepads, the M button on phones), with the draw time of both measured. On
+ * phones the corner minimap sits below the top-right buttons.
  */
 final class MapUi implements Disposable {
 
@@ -33,8 +34,10 @@ final class MapUi implements Disposable {
     private long drawNanos;
     private long drawMaxNanos;
     private int drawFrames;
+    private boolean wasOpen;
+    private static final dev.ember2d.core.Log LOG = dev.ember2d.core.Log.get("demo");
 
-    MapUi(Ui ui, MinimapData data, Exploration exploration, BitmapFont font) {
+    MapUi(Ui ui, Input input, MinimapData data, Exploration exploration, BitmapFont font) {
         this.data = data;
         this.exploration = exploration;
         Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
@@ -50,6 +53,9 @@ final class MapUi implements Disposable {
         Table corner = new Table();
         corner.setFillParent(true);
         corner.top().right().pad(4f);
+        if (input.touchControlsActive()) {
+            corner.padTop(40f);   // below the C, M and S buttons in the top right corner on phones
+        }
         corner.add(new Timed<>(mini)).size(96f, 64f);
         ui.stage().addActor(corner);
 
@@ -69,6 +75,11 @@ final class MapUi implements Disposable {
             full.toggle();
         }
         full.update(input, delta);
+        if (full.isOpen() != wasOpen) {
+            wasOpen = full.isOpen();
+            LOG.info("Minimap full map " + (wasOpen ? "opened" : "closed") + ", " + exploration.markers().size()
+                    + " markers");
+        }
     }
 
     boolean open() {

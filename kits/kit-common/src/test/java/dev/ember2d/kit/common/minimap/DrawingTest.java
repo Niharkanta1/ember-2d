@@ -106,14 +106,18 @@ class DrawingTest {
 
     @Test
     void theFullMapFitsPansZoomsAndPlacesMarkers() {
-        // scene2d's gesture detector keeps a reference to Gdx.app; a stand-in is enough without a window
+        withApp(this::fullMap);
+    }
+
+    /** Scene2D's gesture detector keeps a reference to Gdx.app; a stand-in is enough without a window. */
+    static void withApp(Runnable body) {
         com.badlogic.gdx.Application old = com.badlogic.gdx.Gdx.app;
         com.badlogic.gdx.Gdx.app = (com.badlogic.gdx.Application) Proxy.newProxyInstance(
                 com.badlogic.gdx.Application.class.getClassLoader(), new Class<?>[] {com.badlogic.gdx.Application.class},
                 (proxy, m, args) -> m.getReturnType() == boolean.class ? false : m.getReturnType() == int.class ? 0
                         : m.getReturnType() == long.class ? 0L : null);
         try {
-            fullMap();
+            body.run();
         } finally {
             com.badlogic.gdx.Gdx.app = old;
         }
@@ -152,10 +156,38 @@ class DrawingTest {
         assertThat(view.centreX()).as("closed: no input").isEqualTo(x);
     }
 
-    /** An input whose axis points right and whose actions are all held. */
+    @Test
+    void touchesOnTheOnScreenControlsAreNotTheMaps() {
+        withApp(this::touchControls);
+    }
+
+    void touchControls() {
+        FullMapView view = new FullMapView(world, new Exploration(world), style);
+        assertThat(view.overTouchControl(100f, 50f)).as("no input yet").isFalse();
+        view.update(input(Set.of("map"), 0f), 0f);
+        // the "map" button: a circle of radius 24 at (100, 50) window pixels, y up
+        assertThat(view.overTouchControl(100f, 50f)).isTrue();
+        assertThat(view.overTouchControl(118f, 62f)).isTrue();
+        assertThat(view.overTouchControl(130f, 50f)).as("outside the circle").isFalse();
+        assertThat(view.overTouchControl(300f, 150f)).isFalse();
+    }
+
+    /**
+     * An input whose axis points right and whose actions are all held; its touch controls are on, with one button
+     * "map" at (100, 50), radius 24.
+     */
     static Input input(Set<String> names, float axisX) {
         return (Input) Proxy.newProxyInstance(Input.class.getClassLoader(), new Class<?>[] {Input.class},
                 (proxy, m, args) -> switch (m.getName()) {
+                    case "touchControlsActive" -> true;
+                    case "touchControlNames" -> java.util.List.of("map");
+                    case "touchControlCircle" -> {
+                        if (!"map".equals(args[0])) {
+                            yield false;
+                        }
+                        ((com.badlogic.gdx.math.Vector3) args[1]).set(100f, 50f, 24f);
+                        yield true;
+                    }
                     case "hasAction" -> names.contains((String) args[0]);
                     case "pressed" -> names.contains((String) args[0]);
                     case "axis2" -> ((Vector2) args[1]).set(axisX, 0f);

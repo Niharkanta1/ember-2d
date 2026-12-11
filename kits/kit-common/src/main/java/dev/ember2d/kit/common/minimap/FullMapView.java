@@ -1,9 +1,12 @@
 package dev.ember2d.kit.common.minimap;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.ui.Widget;
@@ -17,7 +20,8 @@ import java.util.Objects;
  * The full-screen map (F-081): the whole map fitted to the widget, zoom from fitted to {@value #MAX_ZOOM} times, pan
  * by dragging or with an axis, zoom with the mouse wheel, pinch or two actions, a legend of the icons, and markers the
  * player places by tapping (tap a marker again to remove it). Hidden while closed; give it the whole screen
- * ({@code setFillParent(true)}) and call {@link #update(Input, float)} every frame.
+ * ({@code setFillParent(true)}) and call {@link #update(Input, float)} every frame. Touches on the game's on-screen
+ * controls (buttons, stick) pass through the open map to them, so the button that opened the map closes it again.
  */
 @PublicApi
 public final class FullMapView extends Widget {
@@ -29,6 +33,9 @@ public final class FullMapView extends Widget {
     private final MinimapStyle style;
     private final MinimapPainter painter = new MinimapPainter();
     private final Vector2 tmp = new Vector2();
+    private final Vector2 hitTmp = new Vector2();
+    private final Vector3 circle = new Vector3();
+    private Input input;
     private final Array<String> legend = new Array<>();
     private float centreX;
     private float centreY;
@@ -139,6 +146,7 @@ public final class FullMapView extends Widget {
 
     /** Pans and zooms with the input's axis and actions (keys, gamepad); call every frame while the game runs. */
     public void update(Input input, float delta) {
+        this.input = input;
         if (!isOpen()) {
             return;
         }
@@ -153,6 +161,35 @@ public final class FullMapView extends Widget {
         if (input.hasAction(zoomOutAction) && input.pressed(zoomOutAction)) {
             setZoom(zoom / (1f + 1.5f * delta));
         }
+    }
+
+    /** Touches on the on-screen controls are not the map's: the UI passes them on to the game's input. */
+    @Override
+    public Actor hit(float x, float y, boolean touchable) {
+        if (input != null && input.touchControlsActive() && getStage() != null && Gdx.graphics != null) {
+            localToScreenCoordinates(hitTmp.set(x, y));   // window pixels, y down
+            if (overTouchControl(hitTmp.x, Gdx.graphics.getHeight() - hitTmp.y)) {
+                return null;
+            }
+        }
+        return super.hit(x, y, touchable);
+    }
+
+    /** Whether a window point (pixels, y up) lies on one of the input's on-screen controls. */
+    boolean overTouchControl(float windowX, float windowY) {
+        if (input == null || !input.touchControlsActive()) {
+            return false;
+        }
+        for (String name : input.touchControlNames()) {
+            if (input.touchControlCircle(name, circle)) {
+                float dx = windowX - circle.x;
+                float dy = windowY - circle.y;
+                if (dx * dx + dy * dy <= circle.z * circle.z) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Moves the view by world units (kept on the map). */
