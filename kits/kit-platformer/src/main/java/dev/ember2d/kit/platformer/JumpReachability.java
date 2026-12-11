@@ -4,6 +4,7 @@ import dev.ember2d.core.PublicApi;
 import dev.ember2d.kit.procgen.check.Reachability;
 import dev.ember2d.kit.procgen.grid.CellKinds;
 import dev.ember2d.kit.procgen.grid.IntGrid;
+import dev.ember2d.kit.procgen.world.AbilityProfiles;
 import java.util.Arrays;
 
 /**
@@ -47,12 +48,69 @@ public final class JumpReachability implements Reachability {
                 solid, platforms);
     }
 
+    /** The ability names {@link #profiles} uses ({@code ability:double_jump} and {@code ability:dash} on pickups). */
+    public static final String DOUBLE_JUMP = "double_jump";
+    public static final String DASH = "dash";
+
+    /**
+     * The progression check's ability profiles from a body's tuning (F-080): {@code ""}, {@code double_jump},
+     * {@code dash} and {@code dash+double_jump}, each a jump reachability with {@code platform} cells one-way.
+     * <ul>
+     *   <li>height: the jump's apex {@code v^2 / 2g}, plus {@code airJumpSpeed^2 / 2g} per air jump with double jump
+     *       ({@code airJumps}, at least 1);
+     *   <li>distance: {@code maxSpeed} times the air time (rise, air jumps, and the fall to the start height, which
+     *       is faster by {@code fallMultiplier}), plus {@code dashSpeed * dashTicks} per air dash with dash
+     *       ({@code airDashes}, at least 1) at a fixed step of 1/60 s.
+     * </ul>
+     * Both are rounded down to whole cells, so the check never needs more than the body can do. Wall jumps are not
+     * modelled.
+     *
+     * @param solid kinds the hero cannot pass (default {@code wall})
+     */
+    public static AbilityProfiles profiles(PlatformerBody body, float cellSize, String... solid) {
+        if (!(cellSize > 0f)) {
+            throw new IllegalArgumentException("cellSize must be > 0 (was " + cellSize + ")");
+        }
+        String[] platforms = {"platform"};
+        AbilityProfiles out = new AbilityProfiles();
+        out.add("", profile(body, cellSize, false, false, solid, platforms));
+        out.add(DOUBLE_JUMP, profile(body, cellSize, true, false, solid, platforms));
+        out.add(DASH, profile(body, cellSize, false, true, solid, platforms));
+        out.add(DASH + "+" + DOUBLE_JUMP, profile(body, cellSize, true, true, solid, platforms));
+        return out;
+    }
+
+    static JumpReachability profile(PlatformerBody body, float cellSize, boolean doubleJump, boolean dash,
+            String[] solid, String[] platforms) {
+        float g = body.gravity;
+        float apex = body.jumpSpeed * body.jumpSpeed / (2f * g);
+        float rise = body.jumpSpeed / g;
+        if (doubleJump) {
+            int n = Math.max(1, body.airJumps);
+            apex += n * body.airJumpSpeed * body.airJumpSpeed / (2f * g);
+            rise += n * body.airJumpSpeed / g;
+        }
+        float fall = (float) Math.sqrt(2f * apex / (g * Math.max(1f, body.fallMultiplier)));
+        float reach = body.maxSpeed * (rise + fall);
+        if (dash) {
+            reach += Math.max(1, body.airDashes) * body.dashSpeed * body.dashTicks / 60f;
+        }
+        return new JumpReachability((int) Math.floor(apex / cellSize + 1e-4f),
+                Math.max(1, (int) Math.floor(reach / cellSize + 1e-4f)), solid, platforms);
+    }
+
     public int jumpHeight() {
         return jumpHeight;
     }
 
     public int jumpDistance() {
         return jumpDistance;
+    }
+
+    /** The jump height: entering a room through its bottom edge, the hero lands on a floor up to this high. */
+    @Override
+    public int rise() {
+        return jumpHeight;
     }
 
     @Override

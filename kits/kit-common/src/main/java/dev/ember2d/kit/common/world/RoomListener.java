@@ -18,4 +18,12 @@ public interface RoomListener {
     /** The room's map is no longer needed (detach its renderer). */
     default void roomLeft(WorldRoom room, TileMap map) {
     }
+
+    /** A gated exit or door refused the player (F-080; only with {@link RoomRunner#gates(Gates)}). */
+    default void exitBlocked(ExitBlocked blocked) {
+    }
+
+    /** The player took a pickup (F-080; only with {@link RoomRunner#gates(Gates)}). */
+    default void granted(Granted granted) {
+    }
 }

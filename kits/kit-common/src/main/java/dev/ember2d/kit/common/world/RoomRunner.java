@@ -72,6 +72,9 @@ public final class RoomRunner {
     private int collisionLayer;
     private CameraRig rig;
     private CameraFollow follow;
+    private Gates gates;
+    private final java.util.Map<String, RoomGating> gating = new java.util.HashMap<>();
+    private String blockedLock;
 
     private WorldRoom room;
     private TileMap tiles;
@@ -129,6 +132,23 @@ public final class RoomRunner {
         return this;
     }
 
+    /**
+     * Turns on gating (F-080): edges and doors whose {@code requires} the player's {@link Gates} do not meet refuse
+     * the player ({@link RoomListener#exitBlocked}); walking into a pickup's area ({@code grants}) gives its names,
+     * destroys the entities spawned inside that area and tells {@link RoomListener#granted}; taken pickups are not
+     * spawned again. An edge gate is an object with {@code requires} (and no {@code exit} or {@code grants}) within
+     * one tile of a room edge, in either room's map. Returns this.
+     */
+    public RoomRunner gates(Gates playerGates) {
+        this.gates = Objects.requireNonNull(playerGates, "gates");
+        return this;
+    }
+
+    /** The gates, or null when gating is off. */
+    public Gates gates() {
+        return gates;
+    }
+
     /** What spawns a room's objects. Returns this. */
     public RoomRunner spawner(RoomSpawner roomSpawner) {
         this.spawner = Objects.requireNonNull(roomSpawner, "roomSpawner");
@@ -183,7 +203,10 @@ public final class RoomRunner {
     /** Advances transitions and checks the room edges; call every frame with the unscaled delta. */
     public void update(float unscaledDelta) {
         switch (phase) {
-            case NONE -> checkEdges();
+            case NONE -> {
+                checkPickups();
+                checkEdges();
+            }
             case LOADING -> {
                 if (ready(pendingRoom)) {
                     perform();
@@ -228,8 +251,18 @@ public final class RoomRunner {
             return false;
         }
         Vector2 p = world.get(player, Transform.class).position;
-        for (WorldDoor door : doors) {
+        for (int i = 0; i < doors.size(); i++) {
+            WorldDoor door = doors.get(i);
             if (door.area().contains(p)) {
+                if (gates != null) {
+                    RoomGating.DoorLock lock = gating(room, tiles).doors.get(i);
+                    String id = "door " + room.name() + "/" + (door.name() != null ? door.name() : String.valueOf(i));
+                    if (!gates.pass(id, lock.requires(), lock.consumes())) {
+                        listener.exitBlocked(new ExitBlocked(lock.requires(), gates.missing(lock.requires()),
+                                door.target()));
+                        return false;
+                    }
+                }
                 begin(map.room(door.target()), 0f, 0f, door, RoomTransition.parse(door.transition()));
                 return true;
             }
@@ -343,11 +376,124 @@ public final class RoomRunner {
             exit = map.exitAt(room, WorldExit.Side.DOWN, p.x);
         }
         if (exit == null) {
+            blockedLock = null;
             return;
         }
+        if (gates != null && !passEdge(exit, p)) {
+            return;
+        }
+        blockedLock = null;
         map.toWorld(room, p.x, p.y, tmp);
         map.toLocal(exit.to(), tmp.x, tmp.y, tmp);
         begin(exit.to(), tmp.x, tmp.y, null, RoomTransition.SCROLL);
+    }
+
+    // ---- gating (F-080) ----
+
+    private RoomGating gating(WorldRoom r, TileMap m) {
+        RoomGating g = gating.get(r.name());
+        if (g == null) {
+            g = new RoomGating(r, m);
+            gating.put(r.name(), g);
+        }
+        return g;
+    }
+
+    /** Whether the player may cross an edge exit; if not, holds them inside the room (and tells the game once). */
+    private boolean passEdge(WorldExit exit, Vector2 p) {
+        WorldRoom target = exit.to();
+        if (!gating.containsKey(target.name()) && !ready(target)) {
+            hold(exit, p);   // the neighbour's map (and its gates) is still loading
+            return false;
+        }
+        float[] seg = segment(exit);
+        StringBuilder requires = new StringBuilder();
+        boolean consumes = true;
+        for (WorldRoom r : List.of(room, target)) {
+            RoomGating g = r == room ? gating(room, tiles) : gating(r, gating.containsKey(r.name()) ? null : maps.map(r));
+            for (RoomGating.Gate gate : g.gates) {
+                if (touches(r, gate.area(), seg, tiles.tileWidth(), tiles.tileHeight())) {
+                    if (requires.length() > 0) {
+                        requires.append(',');
+                    }
+                    requires.append(gate.requires());
+                    consumes &= gate.consumes();
+                }
+            }
+        }
+        String id = edgeId(exit, seg);
+        if (gates.pass(id, requires.toString(), consumes)) {
+            return true;
+        }
+        hold(exit, p);
+        if (!id.equals(blockedLock)) {
+            blockedLock = id;
+            listener.exitBlocked(new ExitBlocked(requires.toString(), gates.missing(requires.toString()),
+                    target.name()));
+        }
+        return false;
+    }
+
+    private void hold(WorldExit exit, Vector2 p) {
+        float e = 0.001f;
+        float x = Math.max(e, Math.min(room.width() - e, p.x));
+        float y = Math.max(e, Math.min(room.height() - e, p.y));
+        world.get(player, Transform.class).teleport(x, y);
+    }
+
+    /** An edge exit as a world segment: x0, y0, x1, y1. */
+    private static float[] segment(WorldExit e) {
+        WorldRoom r = e.from();
+        return switch (e.side()) {
+            case LEFT -> new float[] {r.x(), r.y() + e.start(), r.x(), r.y() + e.end()};
+            case RIGHT -> new float[] {r.x() + r.width(), r.y() + e.start(), r.x() + r.width(), r.y() + e.end()};
+            case DOWN -> new float[] {r.x() + e.start(), r.y(), r.x() + e.end(), r.y()};
+            case UP -> new float[] {r.x() + e.start(), r.y() + r.height(), r.x() + e.end(), r.y() + r.height()};
+        };
+    }
+
+    /** Whether a gate (local area of room r) lies within a tile of the segment and overlaps its stretch. */
+    private static boolean touches(WorldRoom r, Rectangle a, float[] seg, float tw, float th) {
+        float x0 = r.x() + a.x;
+        float y0 = r.y() + a.y;
+        float x1 = x0 + a.width;
+        float y1 = y0 + a.height;
+        boolean near = x1 >= seg[0] - tw && x0 <= seg[2] + tw && y1 >= seg[1] - th && y0 <= seg[3] + th;
+        boolean overlaps = seg[0] == seg[2] ? y1 > seg[1] && y0 < seg[3] : x1 > seg[0] && x0 < seg[2];
+        return near && overlaps;
+    }
+
+    /** The same ID from both sides of an edge (as the progression check's). */
+    private static String edgeId(WorldExit e, float[] s) {
+        String a = e.from().name();
+        String b = e.to().name();
+        return "edge " + (a.compareTo(b) < 0 ? a + "|" + b : b + "|" + a) + " " + Math.round(s[0] * 100f) + ","
+                + Math.round(s[1] * 100f) + "," + Math.round(s[2] * 100f) + "," + Math.round(s[3] * 100f);
+    }
+
+    /** Takes the pickup the player stands in, if any. */
+    private void checkPickups() {
+        if (gates == null || room == null || !world.isAlive(player)) {
+            return;
+        }
+        Vector2 p = world.get(player, Transform.class).position;
+        for (RoomGating.Pickup pickup : gating(room, tiles).pickups) {
+            if (!pickup.area().contains(p) || gates.taken(room.name(), pickup.label())) {
+                continue;
+            }
+            gates.grant(pickup.grants());
+            gates.take(room.name(), pickup.label());
+            for (int i = spawned.size - 1; i >= 0; i--) {
+                int e = spawned.get(i);
+                if (e != player && world.isAlive(e) && world.has(e, Transform.class)
+                        && pickup.area().contains(world.get(e, Transform.class).position)) {
+                    world.destroy(e);
+                    spawned.removeIndex(i);
+                }
+            }
+            LOG.info("took " + pickup.grants() + " in room " + room.name());
+            listener.granted(new Granted(pickup.grants(), room.name(), pickup.label()));
+        }
     }
 
     private void begin(WorldRoom target, float x, float y, WorldDoor door, RoomTransition how) {
@@ -441,6 +587,10 @@ public final class RoomRunner {
         tiles = next;
         grid = next.collision();
         collision.addTileGrid(grid, collisionLayer);
+        if (gates != null) {
+            gating(target, next);
+            RoomGating.removeTaken(next, gates, target.name());
+        }
         IntArray made = spawner.spawn(world, next);
         spawned.clear();
         spawned.addAll(made);

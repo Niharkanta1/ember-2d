@@ -57,7 +57,8 @@ public final class MapSpawner {
     public static final String SPAWN = "spawn";
 
     private static final Set<String> RESERVED = Set.of("id", "x", "y", "width", "height", "type", "rotation", "gid",
-            "genId");   // genId: a generated object's ID (F-073), not a component field
+            "genId",   // genId: a generated object's ID (F-073), not a component field
+            "requires", "grants", "consumes");   // F-080 gating, read by the room runner and the progression check
 
     private final PrefabLibrary prefabs;
 
