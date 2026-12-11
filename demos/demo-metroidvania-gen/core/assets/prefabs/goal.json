@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "tex.goal",
+   "origin": [
+    8,
+    0
+   ],
+   "z": 1
+  }
+ }
+}

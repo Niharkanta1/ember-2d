@@ -1,0 +1,15 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "map.gen_tiles", "path": "maps/gen_tiles.tmx", "type": "map", "group": "global"},
+  {"id": "tex.hero", "path": "gfx/hero.png", "type": "texture", "group": "global"},
+  {"id": "hero", "path": "prefabs/hero.json", "type": "prefab", "group": "global"},
+  {"id": "tex.key", "path": "gfx/key.png", "type": "texture", "group": "global"},
+  {"id": "key", "path": "prefabs/key.json", "type": "prefab", "group": "global"},
+  {"id": "tex.orb", "path": "gfx/orb.png", "type": "texture", "group": "global"},
+  {"id": "orb", "path": "prefabs/orb.json", "type": "prefab", "group": "global"},
+  {"id": "tex.boots", "path": "gfx/boots.png", "type": "texture", "group": "global"},
+  {"id": "boots", "path": "prefabs/boots.json", "type": "prefab", "group": "global"},
+  {"id": "tex.goal", "path": "gfx/goal.png", "type": "texture", "group": "global"},
+  {"id": "goal", "path": "prefabs/goal.json", "type": "prefab", "group": "global"}
+] }

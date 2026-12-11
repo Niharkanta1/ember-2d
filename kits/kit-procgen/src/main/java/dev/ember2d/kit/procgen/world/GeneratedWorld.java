@@ -10,7 +10,6 @@ import dev.ember2d.kit.procgen.build.TileLayers;
 import dev.ember2d.kit.procgen.grid.CellKinds;
 import dev.ember2d.kit.procgen.grid.IntGrid;
 import dev.ember2d.tilemap.MapWorld;
-import dev.ember2d.tilemap.TileMap;
 import dev.ember2d.tilemap.WorldRoom;
 import java.util.Collections;
 import java.util.HashMap;
@@ -178,9 +177,10 @@ public final class GeneratedWorld implements RoomGrids {
     // ---- maps ----
 
     /**
-     * A room's Tiled map: walls on the {@value TileMap#COLLISION_LAYER} layer (solid), platforms on
-     * {@code platforms} (give that tile {@code oneWay = true} in the tileset), objects on {@code objects} (pickups,
-     * the goal) and {@code markers} (start, gates; not spawned). Build it on the render thread.
+     * A room's Tiled map: walls on the {@code walls} layer and platforms on {@code platforms}, both drawn (give the
+     * wall tile {@code solid = true} and the platform tile {@code oneWay = true} in the tileset), objects on
+     * {@code objects} (pickups, the goal) and {@code markers} (start, gates; not spawned). Build it on the render
+     * thread.
      *
      * @param tiles the loaded map whose tilesets the tile IDs refer to
      */
@@ -192,7 +192,7 @@ public final class GeneratedWorld implements RoomGrids {
         int w = r.grid.width();
         int h = r.grid.height();
         TileLayers layers = new TileLayers(w, h);
-        TileLayers.Layer walls = layers.layer(TileMap.COLLISION_LAYER);
+        TileLayers.Layer walls = layers.layer("walls");
         TileLayers.Layer platforms = layers.layer("platforms");
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {

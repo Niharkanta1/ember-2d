@@ -160,3 +160,8 @@ include 'demos:demo-map-world:android'
 include 'demos:demo-minimap:core'
 include 'demos:demo-minimap:desktop'
 include 'demos:demo-minimap:android'
+
+// demo-metroidvania-gen (F-080, I-1482)
+include 'demos:demo-metroidvania-gen:core'
+include 'demos:demo-metroidvania-gen:desktop'
+include 'demos:demo-metroidvania-gen:android'

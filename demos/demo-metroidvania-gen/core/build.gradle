@@ -1,0 +1,27 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Generated Metroidvania (F-080): game code shared by the desktop and Android launchers.'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    api project(':ember-core')
+    api project(':kits:kit-common')          // RoomRunner, Gates (F-079, F-080)
+    api project(':kits:kit-procgen')         // RoomsWorld, LevelWorld (F-080)
+    api project(':kits:kit-platformer')      // the hero
+    // the tests build the room maps headless
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}
+
+// Tiled custom types (F-009): writes every registered component and prefab into a Tiled project, so maps can place
+// prefabs as object classes and override their fields per object. Run it after adding a component or prefab, then
+// open assets/maps/demo-metroidvania-gen.tiled-project in Tiled: ./gradlew :demos:demo-metroidvania-gen:core:tiledTypes
+tasks.register('tiledTypes', JavaExec) {
+    description = 'Writes prefab and component types into assets/maps/demo-metroidvania-gen.tiled-project (F-009).'
+    group = 'ember2d'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember2d.data.TiledTypes'
+    args 'dev.ember2d.demo.metroidvaniagen.DemoMetroidvaniaGenComponents', file('assets').path, file('assets/maps/demo-metroidvania-gen.tiled-project').path
+}
