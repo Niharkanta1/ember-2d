@@ -9,13 +9,16 @@ I-1280):
 - **level graphs** (F-072, section 8a) branch and merge: shapes made apart and put together;
 - **saving and exporting** (F-073, section 8b): a save holds the recipe and the changes made in play; a level exports
   as a Tiled map that uses the project's tilesets.
+- **progression** (F-080, section 8e): locks and keys checked before play, held at run time, and generated worlds of
+  rooms whose locks open in order.
 
 The example is the **procedural levels demo**, `demos/demo-procgen`.
 
 > Status: draft, written 2026-12-01 from the delivered code and demo; waiting for the developer's review.
 > Section 8a (level graphs, F-072) added 2026-12-09 from `kit-procgen`'s `graph` package and `demo-level-graphs`;
 > waiting for review. Section 8b (saving and exporting, F-073) added 2026-12-09 from the `state` package and
-> `demo-level-saves`; waiting for review.
+> `demo-level-saves`; waiting for review. Section 8e (progression, F-080) added 2026-12-11 from kit-procgen's `world`
+> package, kit-common's `Gates` and `demo-metroidvania-gen`; waiting for review.
 
 | Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
 |---|---|---|---|
@@ -434,6 +437,131 @@ Measured on the API 23 emulator (release build, scripted walk, fresh boot):
 
 The cave is generated in 23 ms on the emulator and 70 ms on desktop (first run, JIT not warm).
 
+## 8e. Progression and generated worlds
+**Progression** means rooms that open in order: a red door needs the red key, a high ledge needs the double jump, a
+wide pit needs the dash. Ember2D can prove a world finishable before anyone plays it, hold the player back at locks
+while they play, and generate side-on worlds whose locks open in order. The example is the **generated Metroidvania
+demo**, `demos/demo-metroidvania-gen`: `gradlew :demos:demo-metroidvania-gen:desktop:run`.
+
+**Gating properties.** Put these on Tiled objects (any object layer):
+
+| Property | On | Meaning |
+| --- | --- | --- |
+| `requires` | an edge gate (an object within one tile of a room edge), a door (an object with `exit`) | the names the player must hold to pass, comma separated |
+| `grants` | a pickup | the names the player gets on touching it |
+| `consumes` | a gate or door | `false` keeps the key; keys are used up by default |
+| `oneWay` | a door | reported by the check; doors are one way in the check anyway |
+
+Names are `key:<name>` (counted: two red keys open two red doors), `ability:<name>` (kept), or `flag:<name>` (any
+flag the game sets). A malformed name such as `key:` is an error naming the map and object.
+
+**The check.** `ProgressionCheck.run` (kit-procgen, package `world`) walks the world as the player would: it enters
+rooms, takes every pickup it can reach, opens a lock only when it holds what the lock needs, and prefers free ways over
+using a key. The **profiles** say how far the player reaches with each set of abilities. Build them from the hero's
+body with `JumpReachability.profiles` (kit-platformer): jump height and distance come from the body's speeds and
+gravity, with `double_jump` adding the air jumps and `dash` the air dash.
+
+```java
+AbilityProfiles profiles = JumpReachability.profiles(heroBody, 1f, "wall");
+ProgressionCheck.Result r = ProgressionCheck.run(world, RoomGrids.fromMaps(rooms), profiles, "hall", 2f, 3f, "vault");
+if (!r.finishable()) r.problems().forEach(LOG::warn);
+```
+
+- `RoomGrids.fromMaps(room -> TileMap.load(...))` reads hand-made rooms: solid tiles are walls, one-way tiles are
+  platforms, objects with gating properties are read from every layer.
+- **The result:** `finishable()`, `order()` (the order of discovery: `room r02`, `take key:red in r11`,
+  `open key:red: r05 -> r06`), `problems()`, `backtracks()` (rooms entered again), `unreachableRooms()`. `clean()`
+  is finishable with no problems.
+- **Problems** name the room and the reason: `needs key:red, never granted`, `needs key:red; the only key:red is in
+  "vault", not reached` (a key behind its own lock), `needs key:red, every one found was used (2)` (a soft lock: two
+  doors, one key), `no way in from the reached rooms`, and pickups never reached.
+- Wall jumps are not in the profiles, so the check may call a world unfinishable that an expert finishes; it never
+  calls one finishable that the default body cannot finish.
+
+**At run time.** Turn gating on in the room runner (§8c) with `rooms.gates(new Gates(flags))`. The state lives in
+`WorldFlags`, so it is saved with the game.
+
+- An edge or door whose `requires` the player does not meet holds the player inside the room. The listener's
+  `exitBlocked(ExitBlocked)` is called once per lock, with the missing names: show "Locked: red key".
+- Walking into a pickup's area (its rectangle, or one tile around a point object) grants its names, destroys the
+  entities spawned inside that area, and calls `granted(Granted)`. Taken pickups are not spawned again.
+- Opening a lock with a key uses the key up and remembers the lock as open (`open:<lock>` flag).
+- Abilities are flags: give the hero the ability in `granted`. The demo sets `airJumps = 1` for `ability:double_jump`
+  and `dash = true` for `ability:dash`.
+
+**Generated worlds.** `RoomsWorld.generate(params, seed, profiles)` makes a world of rooms on a grid of screens:
+
+- A **main path** of `length` rooms from the start to the goal, `branches` side rooms and `loops` extra joins
+  between rooms of the same part of the world.
+- Rooms are 1 x 1 to `maxRoomWidth` x `maxRoomHeight` screens (default 20 x 12 cells each), carved side on: a solid
+  border and floor, doorways where rooms join, one-way platform stairs up to upper floors and holes in the ceiling.
+- **Locks** (`locks`, in order) sit on joins along the main path; each lock's item goes in a room reached before it,
+  side rooms first. The ability named `ledgeAbility` (`double_jump`) raises its doorway `ledge` cells; `gapAbility`
+  (`dash`) puts a pit of `gap` cells before it. Other names (keys, flags) are plain gates.
+- Every world is checked; a world that is not clean, or opens a lock before its item, is thrown away and the next
+  attempt (a seed derived from the first) is tried. After `attempts` it throws `LevelGenerationException`.
+- `pickups` maps each lock name to the prefab of its item; the goal is a `goalType` object named `goal`.
+
+The `GeneratedWorld` it returns has the `MapWorld`, the planned rooms, the check's result and a checksum. Give its
+maps to the room runner through the `RoomMaps` hook:
+
+```java
+GeneratedWorld gen = RoomsWorld.generate(params, seed, profiles);
+MapWorld map = gen.world(ppu);                       // rooms "r00".., map IDs "gen.r00"..
+TiledMap tiles = assets.get("map.gen_tiles", TiledMap.class);   // any map that carries the tileset
+rooms = new RoomRunner(context, world, collision, map, hero, listener)
+        .maps(room -> TileMap.of(gen.tiledMap(room.name(), tiles, WALL_GID, PLATFORM_GID), "gen." + room.name(), ppu))
+        .manageGroups(false)                          // no asset groups for generated rooms
+        .gates(new Gates(flags));
+```
+
+- `tiledMap` writes walls on a `walls` layer and platforms on `platforms`. Give the wall tile `solid = true` and the
+  platform tile `oneWay = true` in the tileset. Pickups and the goal go on `objects`; the start and the gates on
+  `markers`, which is not spawned.
+- **Export:** `WorldExport.world(map.rooms())` is the `.world` file (one `<room>.tmx` per room) and
+  `WorldExport.tmx(tiledMap)` a room's map, so a generated world opens in Tiled like a hand-made one.
+
+**Saving a run.** `LevelWorld` (kit-procgen, package `state`) holds a run through a world: the source and seed, a
+`LevelState` per room generated as its own level, and the game's own data in `progress()`. kit-procgen does not know
+kit-common, so write `WorldProgress` and the flags into `progress()` yourself:
+
+```java
+LevelWorld run = new LevelWorld("rooms_world", gen.seed());
+run.progress().put("world", rooms.progress(), WorldProgress.CODEC);
+SaveData f = new SaveData();
+flags.save(f);
+run.progress().set("flags", f);
+save.put("run", run, LevelWorld.CODEC);
+```
+
+To continue, read the run, generate the world again from `run.seed()`, load the flags, and `rooms.restore` the
+progress. `run.seed(key)` gives a room its own seed; it depends only on the world seed and the key, so adding rooms
+does not change the others.
+
+**The demo.** Each seed gives 13 or 14 rooms with the boots (double jump), the red key and the orb (dash), in that
+order. Arrows move, Space jumps, X dashes (A and B on phones). **L** lists the check's order of discovery, **F5**
+saves the run, **N** generates a new world. The top lines show the seed, the room, rooms visited and the items held. A locked edge shows "Locked: double jump".
+
+**Scripted run.** The demo sweeps seeds 1 to 1,000, then plays the first world by script: it takes each pickup in
+the order the check found and ends on the goal.
+
+- Desktop: `-Ddemo.metroidvaniagen.walk=true`.
+- Android: `adb shell am start -n dev.ember2d.demo.metroidvaniagen/.android.AndroidLauncher --ez walk true`.
+- Headless: `GenSweepTest` (the sweep and stored checksums), `GenRunTest` (the run, locked edges, map collision) and
+  `SeparateProcessTest` (a run saved by another JVM).
+
+Measured, 1,000 seeds of the demo world (every attempt and the check included):
+
+| What | Desktop (test run) | API 23 emulator (release) |
+| --- | --- | --- |
+| A world, generated and checked | 1.2 ms on average | 1.5 ms on average, worst 8.7 ms |
+| The first world (14 rooms), generated and checked | - | 1.1 ms |
+| Its room maps built | - | 0.5 ms |
+| Attempts | up to 11 | up to 11 |
+| Finishable, every lock after its item | 1,000 of 1,000 | 1,000 of 1,000 |
+
+The sweep's checksum is the same on desktop and the emulator (`bc635225f4cc0adc`).
+
 ## 9. Measured
 Generation over consecutive seeds, every attempt counted:
 
@@ -462,5 +590,8 @@ spread over frames it is fine for a loading screen.
   the level saves demo shows an Export TMX button in desktop dev runs.
 - Minimaps (8d) are orthogonal and drawn as shapes; room-cell maps need rooms on the cell grid. The player is a
   dot, not an arrow. Icons of rooms built without maps appear once `addIcons` is called for them.
+- Progression (8e): the profiles leave out wall jumps; generated rooms are carved boxes with stairs, not prebuilt
+  rooms; a lock is a gate on a doorway, drawn by the game (the demo draws none, the message tells). One-way shortcuts
+  are not generated.
 - The procgen and level graphs demos are viewers: playability is checked by the reachabilities. The level saves demo
   has a hero to play.

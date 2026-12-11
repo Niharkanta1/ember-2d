@@ -1,7 +1,7 @@
 # F-080 — Progression: locks, keys and abilities; generated room worlds
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–7A below); waiting for the developer's review
+- Status: Implemented 2026-12-11 (I-1480 to I-1482; spec written 2026-12-09 under the developer's standing approval
+  for Phase I: "go with best recommended options", decisions 1A–7A below); spec and guide 06 §8e await review
 - Phase: 6 (level generation framework, ADR-030 amendment 1, decision 12A; F-077's multi-level runs, ADR-030 7A)
 - Module / package: `kit-procgen` new package `dev.ember2d.kit.procgen.world` (`ProgressionCheck`, `AbilityProfiles`,
   `RoomsWorldStep`, `WorldExport`) and `state.LevelWorld`; `kit-platformer` (`JumpReachability.profiles`);
@@ -175,3 +175,35 @@ if (!r.finishable()) r.problems().forEach(LOG::warn);
 - **I-1481** `rooms_world` step, `WorldExport`, `LevelWorld`; tests.
 - **I-1482** Feature demo `demo-metroidvania-gen`, sweeps, stored checksums, emulator run, guide section (chapter
   `06-procgen.md` "Progression and generated worlds"), wiki.
+
+## Implementation notes (I-1480 to I-1482, 2026-12-11)
+- `kit-procgen` `dev.ember2d.kit.procgen.world`: `Requirements` (the gating names), `RoomObject`, `RoomGrids`
+  (`fromMaps`, `MAP_KINDS`), `AbilityProfiles`, `ProgressionCheck` (+ `Result.clean()`), `RoomsWorld` (`Params`,
+  `PlannedRoom`, `Connection`), `GeneratedWorld`, `WorldExport`; `state.LevelWorld`. `Reachability.rise()` (default
+  0) lets the check climb through ceiling holes. `kit-platformer`: `JumpReachability.profiles(body, cellSize, solid)`
+  and `rise()`. `kit-common` `world`: `Gates`, `ExitBlocked`, `Granted`, `RoomListener.exitBlocked` / `granted`,
+  `RoomRunner.gates(...)`. `ember-core` `MapSpawner` reserves `requires`, `grants` and `consumes` (not copied onto
+  spawned components).
+- Tests: kit-procgen `ProgressionCheckTest` (11), `RoomGridsTest` (1), `RoomsWorldTest` (5: layout invariants, locks
+  and their items, same seed same world, objects, the `.world` export read back, bad parameters), `LevelWorldTest`
+  (2); kit-platformer `AbilityProfilesTest` (3, against `PlatformerSystem` simulations), `RoomsWorldSweepTest` (2:
+  200 seeds with the body's profiles; a raised doorway stops the hero without the double jump even with its gate
+  removed); kit-common `RoomRunnerGatingTest` (5); demo `GenSweepTest` (3: 1,000 seeds, stored checksums),
+  `GenRunTest` (3: map collision equals the grids, the scripted run, every locked edge holds the hero),
+  `SeparateProcessTest` (1), `AssetsTest` (2), `ArchitectureTest`.
+- Deviations:
+  - `rooms_world` is a generator API (`RoomsWorld.generate(params, seed, profiles)`), not a pipeline step: pipelines
+    have one grid size, and rooms here have their own sizes. Rooms are carved (border, floor, doorways, one-way stairs)
+    rather than taken from room sets, so there are no `rooms`, `start`, `goal` or `profiles` parameters; the check is
+    a library call (no `progression` step).
+  - `LevelWorld.progress()` is a `SaveData` for the game's data: kit-procgen cannot depend on kit-common's
+    `WorldProgress`. The demo stores `WorldProgress` and the `WorldFlags` there.
+  - `ExitBlocked(requires, missing, room)` and `Granted(grants, room, object)` carry more than the sketch;
+    `RoomGrids.objects` returns `RoomObject`s (cells, y up), not `PlacedObject`s.
+  - Doors are one way in the check (each door object leads from its room); `oneWay` is not reported separately.
+  - Wall jumps are not modelled in the profiles. Gates are tested through `RoomRunnerGatingTest` (no separate
+    `GatesTest`); `WorldExportTest` is part of `RoomsWorldTest`.
+  - The demo worlds have 13 or 14 rooms (10 main path rooms, 4 side rooms when they fit), within the 10 to 16 asked.
+- Measured: 1,000 seeds, 1.2 ms a world on desktop, 1.5 ms (worst 8.7 ms) on the API 23 emulator (release; 3.9 ms
+  in a debug build), up to 11 attempts; the combined checksum `bc635225f4cc0adc` and the first world's
+  `9b4844c2e8e0751c` are equal on both. The first world's 14 room maps build in 0.5 ms on the emulator.

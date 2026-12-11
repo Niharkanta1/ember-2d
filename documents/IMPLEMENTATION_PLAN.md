@@ -202,7 +202,7 @@ F-072 to F-082 are part of this framework (ADR-030 amendment 1 adds F-079 to F-0
   package `world` (I-1471): current room and neighbours loaded through asset groups, scroll or fade room transitions
   inside one scene, camera bounds per room, visited rooms in saves; generated worlds use the same type through a
   builder and a `RoomMaps` hook (`LevelWorld` with `rooms_world` in F-080); I-1472 feature demo `demo-map-world`
-- **F-080 Progression: locks, keys and abilities** (Ready 2026-12-09, `specs/F-080-PROGRESSION.md`) — I-1480 to I-1482; `requires`/`grants`
+- **F-080 Progression: locks, keys and abilities** (Implemented 2026-12-11, `specs/F-080-PROGRESSION.md`; guide 06 §8e awaits review) — I-1480 to I-1482; `requires`/`grants`
   properties, ability profiles (`kit-platformer`: `JumpReachability` with and without double jump, dash, wall jump),
   a `progression` check for hand-made and generated worlds, a `rooms_world` step (rooms on a screen-cell grid, main
   path, branches, loops, keys placed before their locks) writing a `.world` and one map per room; feature demo

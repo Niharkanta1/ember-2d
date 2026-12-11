@@ -272,6 +272,20 @@
   reveals and saves small), `CastleWalkTest` (the castle walk visits every cell, the exploration saved and read
   back). Emulator (API 23, release): `--ez walk true` walks the castle and the cave and logs explored counts, build
   times and draw times.
+- Progression (F-080, I-1480, I-1481): `kit-procgen` `ProgressionCheckTest` (hand-made fixture worlds: finishable, a
+  key behind its own lock, an ability never granted, two locks for one key, gated edges, doors, the order of
+  discovery), `RoomGridsTest`, `RoomsWorldTest` (layout invariants, locks in order with their items in earlier
+  rooms, same seed same world, objects, `.world` export read back, bad parameters), `LevelWorldTest` (round trip,
+  room seeds stable when rooms are added); `kit-platformer` `AbilityProfilesTest` (profiles against `PlatformerSystem`
+  simulations with and without double jump and dash), `RoomsWorldSweepTest` (200 seeds with the body's profiles; the
+  raised doorway stops the hero without the double jump); `kit-common` `RoomRunnerGatingTest` (locked edges and doors
+  refuse, pickups grant, keys used up, taken pickups not spawned again).
+- Generated Metroidvania demo (F-080, I-1482), `demos/demo-metroidvania-gen`: `GenSweepTest` (1,000 seeds finishable,
+  every lock after its item, room counts, stored checksums), `GenRunTest` (room maps collide as the grids say, the
+  scripted run takes every pickup in order and ends on the goal, every locked edge holds the hero),
+  `SeparateProcessTest` (a run saved by another JVM continues in the same world), `AssetsTest`. Emulator (API 23):
+  `--ez walk true` sweeps 1,000 seeds and logs the combined checksum (equal to the stored one), then plays the first
+  world by script to the goal.
 
 ## Manual smoke test (per demo, on desktop and on an Android phone)
 1. Launch the packaged build (Construo zip / installed APK or AAB).
