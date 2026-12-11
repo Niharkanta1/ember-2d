@@ -85,7 +85,7 @@ Specifications define feature scope, behaviour, API boundaries and acceptance cr
 | F-078 | Large procedural worlds: `subgraph` regions, 256 x 256 measured, snapshot sizes | 6 | `kit-procgen`, `demo-overworld` | Ready (written 2026-12-09, decisions 1A–4A); awaits review |
 | F-079 | Map worlds: Tiled `.world` files, rooms, exits, doors, room transitions, visited rooms | 6 | `ember-core` (`tilemap`), `kit-common` (`world`), `demo-map-world` | Implemented 2026-12-09 (I-1470 to I-1472); guide 06 §8c awaits review |
 | F-080 | Progression: locks, keys, abilities; `rooms_world` generated worlds; `LevelWorld` | 6 | `kit-procgen` (`world`, `state`), `kit-platformer`, `kit-common`, `demo-metroidvania-gen` | Ready (written 2026-12-09, decisions 1A–7A); awaits review |
-| F-081 | Minimaps: room-cell and tile styles, exploration saves, corner minimap and full map | 6 | `kit-common` (`minimap`), `kit-procgen`, `demo-minimap` | Ready (written 2026-12-09, decisions 1A–6A); awaits review |
+| F-081 | Minimaps: room-cell and tile styles, exploration saves, corner minimap and full map | 6 | `kit-common` (`minimap`), `kit-procgen`, `demo-minimap` | Implemented 2026-12-11 (I-1485, I-1486); guide 06 §8d awaits review |
 | F-082 | Editor: World view for `.world` files (arrange, exits and gating, checks, minimap preview) | 7 | `tools/editor` (`levelgen`) | Ready (written 2026-12-09, decisions 1A–5A); awaits review |
 
 Not yet written (Phase 6 candidates): gamepad details (in F-005), Spine adapter details (in F-007, ADR-021).

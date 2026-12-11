@@ -104,6 +104,7 @@ Ember2D edits and renders **orthogonal** maps: a square or rectangular grid.
 | Custom data | any Tiled tile property | read by your game; shown read-only in the editor |
 | Draw order | per **layer**: Tiled order and the `renderLayer` property, plus parallax | not per tile |
 | Terrain for load-time autotiling | tile property `terrain` = a name | see §4.4 |
+| Minimap colour | tile property `mapColor` = `#RRGGBB` or `#RRGGBBAA` | the tile's dot on tile-style minimaps (F-081, guide 06 §8d); without it solid tiles are wall colour, others floor |
 | Partial shapes: collision, occluder, nav | shapes drawn on the tile in the editor's **Tile Shapes** mode or Tiled's **Tile Collision Editor** | see §3.1 |
 
 Not available per tile:

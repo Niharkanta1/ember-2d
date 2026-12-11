@@ -321,6 +321,117 @@ each room change in 0.09 to 0.68 ms. The longest frame in the three frames after
 emulator that had run for a long time, ordinary frames took about 31 ms and frames after a change up to 47 ms, so
 measure on a fresh start.
 
+## 8d. Minimaps
+A **minimap** shows what the player has explored. The example is the **minimap demo**, `demos/demo-minimap`:
+`gradlew :demos:demo-minimap:desktop:run`. It has the castle of the map world demo (§8c) and a generated cave. **M**
+(Tab, Select on gamepads, the **M** button on phones) opens the full map. **C** switches between the castle and the
+cave. **F5** saves both maps' exploration.
+
+Everything is in `kit-common`, package `dev.ember2d.kit.common.minimap`. There are three parts:
+
+- **`MinimapData`:** what the map shows. Build it once per world or level.
+- **`Exploration`:** what the player has seen. It is saved with the game.
+- **Two Scene2D widgets:** `MinimapWidget` (the corner map) and `FullMapView` (the full map).
+
+**Two styles.**
+
+| Style | Built with | One cell is | Shows |
+| --- | --- | --- | --- |
+| Room cells | `MinimapData.ofWorld(world, cellW, cellH, maps)` | a screen of a room (the demo: 20 x 12 units) | rooms, walls, open exits, icons |
+| Tiles | `MinimapData.ofTileMap(map, block)` | a block of `block x block` tiles | a coloured dot |
+| Colour grid | `MinimapData.ofColours(colours, cols, rows, cellW, cellH)` | one grid cell | a coloured dot |
+
+- **Room cells:** cells are counted from the world's top-left corner, as Tiled lays the rooms out. Put rooms on
+  multiples of the cell size. The demo's crypt and vault are at y = 576 px, not 480 as in `demo-map-world`.
+  - A side of a cell is a **wall** unless the room continues there or an edge exit (§8c) leads out.
+  - **Icons** come from three places:
+    - a room map's `mapIcon` property (the demo: `save` in the hall, `boss` in the vault, `shop` in the garden);
+    - objects with a `mapIcon` property (the tower's `chest`);
+    - door objects, which get the `door` icon.
+  - `maps` loads each room's map to read icons. The demo loads each room's asset group once for this, then unloads
+    it. With `null` no maps are read; call `addIcons(room, map)` when a room is entered instead.
+- **Tiles:** a block takes its colour from the first tile, top layer first, that has a **`mapColor`** tile property
+  (`#RRGGBB` or `#RRGGBBAA`, set in the tileset). Without one, a block is wall colour if any tile in it is solid,
+  floor colour if it has any tile, and not drawn if empty. Hidden layers are skipped. A bad `mapColor` logs a warning
+  naming the map and tile, and the tile counts as floor.
+- **Generated levels:** kit-common does not know kit-procgen, so `MinimapGrids.of(level, colours)` in kit-procgen
+  returns a plain `int[]` of colours by cell kind. `MinimapGrids.defaults()` gives colours for wall, floor, corridor,
+  door, platform and water. Pass the array to `ofColours`. The demo's cave uses `ofTileMap`, with colours from its
+  tileset.
+
+**Exploration.** Call `explored.visit(worldX, worldY)` every frame with the player's world position. For a map world,
+use `world.toWorld(rooms.room(), x, y, out)` to get it. The call allocates nothing.
+
+- **Room cells:** entering a room marks all its cells **visited**. Rooms behind its open exits become **seen** and
+  are drawn dimmed. Rooms behind doors stay hidden.
+- **Tiles:** the blocks within `revealRadius` of the player are revealed. The default is 6 cells.
+- **Other ways to show the map:**
+  - `reveal(rect)` shows an area without visiting it, for example a map item.
+  - `seeRoom(name)` shows one room.
+- **Markers:** the player places markers by tapping the full map (up to 16). Tapping a marker again removes it.
+- **Saving:** save with `Exploration.codec(data)`. The codec needs the map to read a save back:
+
+```java
+MinimapData data = MinimapData.ofWorld(map, 20f, 12f, room -> TileMap.load(assets, room.mapId(), ppu));
+Exploration explored;
+try {
+    explored = save.get("map", Exploration.codec(data), null);
+} catch (IllegalArgumentException e) {      // a save for another map size
+    explored = null;
+}
+if (explored == null) explored = new Exploration(data);
+MinimapStyle style = MinimapStyle.plain(whitePixel);   // any plain white TextureRegion
+MinimapWidget mini = new MinimapWidget(data, explored, style);
+FullMapView full = new FullMapView(data, explored, style);
+full.setFillParent(true);
+ui.stage().addActor(full);
+// every frame
+explored.visit(px, py);
+mini.setPlayer(px, py);
+full.setPlayer(px, py);
+if (input.justPressed("map")) full.toggle();
+full.update(input, delta);
+// saving
+save.put("map", explored, Exploration.codec(data));
+```
+
+- **The save** holds the map's kind and size, `seen` and `visited` as run-length text (`"12*0,3*1"`), and the
+  markers. The demo's 128 x 128 cave saves in well under 4 KB.
+- **A save made for another map** (different kind or size) throws `IllegalArgumentException` naming both sizes.
+  Start fresh then.
+
+**The widgets.** Both draw through the UI batch: shapes are a tinted white region, and icons are images from
+`style.icons` or coloured dots from `style.iconColours`. `MinimapStyle.plain(white)` has colours for `save`, `boss`,
+`shop`, `exit` and `door`. Any other icon name is drawn as a `marker` dot and logged once.
+
+- **`MinimapWidget`:** centres on the player at a fixed scale (`cellPixels`, `dotPixels`) and clips to its box.
+- **`FullMapView`:** starts fitted to the screen and zooms up to 4x.
+  - **Zoom:** the mouse wheel, pinch, or the `map_zoom_in` and `map_zoom_out` actions (E/Q, PageUp/PageDown,
+    shoulder buttons in the demo).
+  - **Pan:** drag, or the `move` axis (arrows, stick).
+  - **Legend:** set `style.font` to list the icons.
+  - **Player movement:** lock it while the full map is open, as the demo does.
+
+**Scripted walk.** The demo has a scripted walk. It walks the castle route of §8c, then the shortest way across the
+cave:
+
+- Desktop: `-Ddemo.minimap.walk=true`.
+- Android: `adb shell am start -n dev.ember2d.demo.minimap/.android.AndroidLauncher --ez walk true`.
+- Headless: `CastleWalkTest` and `MapDataTest` run the same walks.
+
+Measured on the API 23 emulator (release build, scripted walk, fresh boot):
+
+| What | Desktop | Emulator |
+| --- | --- | --- |
+| Castle room cells: data and maps (6 rooms) | 14.5 ms | 11.2 ms |
+| Castle room cells: data alone | 0.4 ms | 0.03 ms |
+| Cave tile data (128 x 128) | 3.0 ms | 3.0 ms |
+| Cave from the level grid (`MinimapGrids`) | 0.5 ms | 0.1 ms |
+| Both maps drawn, castle walk | 0.008 ms a frame | 0.10 ms a frame, max 0.32 ms |
+| Both maps drawn, cave walk | 0.012 ms a frame | 0.12 ms a frame, max 0.33 ms |
+
+The cave is generated in 23 ms on the emulator and 70 ms on desktop (first run, JIT not warm).
+
 ## 9. Measured
 Generation over consecutive seeds, every attempt counted:
 
@@ -347,5 +458,7 @@ spread over frames it is fine for a loading screen.
   state while you are away; save what matters with `WorldFlags`.
 - The dev tools cannot write files: TMX export is text (`toTmx()`, or `LevelExport` with the project's tilesets);
   the level saves demo shows an Export TMX button in desktop dev runs.
+- Minimaps (8d) are orthogonal and drawn as shapes; room-cell maps need rooms on the cell grid. The player is a
+  dot, not an arrow. Icons of rooms built without maps appear once `addIcons` is called for them.
 - The procgen and level graphs demos are viewers: playability is checked by the reachabilities. The level saves demo
   has a hero to play.

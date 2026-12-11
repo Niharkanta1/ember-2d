@@ -260,6 +260,18 @@
   arrival objects, wall gaps only at exits), `WalkTest` (the scripted walk through all rooms headless with the real
   runner and stored maps, groups at the end, save and continue). Emulator (API 23, release): `adb shell am start ...
   --ez walk true` logs each entry, the change time and the longest frame after each change.
+- Minimaps (F-081, I-1485): `kit-common` `MinimapDataTest` (room cells over a code-built world: rooms per cell, walls
+  and open exits per side, icons from map properties, objects and doors; tile maps: `mapColor` on top, solid and
+  floor fallback, bad colours, empty blocks, block sizes; colour grids), `ExplorationTest` (visit marks rooms and
+  shows rooms behind exits, tile radius, reveal, codec round trip, a 64 x 64 save under 1 KB, another map's save
+  refused naming both sizes, markers, run-length text), `DrawingTest` (painter into a recording batch: only shown
+  cells, state colours, walls, icons and player; the corner box bounds the cells drawn; the full map's fit, pan and
+  zoom limits, markers, input); `kit-procgen` `MinimapGridsTest`.
+- Minimap demo (F-081, I-1486), `demos/demo-minimap`: `MapDataTest` (the stored castle as room cells with icons; the
+  generated 128 x 128 cave's colours per kind from `mapColor`; the kit-procgen grid of the same shape; the cave walk
+  reveals and saves small), `CastleWalkTest` (the castle walk visits every cell, the exploration saved and read
+  back). Emulator (API 23, release): `--ez walk true` walks the castle and the cave and logs explored counts, build
+  times and draw times.
 
 ## Manual smoke test (per demo, on desktop and on an Android phone)
 1. Launch the packaged build (Construo zip / installed APK or AAB).

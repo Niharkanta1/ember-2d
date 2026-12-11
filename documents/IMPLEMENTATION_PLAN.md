@@ -207,7 +207,7 @@ F-072 to F-082 are part of this framework (ADR-030 amendment 1 adds F-079 to F-0
   a `progression` check for hand-made and generated worlds, a `rooms_world` step (rooms on a screen-cell grid, main
   path, branches, loops, keys placed before their locks) writing a `.world` and one map per room; feature demo
   `demo-metroidvania-gen` with 1,000-seed sweeps
-- **F-081 Minimaps** (Ready 2026-12-09, `specs/F-081-MINIMAPS.md`) — I-1485, I-1486; `kit-common` package `minimap`: map data from a `TileMap`
+- **F-081 Minimaps** (Implemented 2026-12-11, `specs/F-081-MINIMAPS.md`; guide 06 §8d awaits review) — I-1485, I-1486; `kit-common` package `minimap`: map data from a `TileMap`
   or `MapWorld`, room-cell style (walls, doors, icons from tags and `markers`, unseen/seen/visited) and tile style
   (`mapColor` tile property or cell kind, hidden until explored), exploration state in `SaveData`, Scene2D corner
   minimap and full-map screen (pan, zoom, markers, legend), touch and gamepad; feature demo `demo-minimap`

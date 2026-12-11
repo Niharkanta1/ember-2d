@@ -1,7 +1,7 @@
 # F-081 — Minimaps: room-cell and tile maps, exploration state, corner minimap and full map
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–6A below); waiting for the developer's review
+- Status: Implemented 2026-12-11 (I-1485, I-1486; spec written 2026-12-09 under the developer's standing approval
+  for Phase I: "go with best recommended options", decisions 1A–6A below); spec and guide 06 §8d await review
 - Phase: 6 (level generation framework, ADR-030 amendment 1, decisions 13A and 14A)
 - Module / package: `kit-common`, new package `dev.ember2d.kit.common.minimap`; new feature demo `demos/demo-minimap`
 - Depends on: F-009 (`TileMap`), F-079 (`MapWorld`, `RoomRunner`, `WorldProgress`), F-013 (`SaveData`, `SaveCodec`),
@@ -174,3 +174,25 @@ mini.setPlayer(p.x, p.y, 0f);
   `MinimapWidget`, `FullMapView`; `kit-procgen` `MinimapGrids`; tests.
 - **I-1486** Feature demo `demo-minimap`, emulator run, guide section (chapter `06-procgen.md` "Minimaps"), the
   `mapColor` convention in the tilesets guide, wiki.
+
+## Implementation notes (I-1485, I-1486, 2026-12-11)
+- `kit-common` `dev.ember2d.kit.common.minimap`: `MinimapData`, `MapIcon`, `Exploration`, `MinimapStyle`,
+  `MinimapWidget`, `FullMapView`, plus a package-private `MinimapPainter` shared by both widgets. `kit-procgen`:
+  `MinimapGrids.of(level, colours)`, `of(grid, kinds, colours)` and `defaults()`.
+- Tests: `MinimapDataTest` (5), `ExplorationTest` (6), `DrawingTest` (3: the painter into a recording batch, the
+  corner box, the full map's fit, pan, zoom limits, markers and input) in kit-common; `MinimapGridsTest` (1);
+  demo `MapDataTest` (3), `CastleWalkTest` (1), `ArchitectureTest` (6).
+- Deviations from the API sketch:
+  - The save codec is `Exploration.codec(MinimapData)`, not a constant `CODEC`: reading a save needs the map.
+  - `setPlayer(x, y)` without an angle: the player is drawn as a dot (no arrow).
+  - `MinimapStyle.plain(TextureRegion white)` takes the white region: the pixel skin's `white` is tinted with the
+    palette's text colour, so the game passes a plain white region.
+  - `FullMapView(data, exploration, style)` takes the input in `update(input, delta)`, not in the constructor; the
+    action and axis names are fields (`panAxis` "move", `zoomInAction`, `zoomOutAction`).
+  - Room cells are counted from the world's top-left corner (Tiled's layout); rooms off the grid are drawn in the
+    cells their bottom-left corner falls in. Door objects become `door` icons rather than door sides of cells.
+  - Added: `addIcons(room, map)` (icons for worlds built without maps), `addIcon`, `seeRoom(name)`,
+    `revealRadius`, `changes()`, `removeMarker`, `toggleMarker`, `drawnCells()`.
+- Demo: `demo-minimap` copies demo-map-world's asset script (crypt and vault moved onto the cell grid, `mapIcon`
+  on hall, vault, garden and the tower's chest) and adds a 128 x 128 top-down cave from the level graph
+  `levelgen/cave` with a `mapColor` tileset. Measurements are in guide 06 §8d.
