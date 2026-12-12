@@ -75,6 +75,21 @@ public final class MapEditorPanel implements Disposable {
 
         /** The tileset remembered (or guessed) for a bitmask table, or null. */
         Path autotileTileset(Path table);
+
+        /** The game's prefab ids, for an object's type (F-074). */
+        default List<String> prefabIds() {
+            return List.of();
+        }
+
+        /** The game's component schema (typed object fields, prefab sprites), or null when not built. */
+        default dev.ember2d.editor.scene.ComponentSchemaDocument componentSchema() {
+            return null;
+        }
+
+        /** A sprite region of the game by id ({@code atlas/region} or a texture), or null. */
+        default TextureRegion region(String regionId) {
+            return null;
+        }
     }
 
     private static final String LAYER_PAYLOAD = "EMBER_MAP_LAYER";
@@ -107,6 +122,9 @@ public final class MapEditorPanel implements Disposable {
     /** View › Tile Shapes (F-067). */
     private final ImBoolean showTileShapes = new ImBoolean(false);
     private final AnimationTime time = new AnimationTime();
+    /** F-074: the canvas and side panel on an object layer. */
+    private final ObjectLayerView objectView;
+    private String objectLayerShown;
     private float sideWidth = SIDE_WIDTH;
 
     // GL
@@ -127,6 +145,8 @@ public final class MapEditorPanel implements Disposable {
     private int[] lastCell;
     private int[] hoverCell;
     private boolean focused;
+    private float canvasOriginX;
+    private float canvasOriginY;
 
     // overlays
     private byte[] collision;
@@ -190,6 +210,7 @@ public final class MapEditorPanel implements Disposable {
         this.session = session;
         this.resolution = resolution;
         this.runtime = new RuntimeMap(session.document(), resolution.pixelsPerUnit());
+        this.objectView = new ObjectLayerView(session);
         resizeWidth.set(session.document().width());
         resizeHeight.set(session.document().height());
     }
@@ -264,6 +285,9 @@ public final class MapEditorPanel implements Disposable {
         String name = file().getFileName().toString();
         if (problem != null) {
             out.add("Map " + name + ": " + problem);
+        }
+        if (objectView.problem() != null) {
+            out.add("Map " + name + ": " + objectView.problem());
         }
         if (stopped != null) {
             out.add("Map " + name + ": canvas stopped: " + stopped);
@@ -385,6 +409,15 @@ public final class MapEditorPanel implements Disposable {
     }
 
     private void drawToolbar(Host host) {
+        if (session.objectLayer() != null) {
+            objectView.drawToolbar(host);
+        } else {
+            drawTileTools();
+        }
+        drawViewButtons(host);
+    }
+
+    private void drawTileTools() {
         for (MapEditorSession.Tool t : MapEditorSession.Tool.values()) {
             boolean current = session.tool() == t;
             if (current) {
@@ -417,6 +450,9 @@ public final class MapEditorPanel implements Disposable {
         }
         ImGui.setItemTooltip("Rotate the brush 90 degrees clockwise (Z)");
         ImGui.sameLine();
+    }
+
+    private void drawViewButtons(Host host) {
         ImGui.textDisabled("|");
         ImGui.sameLine();
         ImGui.checkbox("Grid", showGrid);
@@ -503,6 +539,13 @@ public final class MapEditorPanel implements Disposable {
             }
             return;
         }
+        if (session.objectLayer() != null) {
+            if (ImGui.isKeyPressed(ImGuiKey.Home, false)) {
+                homePending = true;
+            }
+            objectView.handleKeys(objectView.hoverMap());
+            return;
+        }
         ImGuiIO io = ImGui.getIO();
         boolean ctrl = io.getKeyCtrl();
         if (!ctrl) {
@@ -579,6 +622,8 @@ public final class MapEditorPanel implements Disposable {
         }
         float originX = ImGui.getCursorScreenPosX();
         float originY = ImGui.getCursorScreenPosY();
+        canvasOriginX = originX;
+        canvasOriginY = originY;
         ImGui.invisibleButton("##mapCanvasArea", width, height,
                 ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonMiddle);
         boolean hovered = ImGui.isItemHovered();
@@ -589,8 +634,18 @@ public final class MapEditorPanel implements Disposable {
         draw.pushClipRect(originX, originY, originX + width, originY + height, true);
         updateHover(originX, originY, hovered);
         drawOverlays(draw, originX, originY);
+        ObjectLayerView.Canvas objectCanvas = objectCanvas(originX, originY);
+        if (!Objects.equals(objectLayerShown, session.objectLayer())) {
+            objectLayerShown = session.objectLayer();
+            objectView.reset();
+        }
+        objectView.drawOverlays(draw, objectCanvas, host);
         draw.popClipRect();
-        handleCanvasInput(originX, originY, hovered, active);
+        if (session.objectLayer() != null) {
+            handleObjectInput(objectCanvas, hovered, active);
+        } else {
+            handleCanvasInput(originX, originY, hovered, active);
+        }
         drawStatusLine();
     }
 
@@ -889,7 +944,7 @@ public final class MapEditorPanel implements Disposable {
     }
 
     private void drawToolPreview(ImDrawList draw, float originX, float originY, float[] s) {
-        if (hoverCell == null) {
+        if (hoverCell == null || session.objectLayer() != null) {
             return;
         }
         int[][] brush = session.brush();
@@ -1025,6 +1080,45 @@ public final class MapEditorPanel implements Disposable {
         }
     }
 
+    /** Map pixels (y down, as Tiled stores objects) of a layer to and from screen positions. */
+    private ObjectLayerView.Canvas objectCanvas(float originX, float originY) {
+        float ppu = resolution.pixelsPerUnit();
+        float mapHeightPx = session.document().height() * (float) session.document().tileHeight();
+        return new ObjectLayerView.Canvas() {
+            @Override
+            public float[] screen(String layer, float px, float py) {
+                float[] s = shiftOf(layer);
+                Vector2 v = camera.worldToScreen(s[0] + px / ppu, s[1] + (mapHeightPx - py) / ppu);
+                return new float[] {originX + v.x, originY + v.y};
+            }
+
+            @Override
+            public float[] map(String layer, float sx, float sy) {
+                float[] s = shiftOf(layer);
+                Vector2 w = camera.screenToWorld(sx - originX, sy - originY);
+                return new float[] {(w.x - s[0]) * ppu, mapHeightPx - (w.y - s[1]) * ppu};
+            }
+
+            @Override
+            public float zoom() {
+                return 1f / (camera.unitsPerPixel() * ppu);
+            }
+        };
+    }
+
+    private void handleObjectInput(ObjectLayerView.Canvas canvas, boolean hovered, boolean active) {
+        ImGuiIO io = ImGui.getIO();
+        boolean space = ImGui.isKeyDown(ImGuiKey.Space);
+        if (hovered && io.getMouseWheel() != 0f) {
+            camera.zoomAt(io.getMouseWheel(), io.getMousePosX() - canvasOriginX, io.getMousePosY() - canvasOriginY);
+        }
+        if (active && (ImGui.isMouseDown(2) || (space && ImGui.isMouseDown(0)))) {
+            camera.pan(io.getMouseDeltaX(), io.getMouseDeltaY());
+            return;
+        }
+        objectView.handleInput(canvas, hovered, hovered && ImGui.isMouseClicked(0), space);
+    }
+
     private void paintAt(int[] cell) {
         if (session.tool() == MapEditorSession.Tool.TERRAIN) {
             session.terrainAt(cell[0], cell[1], !ImGui.getIO().getKeyShift());
@@ -1038,6 +1132,15 @@ public final class MapEditorPanel implements Disposable {
     private void drawStatusLine() {
         StringBuilder sb = new StringBuilder();
         sb.append(session.layerPath() == null ? "(no layer)" : session.layerPath());
+        if (session.objectLayer() != null) {
+            String blocked = session.objectEditBlocked();
+            if (blocked != null) {
+                sb.append(" [").append(blocked).append(']');
+            }
+            sb.append(objectView.status());
+            ImGui.textDisabled(sb.toString());
+            return;
+        }
         String blocked = session.paintBlocked();
         if (blocked != null) {
             sb.append(" [").append(blocked).append(']');
@@ -1071,7 +1174,11 @@ public final class MapEditorPanel implements Disposable {
         if (ImGui.collapsingHeader("Layers", ImGuiTreeNodeFlags.DefaultOpen)) {
             drawLayers(host);
         }
-        if (ImGui.collapsingHeader("Tileset", ImGuiTreeNodeFlags.DefaultOpen)) {
+        if (session.objectLayer() != null) {
+            if (ImGui.collapsingHeader("Objects", ImGuiTreeNodeFlags.DefaultOpen)) {
+                objectView.drawSide(host);
+            }
+        } else if (ImGui.collapsingHeader("Tileset", ImGuiTreeNodeFlags.DefaultOpen)) {
             drawPalette();
         }
         if (ImGui.collapsingHeader("Draw Order")) {
@@ -1134,9 +1241,12 @@ public final class MapEditorPanel implements Disposable {
             if (ImGui.checkbox("##lock", lockedNow)) {
                 session.setLocked(info.path(), !lockedNow);
             }
-            ImGui.setItemTooltip("Lock against painting");
+            ImGui.setItemTooltip("Lock against painting and object edits");
             ImGui.tableSetColumnIndex(2);
-            String label = "  ".repeat(info.depth()) + info.name() + kindTag(info) + (info.visible() ? "" : " (hidden)");
+            String label = "  ".repeat(info.depth()) + info.name() + kindTag(info)
+                    + (info.kind() == MapDocument.LayerKind.OBJECTS && session.objectOps().spawnOff(info.path())
+                            ? " (not spawned)" : "")
+                    + (info.visible() ? "" : " (hidden)");
             if (ImGui.selectable(label, info.path().equals(session.layerPath()))) {
                 session.layerPath(info.path());
             }
@@ -1162,7 +1272,7 @@ public final class MapEditorPanel implements Disposable {
     private static String kindTag(MapDocument.LayerInfo info) {
         return switch (info.kind()) {
             case TILES -> "";
-            case OBJECTS -> "  [objects]";
+            case OBJECTS -> "  [objects]";   // "not spawned" is added by the row
             case IMAGE -> "  [image]";
             case GROUP -> "  [group]";
         };
@@ -1213,6 +1323,11 @@ public final class MapEditorPanel implements Disposable {
             addLayer(parent, "Tile Layer", MapDocument.LayerKind.TILES);
         }
         ImGui.setItemTooltip("Add an empty tile layer in front of the selected one (or inside the selected group)");
+        ImGui.sameLine();
+        if (ImGui.smallButton("+ Objects")) {
+            addLayer(parent, "Object Layer", MapDocument.LayerKind.OBJECTS);
+        }
+        ImGui.setItemTooltip("Add an empty object layer (F-074)");
         ImGui.sameLine();
         if (ImGui.smallButton("+ Group")) {
             addLayer(parent, "Group", MapDocument.LayerKind.GROUP);
@@ -1313,6 +1428,13 @@ public final class MapEditorPanel implements Disposable {
             });
         }
         boolean drawable = info.kind() != MapDocument.LayerKind.OBJECTS;
+        if (!drawable) {
+            boolean spawn = !session.objectOps().spawnOff(info.path());
+            if (ImGui.checkbox("Spawn objects", spawn)) {
+                run(() -> session.record(session.objectOps().setSpawnOff(info.path(), spawn)));
+            }
+            ImGui.setItemTooltip("Off writes spawn = false: MapSpawner skips the layer (markers, rooms, notes)");
+        }
         if (drawable) {
             drawRenderLayer(info, host);
             ImGui.inputFloat2("Parallax", parallaxInput, "%.3g");

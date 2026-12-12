@@ -206,10 +206,13 @@ final class LayerOps {
         MapDocument.setAttr(node, key, value, type);
     }
 
-    /** Adds a tile layer (empty, the map's size, in the map's first tile layer encoding) or a group. */
+    /**
+     * Adds a tile layer (empty, the map's size, in the map's first tile layer encoding), an object layer (F-074) or a
+     * group.
+     */
     MapDocument.Change add(String parentPath, int index, String name, LayerKind kind) {
-        if (kind != LayerKind.TILES && kind != LayerKind.GROUP) {
-            throw new IllegalArgumentException("Only tile layers and groups can be added");
+        if (kind == LayerKind.IMAGE) {
+            throw new IllegalArgumentException("Only tile layers, object layers and groups can be added");
         }
         Object parent = parent(parentPath);
         return doc.edit("Add layer " + name, () -> attach(parent, create(name, kind), index));
@@ -228,7 +231,8 @@ final class LayerOps {
             break;
         }
         if (!doc.json()) {
-            XmlTree.Element e = new XmlTree.Element(kind == LayerKind.TILES ? "layer" : "group");
+            XmlTree.Element e = new XmlTree.Element(kind == LayerKind.TILES ? "layer"
+                    : kind == LayerKind.OBJECTS ? "objectgroup" : "group");
             e.created = true;
             e.attr("id", Integer.toString(id));
             e.attr("name", name);
@@ -261,13 +265,20 @@ final class LayerOps {
             }
             n.put("height", JsonTree.Node.number(h));
         }
+        if (kind == LayerKind.OBJECTS) {
+            n.put("draworder", JsonTree.Node.string("topdown"));
+        }
         n.put("id", JsonTree.Node.number(id));
         if (kind == LayerKind.GROUP) {
             n.put("layers", JsonTree.Node.array());
         }
         n.put("name", JsonTree.Node.string(name));
+        if (kind == LayerKind.OBJECTS) {
+            n.put("objects", JsonTree.Node.array());
+        }
         n.put("opacity", JsonTree.Node.number(1));
-        n.put("type", JsonTree.Node.string(kind == LayerKind.TILES ? "tilelayer" : "group"));
+        n.put("type", JsonTree.Node.string(kind == LayerKind.TILES ? "tilelayer"
+                : kind == LayerKind.OBJECTS ? "objectgroup" : "group"));
         n.put("visible", JsonTree.Node.bool(true));
         if (kind == LayerKind.TILES) {
             n.put("width", JsonTree.Node.number(w));

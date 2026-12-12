@@ -2722,6 +2722,21 @@ public final class EditorApplication implements ApplicationListener {
             }
 
             @Override
+            public List<String> prefabIds() {
+                return mapPrefabIds(game);
+            }
+
+            @Override
+            public ComponentSchemaDocument componentSchema() {
+                return mapComponentSchema(game);
+            }
+
+            @Override
+            public com.badlogic.gdx.graphics.g2d.TextureRegion region(String regionId) {
+                return mapRegion(game, regionId);
+            }
+
+            @Override
             public void tiledPathChanged(String path) {
                 if (workspaceProblem != null) {
                     workspaceState = workspaceState.withTiledPath(path);   // kept for this session only
@@ -2737,6 +2752,90 @@ public final class EditorApplication implements ApplicationListener {
                 }
             }
         };
+    }
+
+    // ---- F-074: map objects ----
+
+    private record CachedIds(long at, List<String> ids) {
+    }
+
+    private record CachedSchema(java.nio.file.attribute.FileTime modified, ComponentSchemaDocument schema) {
+    }
+
+    private final Map<Path, CachedIds> mapPrefabIds = new java.util.HashMap<>();
+    private final Map<Path, CachedSchema> mapSchemas = new java.util.HashMap<>();
+    private final Map<String, java.util.Optional<com.badlogic.gdx.graphics.g2d.TextureRegion>> mapRegions =
+            new java.util.HashMap<>();
+
+    /** The game's prefab ids, read again at most every two seconds. */
+    private List<String> mapPrefabIds(ProjectInspector.GameProject game) {
+        Path root = game.root().toAbsolutePath().normalize();
+        CachedIds cached = mapPrefabIds.get(root);
+        long now = System.currentTimeMillis();
+        if (cached == null || now - cached.at() > 2000L) {
+            List<String> ids;
+            try {
+                ids = new PrefabStore(GameManifest.assetsDirFor(game),
+                        GeneratedGameProjectManager.RecycleBin.desktop()).ids();
+            } catch (IOException e) {
+                ids = List.of();
+            }
+            cached = new CachedIds(now, List.copyOf(ids));
+            mapPrefabIds.put(root, cached);
+        }
+        return cached.ids();
+    }
+
+    /** The game's component schema file, read again when it changes; null when it was never built. */
+    private ComponentSchemaDocument mapComponentSchema(ProjectInspector.GameProject game) {
+        if (selectedEcsGame != null && selectedEcsGame.root().equals(game.root()) && componentSchema != null) {
+            return componentSchema;
+        }
+        Path file = ComponentSchemaDocument.fileFor(game);
+        try {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                return null;
+            }
+            java.nio.file.attribute.FileTime modified = Files.getLastModifiedTime(file);
+            CachedSchema cached = mapSchemas.get(file);
+            if (cached == null || !cached.modified().equals(modified)) {
+                cached = new CachedSchema(modified, ComponentSchemaDocument.read(file));
+                mapSchemas.put(file, cached);
+            }
+            return cached.schema();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** A region of the game's textures or atlases ({@code atlas/region}) for prefab sprites on the map canvas. */
+    private com.badlogic.gdx.graphics.g2d.TextureRegion mapRegion(ProjectInspector.GameProject game, String id) {
+        AnimationAssets assets = animationAssetsFor(game);
+        if (assets == null) {
+            return null;
+        }
+        // the generation changes when the assets are reloaded (and their textures disposed)
+        String key = game.root().toAbsolutePath().normalize() + "|" + assets.generation() + "|" + id;
+        java.util.Optional<com.badlogic.gdx.graphics.g2d.TextureRegion> cached = mapRegions.get(key);
+        if (cached != null) {
+            return cached.orElse(null);
+        }
+        com.badlogic.gdx.graphics.g2d.TextureRegion region = null;
+        {
+            try {
+                int slash = id.indexOf('/');
+                if (slash < 0) {
+                    region = assets.region(id);
+                } else {
+                    region = assets.get(id.substring(0, slash), com.badlogic.gdx.graphics.g2d.TextureAtlas.class)
+                            .findRegion(id.substring(slash + 1));
+                }
+            } catch (RuntimeException e) {
+                region = null;   // not drawn; the scene and prefab checks report broken sprites
+            }
+        }
+        mapRegions.put(key, java.util.Optional.ofNullable(region));
+        return region;
     }
 
     // ---- F-058: Animation tabs ----

@@ -36,6 +36,26 @@ final class MapEditorSession {
         }
     }
 
+    /** The tools on an object layer (F-074). */
+    enum ObjectTool {
+        SELECT("Select", "S", imgui.flag.ImGuiKey.S),
+        POINT("Point", "P", imgui.flag.ImGuiKey.P),
+        RECTANGLE("Rectangle", "R", imgui.flag.ImGuiKey.R);
+
+        final String label;
+        final String key;
+        final int imguiKey;
+
+        ObjectTool(String label, String key, int imguiKey) {
+            this.label = label;
+            this.key = key;
+            this.imguiKey = imguiKey;
+        }
+    }
+
+    /** Objects copied in any open map; pasted into another map with new ids (F-074). */
+    private static List<MapObjectData> objectClipboard = List.of();
+
     /** A rectangle of cells, corners included, in any order. */
     record Area(int x0, int y0, int x1, int y1) {
         int left() {
@@ -81,6 +101,11 @@ final class MapEditorSession {
     private int stroke;
     private boolean strokeOpen;
     private TerrainBrush terrainBrush;
+    private final ObjectLayerOps objectOps;
+    private ObjectTool objectTool = ObjectTool.SELECT;
+    /** The type (prefab id) the Point and Rectangle tools give new objects; empty for none. */
+    private String newObjectType = "";
+    private final Set<Integer> selectedObjects = new java.util.LinkedHashSet<>();
 
     private MapEditorSession(MapDocument doc, List<String> readOnlyReasons, String saveBlockedReason) {
         this.doc = doc;
@@ -88,6 +113,7 @@ final class MapEditorSession {
         this.saveBlockedReason = saveBlockedReason;
         this.layerOps = new LayerOps(doc);
         this.mapOps = new MapOps(doc);
+        this.objectOps = new ObjectLayerOps(doc);
         List<MapDocument.TileLayerRef> tiles = doc.tileLayers();
         this.layerPath = tiles.isEmpty() ? null : tiles.get(0).path();
     }
@@ -472,6 +498,267 @@ final class MapEditorSession {
         brush = clipboard;
         tool = Tool.BRUSH;
         return true;
+    }
+
+    // ------------------------------------------------------------------ objects (F-074)
+
+    ObjectLayerOps objectOps() {
+        return objectOps;
+    }
+
+    ObjectTool objectTool() {
+        return objectTool;
+    }
+
+    void objectTool(ObjectTool t) {
+        objectTool = t;
+    }
+
+    String newObjectType() {
+        return newObjectType;
+    }
+
+    void newObjectType(String type) {
+        newObjectType = type == null ? "" : type;
+    }
+
+    /** The current layer when it is an object layer, else null. */
+    String objectLayer() {
+        if (layerPath == null) {
+            return null;
+        }
+        Object l = doc.layer(layerPath);
+        return l != null && doc.kind(l) == MapDocument.LayerKind.OBJECTS ? layerPath : null;
+    }
+
+    /** Why the current object layer cannot be edited, or null when it can. */
+    String objectEditBlocked() {
+        if (readOnly()) {
+            return "read-only";
+        }
+        if (objectLayer() == null) {
+            return layerPath == null ? "no layer selected" : "not an object layer";
+        }
+        if (locked(layerPath)) {
+            return "layer locked";
+        }
+        if (hidden(layerPath)) {
+            return "layer hidden";
+        }
+        return null;
+    }
+
+    /** The objects of the current object layer (empty when it is not one). */
+    List<MapObjectData> objects() {
+        String layer = objectLayer();
+        return layer == null ? List.of() : objectOps.objects(layer);
+    }
+
+    /** The selected objects that still exist on the current layer, in layer order. */
+    List<MapObjectData> selectedObjects() {
+        List<MapObjectData> out = new ArrayList<>();
+        for (MapObjectData o : objects()) {
+            if (selectedObjects.contains(o.id())) {
+                out.add(o);
+            }
+        }
+        return out;
+    }
+
+    List<Integer> selectedIds() {
+        return selectedObjects().stream().map(MapObjectData::id).toList();
+    }
+
+    void selectObjects(java.util.Collection<Integer> ids, boolean add) {
+        if (!add) {
+            selectedObjects.clear();
+        }
+        selectedObjects.addAll(ids);
+    }
+
+    void clearObjectSelection() {
+        selectedObjects.clear();
+    }
+
+    /** The top-most object of the current layer at a map pixel (points within {@code radius} pixels), or null. */
+    MapObjectData objectAt(float px, float py, float radius) {
+        List<MapObjectData> all = objects();
+        for (int i = all.size() - 1; i >= 0; i--) {
+            if (all.get(i).contains(px, py, radius)) {
+                return all.get(i);
+            }
+        }
+        return null;
+    }
+
+    /** Selects the top-most object at a map pixel; Shift adds to (or removes from) the selection. */
+    MapObjectData clickObject(float px, float py, float radius, boolean add) {
+        MapObjectData hit = objectAt(px, py, radius);
+        if (hit == null) {
+            if (!add) {
+                selectedObjects.clear();
+            }
+            return null;
+        }
+        if (add && selectedObjects.contains(hit.id())) {
+            selectedObjects.remove(hit.id());
+        } else {
+            selectObjects(List.of(hit.id()), add);
+        }
+        return hit;
+    }
+
+    /** Selects the objects inside a box of map pixels. */
+    void boxSelect(float x0, float y0, float x1, float y1, boolean add) {
+        List<Integer> ids = new ArrayList<>();
+        for (MapObjectData o : objects()) {
+            if (o.inside(x0, y0, x1, y1)) {
+                ids.add(o.id());
+            }
+        }
+        selectObjects(ids, add);
+    }
+
+    private boolean objectEdit(java.util.function.Supplier<MapDocument.Change> edit) {
+        if (objectEditBlocked() != null) {
+            return false;
+        }
+        history.record(edit.get(), null);
+        return true;
+    }
+
+    /** Places a point (Point tool) with the new object type; it becomes the selection. */
+    boolean placePoint(float px, float py) {
+        if (objectEditBlocked() != null) {
+            return false;
+        }
+        ObjectLayerOps.Added a = objectOps.add(objectLayer(), "", newObjectType, px, py, 0f, 0f, true);
+        history.record(a.change(), null);
+        selectObjects(a.ids(), false);
+        return true;
+    }
+
+    /** Places a rectangle between two map pixels (Rectangle tool); empty drags make nothing. */
+    boolean placeRectangle(float x0, float y0, float x1, float y1) {
+        float w = Math.abs(x1 - x0);
+        float h = Math.abs(y1 - y0);
+        if (objectEditBlocked() != null || w <= 0f || h <= 0f) {
+            return false;
+        }
+        ObjectLayerOps.Added a = objectOps.add(objectLayer(), "", newObjectType, Math.min(x0, x1), Math.min(y0, y1),
+                w, h, false);
+        history.record(a.change(), null);
+        selectObjects(a.ids(), false);
+        return true;
+    }
+
+    /** Moves the selected points and rectangles by a pixel offset (one undo step). */
+    boolean moveSelectedObjects(float dx, float dy) {
+        List<Integer> ids = editableSelection();
+        if (ids.isEmpty() || dx == 0f && dy == 0f) {
+            return false;
+        }
+        return objectEdit(() -> objectOps.move(ids, dx, dy));
+    }
+
+    boolean setObjectBounds(int id, float x, float y, float w, float h) {
+        return objectEdit(() -> objectOps.setBounds(id, x, y, w, h));
+    }
+
+    boolean deleteSelectedObjects() {
+        List<Integer> ids = selectedIds();
+        if (ids.isEmpty()) {
+            return false;
+        }
+        boolean done = objectEdit(() -> objectOps.delete(ids));
+        if (done) {
+            selectedObjects.clear();
+        }
+        return done;
+    }
+
+    /** Ctrl+D: copies of the selection one tile to the right and down; the copies become the selection. */
+    boolean duplicateSelectedObjects() {
+        List<Integer> ids = editableSelection();
+        if (ids.isEmpty() || objectEditBlocked() != null) {
+            return false;
+        }
+        ObjectLayerOps.Added a = objectOps.duplicate(ids, doc.tileWidth(), doc.tileHeight());
+        history.record(a.change(), null);
+        selectObjects(a.ids(), false);
+        return true;
+    }
+
+    /** Copies the selected points and rectangles (for this map or another). */
+    boolean copyObjects() {
+        List<MapObjectData> sel = selectedObjects().stream().filter(MapObjectData::editable).toList();
+        if (sel.isEmpty()) {
+            return false;
+        }
+        objectClipboard = List.copyOf(sel);
+        return true;
+    }
+
+    boolean cutObjects() {
+        return objectEditBlocked() == null && copyObjects() && deleteSelectedObjects();
+    }
+
+    /**
+     * Pastes copied objects into the current object layer, the group's top-left corner at a map pixel (or one tile
+     * further when {@code at} is null); the pasted objects become the selection.
+     */
+    boolean pasteObjects(float[] at) {
+        if (objectClipboard.isEmpty() || objectEditBlocked() != null) {
+            return false;
+        }
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        for (MapObjectData o : objectClipboard) {
+            minX = Math.min(minX, o.x());
+            minY = Math.min(minY, o.y());
+        }
+        float dx = at == null ? doc.tileWidth() : at[0] - minX;
+        float dy = at == null ? doc.tileHeight() : at[1] - minY;
+        ObjectLayerOps.Added a = objectOps.paste(objectLayer(), objectClipboard, dx, dy);
+        history.record(a.change(), null);
+        selectObjects(a.ids(), false);
+        return true;
+    }
+
+    static boolean hasObjectClipboard() {
+        return !objectClipboard.isEmpty();
+    }
+
+    static void clearObjectClipboard() {
+        objectClipboard = List.of();
+    }
+
+    boolean setObjectName(int id, String name) {
+        return objectEdit(() -> objectOps.setName(id, name));
+    }
+
+    boolean setObjectType(int id, String type) {
+        return objectEdit(() -> objectOps.setType(id, type));
+    }
+
+    /** Sets (or with value null removes) a typed custom property; bad values throw before anything changes. */
+    boolean setObjectProperty(int id, String name, String type, String value) {
+        return objectEdit(() -> objectOps.setProperty(id, name, type, value));
+    }
+
+    private List<Integer> editableSelection() {
+        return selectedObjects().stream().filter(MapObjectData::editable).map(MapObjectData::id).toList();
+    }
+
+    /**
+     * Snaps a map pixel to the tile grid, or to half tiles with {@code half}; {@code free} (Ctrl) leaves it as it is.
+     */
+    static float snap(float value, float cell, boolean half, boolean free) {
+        if (free || cell <= 0f) {
+            return value;
+        }
+        float step = half ? cell / 2f : cell;
+        return Math.round(value / step) * step;
     }
 
     // ------------------------------------------------------------------ other edits, history, save

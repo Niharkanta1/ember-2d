@@ -400,8 +400,8 @@ they do in the game, as in the Scene View.
   - Drag a layer onto another layer to put it just in front of that layer.
   - Drag a layer onto a group to put it in the group.
   - The arrow buttons move a layer up or down; **Out** moves it out of its group.
-- **Adding and removing.** **+ Tiles**, **+ Group**, **Duplicate** and **Remove** work on the selected
-  layer.
+- **Adding and removing.** **+ Tiles**, **+ Objects**, **+ Group**, **Duplicate** and **Remove** work
+  on the selected layer.
 - **Settings of the selected layer:**
   - **Name.**
   - **Render layer.** This is the `renderLayer` property: the layer is drawn just before the sprites
@@ -411,6 +411,63 @@ they do in the game, as in the Scene View.
   - **Offset, opacity and tint.**
 
   Values equal to Tiled's defaults are removed from the file, as Tiled does.
+- **Spawn objects** (object layers only). Turning it off writes `spawn = false`: `MapSpawner` then
+  skips the layer. Use it for markers, room connectors and notes. The list shows such a layer as
+  *(not spawned)*.
+
+### Map objects
+Select an object layer in the Layers panel and the Map tab edits its objects. The toolbar shows the
+object tools, and an **Objects** section replaces the tileset palette.
+
+- **What you see.** Every visible object layer is drawn: rectangles as outlines, points as small
+  circles, each with its name and type. When the game's component schema is built, an object whose
+  type is a prefab with a `Sprite.regionId` also shows that sprite, at the spawn position (the
+  middle of a rectangle's bottom edge, or the point). Objects on the other layers are drawn faint.
+- **Tools.**
+  - **Select** (`S`): click an object, drag a box, or Shift+click to add or remove. Drag selected
+    objects to move them. Drag a handle of one selected rectangle to resize it.
+  - **Point** (`P`): click to place a point.
+  - **Rectangle** (`R`): drag to draw a rectangle.
+
+  New objects get the type chosen in **New objects** on the toolbar (a prefab, or none).
+- **Snapping.** Moving, resizing and drawing snap to the tile grid; points snap to half tiles. Hold
+  `Ctrl` for whole pixels.
+- **Keys.** The arrows move the selection one tile (`Ctrl`: one pixel). `Delete` deletes it,
+  `Ctrl+D` duplicates it one tile down and right, `Esc` clears it.
+- **Copy and paste.** `Ctrl+C`, `Ctrl+X` and `Ctrl+V` work between maps, TMX and TMJ alike.
+  `Ctrl+V` pastes at the mouse. **Paste** in the Objects section pastes one tile down and right.
+  Pasted objects get new ids.
+- **The object list.** It shows the current layer's objects, top first. Click a row to select the
+  object; Shift+click adds it.
+- **The inspector** (one object selected):
+  - **Name**.
+  - **Type.** The prefab `MapSpawner` creates for the object, picked from the game's prefabs or
+    typed. An object without a type is not spawned.
+  - **Position and size** in pixels, with the same values in tiles below.
+  - **Prefab fields.** These are the fields of the prefab's components, typed by the component
+    schema and written as `Component.field` properties with Tiled's types:
+
+    | Field | Tiled type | Edited with |
+    | --- | --- | --- |
+    | `int`, `long` | `int` | a text field |
+    | `float`, `double` | `float` | a text field |
+    | `boolean` | `bool` | a checkbox |
+    | `String` | `string` | a text field |
+    | an enum | `string` | a list of its values |
+    | `Color` | `color` | `#RRGGBB` or `#AARRGGBB` |
+    | `EntityRef`, `Vector2`, `Rectangle`, `float[]` | `object` | **Pick**, then click the object on the canvas |
+
+    An empty field shows the prefab's value as a hint. **x** removes the override, so the prefab's
+    value applies again. A value the field cannot take is refused with the reason. Fields that Tiled
+    cannot set say so.
+  - **Custom properties.** All the object's other properties, including the gating properties
+    `requires`, `grants` and `consumes`. Add, edit or remove them here.
+- **What stays in Tiled.** Ellipses, polygons, polylines, text, tile objects and template instances
+  are shown and saved exactly as they are; they can be deleted, but not edited. Class properties are
+  kept as they are; edit them in Tiled.
+- **Ids.** Objects keep their ids. New objects take `nextobjectid`, so object references stay valid.
+
+Every change is one undo step. A built-in demo map can be edited, but it is never saved.
 
 ### Draw Order
 The **Draw Order** section lists the order the game draws in: each render layer, the map layers
@@ -459,8 +516,8 @@ order instead.
   discard or cancel.
 - **Open in Tiled.** This starts `tiled` from your `PATH`. If Tiled is not found, type its path in
   the Map tab. The editor remembers it in `~/.ember2d/editor/workspace.json`.
-- **Not in the editor.** Placing and editing Tiled objects, Wang sets and infinite maps stay in
-  Tiled.
+- **Not in the editor.** Object shapes other than points and rectangles, class properties, Wang sets
+  and infinite maps stay in Tiled.
 
 ## 10. Autotile tables and terrain
 An autotile table (`tiles/<id>.autotile.json`, used by the procgen `autotile` step of
@@ -1535,6 +1592,8 @@ editor) does not open: Problems shows why, and the file is left untouched.
 | `X`, `Y`, `Z` | Map tab: flip the brush horizontally, vertically; rotate it |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V`, `Delete` | Map tab: copy, cut, paste, delete the selection |
 | `Alt`+click | Map tab: pick the tile under the cursor |
+| `S` `P` `R` | Map tab on an object layer: select, point, rectangle |
+| Arrows, `Ctrl+D`, `Delete`, `Esc` | Map tab on an object layer: move one tile (`Ctrl`: one pixel), duplicate, delete, clear the selection |
 | `R` `P` `E` `V`, `Enter`, `Esc`, `Delete` | Map tab in Tile Shapes mode: rectangle, polygon, ellipse, select/move; close a polygon; drop it; delete the shape |
 | `Ctrl` while dragging | Scene View: snap to the grid |
 | `F5` | Play |
