@@ -163,6 +163,17 @@ public final class GradleTaskRunner implements AutoCloseable {
         return List.copyOf(arguments);
     }
 
+    /**
+     * Compiles the game's core project and writes its runtime classpath (F-075: the Level Graph preview loads the
+     * game's own steps), with the init script {@code dev.ember2d.editor.levelgen.GameSteps#initScript} wrote.
+     */
+    public synchronized void levelgenClasspath(ProjectInspector.Inspection project, ProjectInspector.GameProject game,
+            Path initScript, String task) throws IOException {
+        manifestArguments(project, game);   // same project and game checks
+        start(project.root(), List.of("--init-script", initScript.toAbsolutePath().normalize().toString(),
+                game.gradlePath() + ":core:" + task));
+    }
+
     /** Runs {@code :demos:<game>:core:tiledTypes} (F-054, Tasks menu); only for games that have the task. */
     public synchronized void updateTiledTypes(ProjectInspector.Inspection project, ProjectInspector.GameProject game)
             throws IOException {

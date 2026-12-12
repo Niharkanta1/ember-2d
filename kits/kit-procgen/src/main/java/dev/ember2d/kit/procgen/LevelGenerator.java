@@ -133,11 +133,18 @@ public final class LevelGenerator {
     /**
      * Starts a generation from a pipeline or graph ID that runs a little at a time ({@link GenerationJob#work}), for
      * loading screens.
+     * In a dev run started by the editor's "Play this seed", the first generation of the requested ID uses the
+     * editor's seed and values ({@link DevLevel}).
      *
      * @throws ProcgenDataException for invalid data or, for a graph, a parameter value of the wrong type or range
      */
     public GenerationJob generateAsync(String pipelineId, long seed, GenParams params) {
         checkReload();
+        DevLevel dev = DevLevel.take(pipelineId);   // the editor's Play this seed (F-075), once
+        if (dev != null) {
+            seed = dev.seed();
+            params = dev.params(params);
+        }
         if (isGraph(pipelineId)) {
             return new GenerationJob(this, graph(pipelineId), seed, params, GraphRun.defaults());
         }

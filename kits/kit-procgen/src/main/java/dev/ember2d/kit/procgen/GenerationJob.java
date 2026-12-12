@@ -202,6 +202,14 @@ public final class GenerationJob {
         return failedNode;
     }
 
+    /**
+     * The graph node the next {@link #work} runs: after a step threw an exception (not a failed check), the node that
+     * threw (F-075: the editor marks it). Null when done and for pipelines.
+     */
+    public String currentNode() {
+        return graph == null || done() ? null : graph.nextId();
+    }
+
     /** The reason the last failed attempt gave, or null when none failed. */
     public String lastReason() {
         return lastReason;

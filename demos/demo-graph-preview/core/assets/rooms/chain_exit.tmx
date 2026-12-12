@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="10" height="8" tilewidth="16" tileheight="16" infinite="0" nextlayerid="9" nextobjectid="99">
+ <properties>
+  <property name="empty" value="floor"/>
+  <property name="tags" value="exit"/>
+ </properties>
+ <tileset firstgid="1" source="../maps/terrain.tsx"/>
+ <layer id="1" name="terrain" width="10" height="8">
+  <data encoding="csv">
+30,30,30,30,30,30,30,30,30,30,
+30,0,0,0,0,0,0,0,0,30,
+30,0,0,0,0,0,30,0,0,0,
+30,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,30,30,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+30,30,30,30,30,30,30,30,30,30
+</data>
+ </layer>
+ <layer id="2" name="chance" width="10" height="8">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="3" name="connectors">
+  <object id="1" x="0" y="64" width="16" height="48"><properties><property name="side" value="left"/></properties></object>
+  <object id="2" x="144" y="64" width="16" height="48"><properties><property name="side" value="right"/></properties></object>
+ </objectgroup>
+</map>

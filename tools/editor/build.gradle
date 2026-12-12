@@ -37,4 +37,9 @@ tasks.named('test', Test) {
     def classpathFile = rootProject.file('ember-devtools/build/link-test-game/classpath.txt')
     inputs.file(classpathFile).withPropertyName('linkTestGameClasspath')
     systemProperty 'ember.linkTestGameClasspathFile', classpathFile.absolutePath
+    // F-075 GraphPreviewTest: demo-graph-preview's classpath, to load its StepSetup as the Level Graph preview does.
+    dependsOn ':demos:demo-graph-preview:core:previewClasspath'
+    def previewClasspath = rootProject.file('demos/demo-graph-preview/core/build/graph-preview/classpath.txt')
+    inputs.file(previewClasspath).withPropertyName('graphPreviewClasspath')
+    systemProperty 'ember.graphPreviewClasspathFile', previewClasspath.absolutePath
 }

@@ -8,7 +8,6 @@ import dev.ember2d.editor.io.JsonLayout;
 import dev.ember2d.editor.io.JsonTree;
 import dev.ember2d.editor.map.MapFiles;
 import dev.ember2d.kit.procgen.ProcgenDataException;
-import dev.ember2d.kit.procgen.ProcgenKit;
 import dev.ember2d.kit.procgen.StepRegistry;
 import dev.ember2d.kit.procgen.graph.LevelGraph;
 import dev.ember2d.kit.procgen.graph.PipelineGraphs;
@@ -308,8 +307,15 @@ public final class GraphDocument {
      * that is not built in (a game's own step), a step that accepts any parameters.
      */
     public StepRegistry registry() {
-        StepRegistry r = new StepRegistry();
-        ProcgenKit.register(r);
+        return registry(GameSteps.builtIn());
+    }
+
+    /**
+     * The game's registry ({@link GameSteps#registry()}) plus no-op placeholders for the node types it does not
+     * register, so the rest of the graph is still checked (F-075).
+     */
+    public StepRegistry registry(GameSteps game) {
+        StepRegistry r = game.registry();
         for (Node n : nodes()) {
             if (n.type() != null && !r.has(n.type())) {
                 r.step(n.type(), () -> c -> { });
@@ -320,8 +326,12 @@ public final class GraphDocument {
 
     /** The node types the file uses that are not built in (a game's own steps, unchecked in the editor). */
     public Set<String> gameTypes() {
-        StepRegistry r = new StepRegistry();
-        ProcgenKit.register(r);
+        return unknownTypes(GameSteps.builtIn());
+    }
+
+    /** The node types the file uses that neither the built-in steps nor the game's setups register. */
+    public Set<String> unknownTypes(GameSteps game) {
+        StepRegistry r = game.registry();
         Set<String> out = new TreeSet<>();
         for (Node n : nodes()) {
             if (n.type() != null && !r.has(n.type())) {

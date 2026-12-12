@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "rooms": [
+  {
+   "map": "room.chain_start"
+  },
+  {
+   "map": "room.chain_exit"
+  },
+  {
+   "map": "room.slot_lr",
+   "weight": 3
+  },
+  {
+   "map": "room.slot_lru",
+   "weight": 2
+  }
+ ]
+}

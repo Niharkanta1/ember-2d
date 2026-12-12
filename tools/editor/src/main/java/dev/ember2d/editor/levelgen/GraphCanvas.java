@@ -249,7 +249,7 @@ final class GraphCanvas {
             }
             hits.put(n.id(), b);
             StepInfo info = steps.info(n.type());
-            boolean known = steps.has(n.type());
+            boolean known = n.type() != null && steps.info(n.type()) != null;   // undescribed: a game step
             float alpha = n.enabled() ? 1f : 0.45f;
             float sx = view.screenX(x0, b.x());
             float sy = view.screenY(y0, b.y());

@@ -5,7 +5,9 @@
  * ({@link dev.ember2d.editor.levelgen.RoomSetPreview}); the Level Graph tab (F-075,
  * {@link dev.ember2d.editor.levelgen.LevelGraphPanel}) for {@code *.graph.json}: its lossless document with undo
  * ({@link dev.ember2d.editor.levelgen.GraphDocument}), the node canvas drawn by the editor, node forms from
- * kit-procgen's {@code StepInfo}, templates and Open Pipeline as Graph. Uses {@code io}, {@code map} (atomic file
- * writes), {@code project} and {@code ui}.
+ * kit-procgen's {@code StepInfo}, templates and Open Pipeline as Graph, and its live preview
+ * ({@link dev.ember2d.editor.levelgen.GraphPreview}) with the game's own steps
+ * ({@link dev.ember2d.editor.levelgen.GameSteps}) and Play this seed ({@link dev.ember2d.editor.levelgen.PlaySeed}).
+ * Uses {@code io}, {@code map} (atomic file writes), {@code project} and {@code ui}.
  */
 package dev.ember2d.editor.levelgen;

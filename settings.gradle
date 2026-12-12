@@ -165,3 +165,8 @@ include 'demos:demo-minimap:android'
 include 'demos:demo-metroidvania-gen:core'
 include 'demos:demo-metroidvania-gen:desktop'
 include 'demos:demo-metroidvania-gen:android'
+
+// demo-graph-preview (F-075, I-1431)
+include 'demos:demo-graph-preview:core'
+include 'demos:demo-graph-preview:desktop'
+include 'demos:demo-graph-preview:android'

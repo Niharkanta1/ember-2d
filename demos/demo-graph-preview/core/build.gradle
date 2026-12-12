@@ -1,0 +1,39 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Graph preview demo (F-075): game code shared by the desktop and Android launchers.'
+
+dependencies {
+    testImplementation testFixtures(project(':ember-core'))
+    api project(':ember-core')
+    api project(':kits:kit-procgen')
+    api project(':kits:kit-platformer')   // JumpReachability for the platformer graph
+}
+
+// Tiled custom types (F-009): writes every registered component and prefab into a Tiled project, so maps can place
+// prefabs as object classes and override their fields per object. Run it after adding a component or prefab, then
+// open assets/maps/demo-graph-preview.tiled-project in Tiled: ./gradlew :demos:demo-graph-preview:core:tiledTypes
+tasks.register('tiledTypes', JavaExec) {
+    description = 'Writes prefab and component types into assets/maps/demo-graph-preview.tiled-project (F-009).'
+    group = 'ember2d'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember2d.data.TiledTypes'
+    args 'dev.ember2d.demo.graphpreview.DemoGraphPreviewComponents', file('assets').path, file('assets/maps/demo-graph-preview.tiled-project').path
+}
+
+// F-075: the editor's GraphPreviewTest loads this game's own steps (DemoSteps, a StepSetup) from its classpath, as the
+// Level Graph preview does after Build. Writes the runtime classpath, one entry per line, as GameSteps reads it.
+tasks.register('previewClasspath') {
+    description = 'Writes the runtime classpath for the editor tests (F-075).'
+    def classpath = sourceSets.main.runtimeClasspath
+    def out = layout.buildDirectory.file('graph-preview/classpath.txt')
+    dependsOn tasks.named('classes')
+    inputs.files(classpath).withNormalizer(ClasspathNormalizer)
+    outputs.file(out)
+    doLast {
+        def file = out.get().asFile
+        file.parentFile.mkdirs()
+        file.text = classpath.files.collect { it.absolutePath }.join('\n')
+    }
+}

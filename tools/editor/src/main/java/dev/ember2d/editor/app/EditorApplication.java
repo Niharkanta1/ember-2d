@@ -19,9 +19,11 @@ import dev.ember2d.editor.autotile.AutotileFiles;
 import dev.ember2d.editor.autotile.AutotilePanel;
 import dev.ember2d.editor.autotile.NewAutotileTableDialog;
 import dev.ember2d.editor.input.InputPanel;
+import dev.ember2d.editor.levelgen.GameSteps;
 import dev.ember2d.editor.levelgen.GraphDocument;
 import dev.ember2d.editor.levelgen.GraphTemplates;
 import dev.ember2d.editor.levelgen.LevelGraphPanel;
+import dev.ember2d.editor.levelgen.PlaySeed;
 import dev.ember2d.editor.levelgen.RoomSetDocument;
 import dev.ember2d.editor.levelgen.RoomSetPanel;
 import dev.ember2d.editor.map.MapEditorPanel;
@@ -611,6 +613,14 @@ public final class EditorApplication implements ApplicationListener {
     /** The Level Graph tab with the keyboard focus this frame (Ctrl+S, Ctrl+Z go to it), or null. */
     private OpenLevelGraph activeLevelGraph;
     private OpenLevelGraph pendingCloseLevelGraph;
+    /** F-075 (I-1431): each game's own level generation steps for the preview, by game name. */
+    private final Map<String, GameSteps> levelgenSteps = new java.util.HashMap<>();
+    private final Map<String, String> levelgenStepsStatus = new java.util.HashMap<>();
+    /** The game whose steps a Gradle run is building, or null; and that run's task version. */
+    private String levelgenBuildGame;
+    private long levelgenBuildTask = -1;
+    /** F-075: the level Play this seed asks the next Play for, or null. */
+    private dev.ember2d.kit.procgen.DevLevel playSeedLevel;
     private final dev.ember2d.editor.map.NewRoomDialog newRoomDialog = new dev.ember2d.editor.map.NewRoomDialog();
     private ProjectInspector.GameProject newRoomGame;
     private OpenInput screenshotInput;
@@ -4252,6 +4262,7 @@ public final class EditorApplication implements ApplicationListener {
 
     private void drawLevelGraphs() {
         activeLevelGraph = null;
+        pollLevelgenBuild();
         OpenLevelGraph close = null;
         for (OpenLevelGraph graph : List.copyOf(openLevelGraphs)) {
             LevelGraphPanel panel = graph.panel();
@@ -4266,8 +4277,7 @@ public final class EditorApplication implements ApplicationListener {
             boolean visible = ImGui.begin(title, open);
             ImGui.popStyleVar();
             if (visible) {
-                ProjectInspector.GameProject game = graph.game();
-                panel.draw(() -> roomSetManifest(game));
+                panel.draw(levelGraphHost(graph.game()));
                 if (panel.focused()) {
                     activeLevelGraph = graph;
                 }
@@ -4280,6 +4290,148 @@ public final class EditorApplication implements ApplicationListener {
         if (close != null) {
             requestCloseLevelGraph(close);
         }
+    }
+
+    /** What a Level Graph tab needs from the editor: the manifest, the game's steps, Build and Play this seed. */
+    private LevelGraphPanel.Host levelGraphHost(ProjectInspector.GameProject game) {
+        return new LevelGraphPanel.Host() {
+            @Override
+            public GameManifest manifest() {
+                return roomSetManifest(game);
+            }
+
+            @Override
+            public GameSteps gameSteps() {
+                return levelgenSteps(game);
+            }
+
+            @Override
+            public String gameStepsStatus() {
+                return levelgenStepsStatus.get(game.name());
+            }
+
+            @Override
+            public boolean canBuildGameSteps() {
+                return projectInspection != null && projectInspection.supported() && !taskRunner.isRunning()
+                        && levelgenBuildGame == null;
+            }
+
+            @Override
+            public void buildGameSteps() {
+                buildLevelgenSteps(game);
+            }
+
+            @Override
+            public boolean canPlaySeed() {
+                return selectedEcsGame != null && selectedEcsGame.equals(game) && playFlow.canPlay()
+                        && pendingConfirmation == ConfirmationAction.NONE && !androidPlay.active();
+            }
+
+            @Override
+            public void playSeed(String graphId, long seed, Map<String, String> values) {
+                playLevelSeed(graphId, seed, values);
+            }
+        };
+    }
+
+    /** The folder for a game's level generation files (classpath list, init scripts), in the temp folder. */
+    private static Path levelgenFolder(ProjectInspector.GameProject game) {
+        return Path.of(System.getProperty("java.io.tmpdir"), "ember2d-levelgen", game.name()).toAbsolutePath()
+                .normalize();
+    }
+
+    /** The game's steps: loaded from the last build's classpath list when there is one, else the built-in steps. */
+    private GameSteps levelgenSteps(ProjectInspector.GameProject game) {
+        GameSteps steps = levelgenSteps.get(game.name());
+        if (steps != null) {
+            return steps;
+        }
+        steps = GameSteps.builtIn();
+        Path list = levelgenFolder(game).resolve("classpath.txt");
+        if (Files.isRegularFile(list)) {
+            try {
+                steps = GameSteps.load(list);
+                levelgenStepsStatus.put(game.name(), "Game steps from the last build ("
+                        + Files.getLastModifiedTime(list).toString().replace('T', ' ').substring(0, 16) + "): "
+                        + (steps.setups().isEmpty() ? "no StepSetup" : String.join(", ", steps.setups())));
+            } catch (IOException | RuntimeException e) {
+                levelgenStepsStatus.put(game.name(), "The last build's classpath could not be read: "
+                        + e.getMessage());
+            }
+        }
+        levelgenSteps.put(game.name(), steps);
+        return steps;
+    }
+
+    /** Build in the preview: compiles the game and writes its classpath, then {@link #pollLevelgenBuild} loads it. */
+    private void buildLevelgenSteps(ProjectInspector.GameProject game) {
+        if (projectInspection == null || taskRunner.isRunning()) {
+            return;
+        }
+        try {
+            Path folder = levelgenFolder(game);
+            Files.createDirectories(folder);
+            Path script = folder.resolve("classpath.init.gradle");
+            Files.writeString(script, GameSteps.initScript(game.gradlePath() + ":core", folder.resolve("classpath.txt")),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            taskRunner.levelgenClasspath(projectInspection, game, script, GameSteps.TASK);
+            levelgenBuildGame = game.name();
+            levelgenBuildTask = taskRunner.taskVersion();
+            levelgenStepsStatus.put(game.name(), "Building " + game.name() + " for the preview (Output panel)...");
+        } catch (IOException | RuntimeException e) {
+            levelgenStepsStatus.put(game.name(), "The game could not be built: " + e.getMessage());
+            LOG.warn("Level graph preview: building " + game.name() + " failed", e);
+        }
+    }
+
+    /** Loads the game's steps once its build finished. */
+    private void pollLevelgenBuild() {
+        if (levelgenBuildGame == null || taskRunner.isRunning()) {
+            return;
+        }
+        String name = levelgenBuildGame;
+        levelgenBuildGame = null;
+        if (taskRunner.taskVersion() != levelgenBuildTask) {
+            return;   // another task ran since
+        }
+        Integer exit = taskRunner.exitCode();
+        if (exit == null || exit != 0) {
+            levelgenStepsStatus.put(name, "The build failed (exit " + exit + "): see the Output panel.");
+            return;
+        }
+        ProjectInspector.GameProject game = null;
+        for (OpenLevelGraph g : openLevelGraphs) {
+            if (g.game().name().equals(name)) {
+                game = g.game();
+            }
+        }
+        if (game == null) {
+            return;
+        }
+        GameSteps old = levelgenSteps.remove(name);
+        try {
+            GameSteps steps = GameSteps.load(levelgenFolder(game).resolve("classpath.txt"));
+            levelgenSteps.put(name, steps);
+            levelgenStepsStatus.put(name, "Game steps built: " + (steps.setups().isEmpty()
+                    ? "no StepSetup on the classpath (built-in steps only)" : String.join(", ", steps.setups())));
+        } catch (IOException | RuntimeException e) {
+            levelgenSteps.put(name, GameSteps.builtIn());
+            levelgenStepsStatus.put(name, "The game's classpath could not be read: " + e.getMessage());
+        }
+        if (old != null) {
+            old.close();   // the tabs pick up the new steps on their next frame
+        }
+    }
+
+    /** F-075: Play this seed starts the game's dev run at the graph, seed and values ({@code DevLevel}). */
+    private void playLevelSeed(String graphId, long seed, Map<String, String> values) {
+        if (selectedEcsGame == null || !playFlow.canPlay() || pendingConfirmation != ConfirmationAction.NONE
+                || androidPlay.active()) {
+            return;
+        }
+        playSceneId = null;
+        playSeedLevel = new dev.ember2d.kit.procgen.DevLevel(graphId, seed, values);
+        startPlay();
     }
 
     private boolean levelGraphsDirty() {
@@ -4650,6 +4802,7 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         playSceneId = null;
+        playSeedLevel = null;
         startPlay();
     }
 
@@ -4659,6 +4812,7 @@ public final class EditorApplication implements ApplicationListener {
             return;
         }
         playSceneId = currentSceneId();
+        playSeedLevel = null;
         startPlay();
     }
 
@@ -4684,6 +4838,17 @@ public final class EditorApplication implements ApplicationListener {
         if (playCopyGame != null) {
             DemoPlayCopy.delete(DemoPlayCopy.defaultTempRoot(), playCopyGame);
             playCopyGame = null;
+        }
+        if (playSeedLevel != null) {   // F-075: Play this seed runs the files on disk at that level
+            try {
+                playInitScript = PlaySeed.write(levelgenFolder(selectedEcsGame), selectedEcsGame.gradlePath()
+                        + ":desktop", playSeedLevel);
+            } catch (IOException | RuntimeException e) {
+                playEditsProblem = "the level could not be passed to the game (" + e.getMessage()
+                        + "), so it starts as usual.";
+                PLAY_LOG.warn(playEditsProblem, e);
+            }
+            return;
         }
         if (sceneSaveBlocked() && activeSceneFile != null && history.dirty(sceneDocument)) {
             prepareDemoCopy();
@@ -4721,6 +4886,15 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void notePlayEdits() {
+        if (playSeedLevel != null && playGame != null) {
+            taskRunner.note("Playing " + playGame.name() + " at " + playSeedLevel.id() + ", seed "
+                    + playSeedLevel.seed() + (playSeedLevel.values().isEmpty() ? ""
+                    : ", " + dev.ember2d.kit.procgen.DevLevel.format(playSeedLevel.values()))
+                    + " (the game must open levels with LevelGenerator.generateAsync or DevLevel).");
+            if (playInitScript != null) {
+                return;
+            }
+        }
         if (playSceneId != null && playGame != null) {
             taskRunner.note("Playing " + playGame.name() + " from " + playSceneId + ".");
         }
@@ -7452,6 +7626,10 @@ public final class EditorApplication implements ApplicationListener {
                 graph.panel().dispose();
             }
             openLevelGraphs.clear();
+            for (GameSteps steps : levelgenSteps.values()) {
+                steps.close();
+            }
+            levelgenSteps.clear();
             for (AnimationAssets assets : animationAssets.values()) {
                 assets.dispose();
             }

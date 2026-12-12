@@ -176,6 +176,9 @@ class StepInfoTest {
             boolean graph = json.has("nodes");
             for (JsonValue n = json.get(graph ? "nodes" : "steps").child; n != null; n = n.next) {
                 String type = n.getString(graph ? "type" : "step");
+                if (!r.has(type)) {
+                    continue;   // a game's own step (demo-graph-preview's lanterns, F-075)
+                }
                 StepInfo info = r.info(type);
                 assertThat(info).as(f.getFileName() + " " + type).isNotNull();
                 if (info.freeFields()) {
