@@ -532,6 +532,55 @@ A room set (`rooms/<set>.rooms.json`) lists the rooms a stitcher picks from. Ope
   editor, with unsaved changes asks first. A built-in demo's room set can be edited, but it is never
   saved.
 
+### Level graphs
+A level graph (`*.graph.json`, guide `06-procgen.md` section 8a) builds a level from steps joined as nodes. Open one with
+`File › Open Level Graph` or by double-clicking it in the Assets panel. Make one with
+`File › New Level Graph` from one of four templates: **Dungeon**, **Cave**, **Platformer rooms** (the
+game's first room set) or **Overworld**. `File › Open Pipeline as Graph` turns a `*.gen.json` pipeline
+into a graph file beside it (`cave.gen.json` gives `cave.graph.json`). It makes the same level for
+every seed. Both write the file, update the manifest and open it in a **Level Graph** tab:
+
+- **Palette (left).** The node types by category (Shape, Rooms, Paint, Place, Check, Flow) and a
+  search box. A game's own steps that the file uses are listed under *Game steps*. Click a type to add
+  a node in the middle of the canvas, or right-click the canvas to add one where you clicked.
+- **Canvas (middle).**
+  - Each node is a box: its title bar has its category's colour, its input pins are on the left (`a`
+    and `b` on a merge) and its output pin is on the right.
+  - Bypassed nodes are dimmed. Nodes with problems are outlined in red. A game's own steps are
+    outlined in yellow.
+  - Drag a node to move it, or drag on empty canvas to select several. `Ctrl`-click adds to the
+    selection.
+  - Drag from an output pin to an input pin to link them. Drag a link off an input pin to disconnect
+    it, or onto another input to move it. A link that would make a loop is refused.
+  - Pan with the middle mouse button or Space and drag. Zoom with the wheel (25 to 200 %).
+  - Keys: **F** frames everything, **Delete** deletes, **B** bypasses, and `Ctrl+D`, `Ctrl+C` and
+    `Ctrl+V` duplicate, copy and paste (also between graph tabs). Right-click a node for the same
+    actions.
+  - A minimap in the corner shows the whole graph; click in it to jump there.
+- **Node (right).** The selected node's form:
+  - Its ID (renaming it keeps its links), label and **Bypass**, then one field per step parameter.
+    Fields are a slider for numbers with a range, a list for cell kinds, a checkbox for true/false,
+    and JSON for lists and objects. Each field has a tooltip with its default and range.
+  - An empty field uses the step's default, shown as grey text.
+  - The **$** button links a field to a declared graph parameter, and **unlink** removes the link.
+  - Fields the step does not describe are kept and shown as JSON, as are all the fields of a game's
+    own step.
+  - Values are written when you press Enter or leave the field; each change is one undo step.
+- **Graph (right).**
+  - The header: size in cells, tile size, attempts and the tile source map (**...** lists the game's
+    maps).
+  - The kinds: rename, reorder or remove them, or add one. The first kind is cell 0.
+  - The declared parameters: name, type, default, min and max.
+- **Problems (right).** What the game's parser reports for the graph as it is now, saved or not,
+  for example "output needs an input" when the output is disconnected. Click a problem to select its
+  node. A game's own steps are not checked here; the game checks them when it loads the graph.
+- **Saving.** `Ctrl+S`, `Ctrl+Z` and `Ctrl+Y` work in the focused tab. A graph with problems still
+  saves, so you can keep unfinished work.
+  - The file keeps its layout, key order and any fields the editor does not know. Node positions are
+    saved under each node's `editor`, and the zoom and scroll under the graph's `editor`. Games
+    ignore both.
+  - A built-in demo's graph can be edited, but it is never saved.
+
 ### Draw Order
 The **Draw Order** section lists the order the game draws in: each render layer, the map layers
 drawn on it (with their parallax), then *(sprites)*.

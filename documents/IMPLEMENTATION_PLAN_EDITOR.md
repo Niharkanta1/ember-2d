@@ -496,7 +496,7 @@ an Android build; unsupported widgets/settings are reported rather than silently
 existing Gradle tasks; the editor reports failure accurately, keeps required mapping files, and
 does not expose secrets.
 
-### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09; F-074 implemented 2026-12-12)
+### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09; F-074 implemented 2026-12-12; I-1430 done 2026-12-12)
 
 The editor half of the level generation framework (gap analysis and decisions in ADR-030; run-time tasks F-072,
 F-073, F-077, F-078 in `IMPLEMENTATION_PLAN.md`). Rooms stay Tiled maps, generated levels are baked to ordinary
@@ -511,7 +511,7 @@ for a seed. Built-in demos: editable, never saved. Package `dev.ember2d.editor.l
   properties `tags`, `weight`, `min`, `max`, `difficulty`, `empty = floor`, the `chance` layer, the `markers` layer;
   `Room.fromMap` problems in Problems; openings drawn on the canvas; a Room Set tab for `*.rooms.json` (rooms,
   overrides, counts) with a stitched preview by the runtime stitchers; New Room from a template size.
-- **I-1430 Level Graph tab (F-075, Ready):** a node canvas for `*.graph.json` drawn by the editor like the
+- **I-1430 Level Graph tab (F-075, done 2026-12-12; game steps listed and accepted unchecked until I-1431 loads the game's registry):** a node canvas for `*.graph.json` drawn by the editor like the
   state-machine graph (ADR-030 decision 8A): palette of node types from the game's `StepRegistry`, drag to connect,
   bypass, parameter forms from `StepInfo` (added to `kit-procgen`), the graph's declared parameters, undo, atomic save,
   Problems from `LevelGraph.parse`; New Level Graph from templates (dungeon, cave, platformer rooms, overworld) and

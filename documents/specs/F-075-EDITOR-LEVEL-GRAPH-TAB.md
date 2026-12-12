@@ -1,7 +1,8 @@
 # F-075 — Editor: Level Graph tab and live preview
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–6A below); waiting for the developer's review
+- Status: In progress: I-1430 implemented 2026-12-12; I-1431 (preview, node results, Play this seed) next (spec
+  written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended options";
+  decisions 1A–6A below); spec and guide 08 "Level graphs" await review
 - Phase: 7 / editor Phase I (ADR-030 decisions 2A, 3A, 8A)
 - Module / package: `tools/editor` package `levelgen`; `kit-procgen` gains `StepInfo` (parameter descriptions per
   step, for forms) registered with each step
@@ -132,3 +133,40 @@ See User-facing behaviour.
 - **I-1430** `StepInfo` for every built-in step; Level Graph tab (canvas, palette, forms, header, problems, undo,
   save, templates, Open as Graph); tests; guide `08-editor.md` section "Level graphs".
 - **I-1431** Preview panel, node results, sliders, Play this seed; tests; guide section continued.
+
+## Implementation notes (I-1430 2026-12-12)
+- `kit-procgen`: `ParamInfo` (name, type, default, min, max, help; types as Scope 1) and `StepInfo` (category, help,
+  params, `freeFields` for `marks`, whose other fields are mark names); `StepRegistry.step(name, factory, info)`,
+  `describe(name, info)` and `info(name)` (replacing a step drops its info); `BuiltInStepInfo` describes all 22
+  built-in types and `ProcgenKit.register` attaches them. `LevelGraph` accepts a top-level `editor` field (the
+  editor's zoom and scroll), which games ignore.
+- `tools/editor` package `levelgen`: `GraphDocument` (lossless `JsonTree` + `JsonLayout`; nodes, header, declared
+  parameters; edits: add, remove (disconnecting readers), move, connect (loops and unknown ports refused),
+  disconnect, bypass, label, rename (links follow), parameters, copy, paste, duplicate, header and parameter fields;
+  undo and redo; atomic save with the view; problems from `LevelGraph.parse` with the node each names; templates and
+  `fromPipeline` / `graphFileFor` for Open as Graph); `GraphCanvasMath` (view, boxes, pins, hit tests, box select,
+  frame all, link curves); `GraphCanvas` (drawing and input, minimap, keys); `NodeForm` (widgets per `ParamInfo`,
+  `$` links, raw JSON for undescribed fields); `GraphTemplates`; `LevelGraphPanel` (palette, canvas, Node, Graph and
+  Problems tabs). `EditorApplication`: File › Open Level Graph, New Level Graph (templates), Open Pipeline as Graph,
+  Save and Close Level Graph; Ctrl+S/Z/Y, dirty, exit, save-all, Problems, dock and rename hooks. The Assets panel
+  opens `*.graph.json` in a Level Graph tab and `*.rooms.json` in a Room Set tab.
+- Tests: `StepInfoTest` (5: every built-in step described; defaults valid; every field a step's source reads is
+  described; every field the demos' 14 pipelines and graphs use is described; registry keeps and drops info),
+  `GraphDocumentTest` (11: the three demo graphs byte for byte; edits, undo, saved files parse; key order and unknown
+  fields kept; header; view; game steps; templates parse), `GraphCanvasMathTest` (6), `NodeFormTest` (4: values per
+  type; every default writable; every demo field written back through the form gives the same text, which parses),
+  `OpenAsGraphTest` (1: the four demo-procgen pipelines, three seeds each, give graphs with the pipelines'
+  checksums through `GdxAssets` + `LevelGenerator`), `LevelGraphPanelTest` (3: the tab draws in headless ImGui; demos
+  are editable and never saved; a game graph saves with its view; a new graph is dirty until saved).
+- Deviations:
+  - The palette and the checks use the built-in steps; a game's own step that the file uses is listed under "Game
+    steps", accepted without checking its fields (shown as JSON), and checked by the game's load. The game's own
+    `StepRegistry` (from its setup class) comes with the preview (I-1431), which loads the game's classes.
+  - The read-keys check of Risks is a scan of each built-in step's source for the parameter reads
+    (`p.getX("..")`, `c.kind("..")`), plus a check of every field the demos' files use, instead of a recording
+    `JsonValue` (steps read through `GenContext.params()`, which a test cannot swap).
+  - Open as Graph writes the graph file beside the pipeline at once (`<name>.graph.json`, then 2, 3, ...) and updates
+    the manifest, as New Room Set does; New Level Graph writes `levelgen/<template>.graph.json` the same way.
+  - The view (zoom, scroll) is written only when the graph is saved; it is not an undo step and does not make a graph
+    dirty. Nodes have no `collapsed` state yet.
+- Not verified: the canvas's feel and the form's layout (manual; developer).

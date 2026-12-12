@@ -260,6 +260,14 @@
   and cells equal the game's `GdxAssets` + `LevelGenerator` for demo-level-graphs' three sets, three seeds each;
   unsaved edits; unpicked rooms; the tab draws). Manual (developer): the Connector tool's feel, the Room Set tab's
   layout.
+- Editor Level Graph tab (F-075, I-1430): `kit-procgen` `StepInfoTest` (every built-in step described, defaults
+  valid, every parameter a step's source reads and every field the demos' pipelines and graphs use described);
+  `GraphDocumentTest` (demo graphs byte for byte; edits, undo; saved files parse; key order and unknown fields kept;
+  header, view, game steps, templates), `GraphCanvasMathTest` (zoom, pan, hit tests, box select, frame all, link
+  drags), `NodeFormTest` (values per type; demo fields written back through the form unchanged and parsed),
+  `OpenAsGraphTest` (demo-procgen's four pipelines as graphs give the pipelines' checksums, three seeds each),
+  `LevelGraphPanelTest` (the tab draws; demos never saved). Manual (developer): the canvas's feel, the form's
+  layout.
 - Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
   exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
   map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and

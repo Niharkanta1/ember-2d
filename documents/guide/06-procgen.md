@@ -19,6 +19,7 @@ The example is the **procedural levels demo**, `demos/demo-procgen`.
 > waiting for review. Section 8b (saving and exporting, F-073) added 2026-12-09 from the `state` package and
 > `demo-level-saves`; waiting for review. Section 8e (progression, F-080) added 2026-12-11 from kit-procgen's `world`
 > package, kit-common's `Gates` and `demo-metroidvania-gen`; waiting for review.
+> Section 7 gained `StepInfo` (F-075) 2026-12-12; waiting for review.
 
 | Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
 |---|---|---|---|
@@ -135,6 +136,16 @@ steps.step("lava_lakes", () -> c -> {
 });
 ```
 Keep state in the context (steps are shared by every generation of their pipeline); read data through `c.assets()`.
+
+To give the editor's Level Graph tab a form for your step (guide `08-editor.md`, "Level graphs"), register it with
+a `StepInfo`: a palette category, a help line, and its parameters with their types, defaults and ranges. Steps without
+one still work; the editor shows their fields as JSON.
+```java
+steps.step("lava_lakes", LavaLakes::new, new StepInfo(StepInfo.SHAPE, "a few lakes of lava",
+        List.of(ParamInfo.number("count", ParamInfo.Type.INT, "3", 1, 20, "lakes"))));
+```
+Every built-in step is described this way (`StepRegistry.info(name)`). `steps.describe(name, info)` describes a step
+that is already registered.
 
 ## 8. Testing and tuning
 - `gradlew :demos:demo-procgen:core:seedSweep -Pseeds=1000` generates every pipeline over that many seeds and reports
