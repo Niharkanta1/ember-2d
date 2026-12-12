@@ -52,12 +52,12 @@ final class AssetPreviews {
     /** How a file is previewed. */
     enum Kind {
         TEXTURE, ATLAS, BITMAP_FONT, FREETYPE, SOUND, MUSIC, PARTICLE, TEXT,
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, UI_LAYOUT, SCENE, INPUT, NONE;
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, UI_LAYOUT, SCENE, INPUT, LEVEL_GRAPH, ROOM_SET, NONE;
 
         /** Whether the file opens in its own tab or panel rather than in the Asset Preview. */
         boolean opensElsewhere() {
             return this == MAP || this == ANIMATION || this == AUTOTILE || this == PREFAB || this == MATERIAL
-                    || this == UI_LAYOUT || this == SCENE || this == INPUT;
+                    || this == UI_LAYOUT || this == SCENE || this == INPUT || this == LEVEL_GRAPH || this == ROOM_SET;
         }
     }
 
@@ -82,6 +82,12 @@ final class AssetPreviews {
         }
         if (lower.endsWith(".material.json")) {
             return Kind.MATERIAL;
+        }
+        if (lower.endsWith(".graph.json")) {
+            return Kind.LEVEL_GRAPH;   // F-075
+        }
+        if (lower.endsWith(".rooms.json")) {
+            return Kind.ROOM_SET;   // F-074
         }
         if (lower.equals("input.json")) {
             return Kind.INPUT;   // F-063: the game's input bindings

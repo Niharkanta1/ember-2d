@@ -7,7 +7,8 @@
  * {@code lighting} (the lit Scene View, light gizmos and the Lighting panel, F-060), {@code particles} (Particle
  * tabs for {@code .p} effects: document, values, curves, validation, presets and preview, F-061), {@code uilayout}
  * (UI Layout tabs for {@code *.ui.json}: document, widget tables, screen profiles, checks and preview, F-062),
- * {@code levelgen} (Room Set tabs for {@code *.rooms.json}: document, overrides and the stitched preview, F-074),
+ * {@code levelgen} (Room Set tabs for {@code *.rooms.json}: document, overrides and the stitched preview, F-074;
+ * Level Graph tabs for {@code *.graph.json}: node canvas, forms, templates, F-075),
  * {@code io} (lossless Tiled file trees), {@code log} (the session log and frame guard, F-069) and {@code ui} (theme,
  * fonts, icons and toolbar, F-068). Dependencies point one way: {@code app} uses every feature package;
  * {@code sceneview} uses {@code scene}, {@code project} and {@code lighting}; {@code lighting} uses {@code scene};

@@ -19,7 +19,7 @@ import dev.ember2d.kit.procgen.rooms.RoomSteps;
 
 /**
  * Registers the built-in pipeline steps, the level graph nodes {@code merge} and {@code output} (F-072) and the
- * {@code walk} reachability (F-040).
+ * {@code walk} reachability (F-040), each step with its {@link StepInfo} for tools (F-075).
  */
 @PublicApi
 public final class ProcgenKit {
@@ -43,5 +43,8 @@ public final class ProcgenKit {
         steps.step(MergeNode.TYPE, MergeNode::new);
         steps.step(OutputNode.TYPE, OutputNode::new);
         steps.reach("walk", new WalkReachability("wall"));
+        for (java.util.Map.Entry<String, StepInfo> e : BuiltInStepInfo.all().entrySet()) {
+            steps.describe(e.getKey(), e.getValue());
+        }
     }
 }

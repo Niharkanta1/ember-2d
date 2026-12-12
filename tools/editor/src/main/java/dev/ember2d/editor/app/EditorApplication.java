@@ -19,6 +19,9 @@ import dev.ember2d.editor.autotile.AutotileFiles;
 import dev.ember2d.editor.autotile.AutotilePanel;
 import dev.ember2d.editor.autotile.NewAutotileTableDialog;
 import dev.ember2d.editor.input.InputPanel;
+import dev.ember2d.editor.levelgen.GraphDocument;
+import dev.ember2d.editor.levelgen.GraphTemplates;
+import dev.ember2d.editor.levelgen.LevelGraphPanel;
 import dev.ember2d.editor.levelgen.RoomSetDocument;
 import dev.ember2d.editor.levelgen.RoomSetPanel;
 import dev.ember2d.editor.map.MapEditorPanel;
@@ -174,7 +177,7 @@ public final class EditorApplication implements ApplicationListener {
         public void saveAllAndExit() {
             saveAllDocuments();
             if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || particlesDirty()
-                    || uiLayoutsDirty() || inputsDirty() || roomSetsDirty() || prefabsDirty()) {
+                    || uiLayoutsDirty() || inputsDirty() || roomSetsDirty() || levelGraphsDirty() || prefabsDirty()) {
                 LOG.warn("Save All and Exit: some documents could not be saved; the editor stays open");
             } else {
                 exitGuard.saveSucceeded();
@@ -599,6 +602,15 @@ public final class EditorApplication implements ApplicationListener {
     /** The Room Set tab with the keyboard focus this frame (Ctrl+S, Ctrl+Z go to it), or null. */
     private OpenRoomSet activeRoomSet;
     private OpenRoomSet pendingCloseRoomSet;
+
+    /** F-075: Level Graph tabs for {@code *.graph.json}. */
+    private record OpenLevelGraph(LevelGraphPanel panel, ProjectInspector.GameProject game) {
+    }
+
+    private final List<OpenLevelGraph> openLevelGraphs = new ArrayList<>();
+    /** The Level Graph tab with the keyboard focus this frame (Ctrl+S, Ctrl+Z go to it), or null. */
+    private OpenLevelGraph activeLevelGraph;
+    private OpenLevelGraph pendingCloseLevelGraph;
     private final dev.ember2d.editor.map.NewRoomDialog newRoomDialog = new dev.ember2d.editor.map.NewRoomDialog();
     private ProjectInspector.GameProject newRoomGame;
     private OpenInput screenshotInput;
@@ -874,6 +886,7 @@ public final class EditorApplication implements ApplicationListener {
         CLOSE_UI_LAYOUT,
         CLOSE_INPUT,
         CLOSE_ROOM_SET,
+        CLOSE_LEVEL_GRAPH,
         EXIT
     }
 
@@ -1194,6 +1207,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("UI Layouts", this::drawUiLayouts);
         frameGuard.panel("Input", this::drawInputs);
         frameGuard.panel("Room Sets", this::drawRoomSets);
+        frameGuard.panel("Level Graphs", this::drawLevelGraphs);
         frameGuard.panel("Inspector", this::drawInspector);
         frameGuard.panel("System Pipeline", this::drawSystemPipeline);
         frameGuard.panel("Task Output", this::drawTaskOutput);
@@ -1246,8 +1260,8 @@ public final class EditorApplication implements ApplicationListener {
      */
     public boolean closeRequested() {
         return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
-                || particlesDirty() || uiLayoutsDirty() || inputsDirty() || roomSetsDirty() || prefabsDirty())
-                == ExitGuard.Decision.ALLOW;
+                || particlesDirty() || uiLayoutsDirty() || inputsDirty() || roomSetsDirty() || levelGraphsDirty()
+                || prefabsDirty()) == ExitGuard.Decision.ALLOW;
     }
 
     private void requestApplicationExit() {
@@ -1278,7 +1292,9 @@ public final class EditorApplication implements ApplicationListener {
             setScale(100);
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeRoomSet != null) {
+            if (activeLevelGraph != null) {
+                activeLevelGraph.panel().save();
+            } else if (activeRoomSet != null) {
                 activeRoomSet.panel().save();
             } else if (activeInput != null) {
                 activeInput.panel().requestSave(activeInput.host());
@@ -1300,7 +1316,17 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
-        if (activeRoomSet != null) {
+        if (activeLevelGraph != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeLevelGraph.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeLevelGraph.panel().redo();
+                }
+            }
+        } else if (activeRoomSet != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeRoomSet.panel().undo();
@@ -1653,6 +1679,51 @@ public final class EditorApplication implements ApplicationListener {
                 requestCloseRoomSet(activeRoomSet);
             }
             ImGui.separator();
+            if (ImGui.beginMenu("Open Level Graph", selectedEcsGame != null)) {
+                Path graphAssets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> graphs = assetFiles(graphAssets, ".graph.json");
+                for (Path graph : graphs) {
+                    if (ImGui.menuItem(dev.ember2d.editor.map.MapFiles.relative(graphAssets, graph))) {
+                        openLevelGraph(selectedEcsGame, graph);
+                    }
+                }
+                if (graphs.isEmpty()) {
+                    ImGui.textDisabled("No *.graph.json files in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.beginMenu("New Level Graph", canCreateMaps)) {
+                for (GraphTemplates.Template t : GraphTemplates.all()) {
+                    if (ImGui.menuItem(t.title)) {
+                        newLevelGraph(selectedEcsGame, t);
+                    }
+                    if (ImGui.isItemHovered()) {
+                        ImGui.setTooltip(t.help);
+                    }
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.beginMenu("Open Pipeline as Graph", canCreateMaps)) {
+                Path genAssets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> pipelines = assetFiles(genAssets, ".gen.json");
+                for (Path pipeline : pipelines) {
+                    if (ImGui.menuItem(dev.ember2d.editor.map.MapFiles.relative(genAssets, pipeline))) {
+                        openPipelineAsGraph(selectedEcsGame, pipeline);
+                    }
+                }
+                if (pipelines.isEmpty()) {
+                    ImGui.textDisabled("No *.gen.json pipelines in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            boolean graphSavable = activeLevelGraph != null && activeLevelGraph.panel().dirty();
+            if (ImGui.menuItem("Save Level Graph", "Ctrl+S", false, graphSavable)) {
+                activeLevelGraph.panel().save();
+            }
+            if (ImGui.menuItem("Close Level Graph", "", false, activeLevelGraph != null)) {
+                requestCloseLevelGraph(activeLevelGraph);
+            }
+            ImGui.separator();
             if (ImGui.menuItem("Import Assets...", "", false, assetBrowser != null && !assetBrowser.writeBlocked())) {
                 assetsOpen.set(true);
                 assetBrowser.startImport();
@@ -1992,6 +2063,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenRoomSet set : openRoomSets) {
             imgui.internal.ImGui.dockBuilderDockWindow(roomSetWindowId(set.panel()), sceneNode.get());
         }
+        for (OpenLevelGraph graph : openLevelGraphs) {
+            imgui.internal.ImGui.dockBuilderDockWindow(levelGraphWindowId(graph.panel()), sceneNode.get());
+        }
         imgui.internal.ImGui.dockBuilderDockWindow(INSPECTOR_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PIPELINE_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(TASK_OUTPUT_WINDOW, bottomNode.get());
@@ -2325,6 +2399,8 @@ public final class EditorApplication implements ApplicationListener {
             case PARTICLE -> openParticle(game, file);
             case UI_LAYOUT -> openUiLayout(game, file);
             case INPUT -> openInput(game, file);   // F-063
+            case LEVEL_GRAPH -> openLevelGraph(game, file);   // F-075
+            case ROOM_SET -> openRoomSet(game, file);   // F-074
             case AUDIO -> {   // F-064
                 audioOpen.set(true);
                 audioPanel.refresh(audioHost);
@@ -2378,6 +2454,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenRoomSet set : openRoomSets) {
             n += set.panel().dirty() ? 1 : 0;
+        }
+        for (OpenLevelGraph graph : openLevelGraphs) {
+            n += graph.panel().dirty() ? 1 : 0;
         }
         return n + (prefabsDirty() ? 1 : 0);
     }
@@ -2500,6 +2579,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenRoomSet set : openRoomSets) {
             if (file.equals(set.panel().file())) {
                 return "Close its Room Set tab first.";
+            }
+        }
+        for (OpenLevelGraph graph : openLevelGraphs) {
+            if (file.equals(graph.panel().file())) {
+                return "Close its Level Graph tab first.";
             }
         }
         return null;
@@ -4147,6 +4231,144 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    // ---- F-075: Level Graph tabs ----
+
+    private static String levelGraphWindowId(LevelGraphPanel panel) {
+        return "###levelgraph:" + panel.file();
+    }
+
+    /** Every file in the game's assets whose name ends with a suffix ({@code .graph.json}, {@code .gen.json}). */
+    private static List<Path> assetFiles(Path assets, String suffix) {
+        if (!Files.isDirectory(assets)) {
+            return List.of();
+        }
+        try (java.util.stream.Stream<Path> files = Files.walk(assets)) {
+            return files.filter(f -> f.getFileName().toString().endsWith(suffix))
+                    .filter(f -> Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    private void drawLevelGraphs() {
+        activeLevelGraph = null;
+        OpenLevelGraph close = null;
+        for (OpenLevelGraph graph : List.copyOf(openLevelGraphs)) {
+            LevelGraphPanel panel = graph.panel();
+            String title = Icons.label(Icons.LAYERS, "Level Graph: ") + panel.file().getFileName()
+                    + (panel.dirty() ? " *" : "") + tabState(false, panel.saveBlockedReason(), panel.edited())
+                    + levelGraphWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                ProjectInspector.GameProject game = graph.game();
+                panel.draw(() -> roomSetManifest(game));
+                if (panel.focused()) {
+                    activeLevelGraph = graph;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = graph;
+            }
+        }
+        if (close != null) {
+            requestCloseLevelGraph(close);
+        }
+    }
+
+    private boolean levelGraphsDirty() {
+        for (OpenLevelGraph graph : openLevelGraphs) {
+            if (graph.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Opens a level graph in its Level Graph tab (File › Open Level Graph); one tab per file. */
+    private void openLevelGraph(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenLevelGraph graph : openLevelGraphs) {
+            if (normalized.equals(graph.panel().file())) {
+                ImGui.setWindowFocus(levelGraphWindowId(graph.panel()));
+                return;
+            }
+        }
+        try {
+            LevelGraphPanel panel = LevelGraphPanel.open(normalized, game.builtInDemo() ? DEMO_NOT_SAVED : null);
+            openLevelGraphs.add(new OpenLevelGraph(panel, game));
+            Log.get("editor.levelgen").info("Opened level graph " + normalized);
+            ImGui.setWindowFocus(levelGraphWindowId(panel));
+        } catch (IOException e) {
+            manifestProblem = "Could not open the level graph: " + e.getMessage();
+            LOG.warn(manifestProblem, e);
+        }
+    }
+
+    /** File › New Level Graph: {@code levelgen/<template>.graph.json} (2, 3, ... if taken), then its tab. */
+    private void newLevelGraph(ProjectInspector.GameProject game, GraphTemplates.Template template) {
+        Path assets = GameManifest.assetsDirFor(game);
+        Path dir = assets.resolve("levelgen");
+        String base = template.name().toLowerCase(java.util.Locale.ROOT);
+        Path file = dir.resolve(base + ".graph.json");
+        for (int i = 2; Files.exists(file); i++) {
+            file = dir.resolve(base + i + ".graph.json");
+        }
+        String roomSet = null;
+        for (Path set : roomSetFiles(assets)) {
+            String rel = dev.ember2d.editor.map.MapFiles.relative(assets, set);
+            roomSet = rel.substring(0, rel.length() - ".rooms.json".length());
+            break;
+        }
+        writeNewGraph(game, file, GraphTemplates.text(template, roomSet));
+    }
+
+    /** File › Open Pipeline as Graph: the pipeline's graph beside it ({@code <name>.graph.json}), then its tab. */
+    private void openPipelineAsGraph(ProjectInspector.GameProject game, Path pipeline) {
+        try {
+            writeNewGraph(game, GraphDocument.graphFileFor(pipeline), GraphDocument.fromPipeline(pipeline));
+        } catch (IOException e) {
+            manifestProblem = "Could not open the pipeline as a graph: " + e.getMessage();
+            LOG.warn(manifestProblem, e);
+        }
+    }
+
+    private void writeNewGraph(ProjectInspector.GameProject game, Path file, String text) {
+        try {
+            Files.createDirectories(file.getParent());
+            dev.ember2d.editor.map.MapFiles.writeAll(Map.of(file,
+                    text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            updateManifestFor(game, "level graph");
+            openLevelGraph(game, file);
+        } catch (IOException e) {
+            manifestProblem = "Could not create the level graph: " + e.getMessage();
+            LOG.warn(manifestProblem, e);
+        }
+    }
+
+    private void requestCloseLevelGraph(OpenLevelGraph graph) {
+        if (graph.panel().dirty()) {
+            pendingCloseLevelGraph = graph;
+            openConfirmation(ConfirmationAction.CLOSE_LEVEL_GRAPH);
+        } else {
+            closeLevelGraph(graph);
+        }
+    }
+
+    private void closeLevelGraph(OpenLevelGraph graph) {
+        graph.panel().dispose();
+        openLevelGraphs.remove(graph);
+        if (activeLevelGraph == graph) {
+            activeLevelGraph = null;
+        }
+    }
+
     // ---- F-057: Autotile tabs ----
 
     private static String tableWindowId(AutotilePanel panel) {
@@ -4334,6 +4556,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenRoomSet set : List.copyOf(openRoomSets)) {
             if (set.game().root().equals(game.root())) {
                 closeRoomSet(set);
+            }
+        }
+        for (OpenLevelGraph graph : List.copyOf(openLevelGraphs)) {
+            if (graph.game().root().equals(game.root())) {
+                closeLevelGraph(graph);
             }
         }
         materialManifests.remove(game.root().toAbsolutePath().normalize());
@@ -5584,6 +5811,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenRoomSet set : openRoomSets) {
             candidates.addAll(set.panel().problems());
         }
+        for (OpenLevelGraph graph : openLevelGraphs) {
+            candidates.addAll(graph.panel().problems());
+        }
         candidates.addAll(buildPanel.problems());   // F-066
         if (audioOpen.get() && selectedEcsGame != null) {   // F-064: while the Audio panel is open
             candidates.addAll(audioPanel.problems());
@@ -5937,6 +6167,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_LEVEL_GRAPH -> {
+                LevelGraphPanel panel = pendingCloseLevelGraph == null ? null : pendingCloseLevelGraph.panel();
+                ImGui.text("The level graph has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save() == null) {
+                        closeLevelGraph(pendingCloseLevelGraph);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseLevelGraph != null) {
+                        closeLevelGraph(pendingCloseLevelGraph);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -5983,6 +6235,11 @@ public final class EditorApplication implements ApplicationListener {
                 for (OpenRoomSet set : openRoomSets) {
                     if (set.panel().dirty()) {
                         ImGui.text("Unsaved room set: " + set.panel().file());
+                    }
+                }
+                for (OpenLevelGraph graph : openLevelGraphs) {
+                    if (graph.panel().dirty()) {
+                        ImGui.text("Unsaved level graph: " + graph.panel().file());
                     }
                 }
                 if (prefabs != null) {
@@ -6879,6 +7136,11 @@ public final class EditorApplication implements ApplicationListener {
                 set.panel().save();
             }
         }
+        for (OpenLevelGraph graph : openLevelGraphs) {
+            if (graph.panel().dirty()) {
+                graph.panel().save();
+            }
+        }
     }
 
     /** F-060: the Scene View's Lighting and Light gizmos toggles and preview layers, as remembered for the game. */
@@ -7186,6 +7448,10 @@ public final class EditorApplication implements ApplicationListener {
                 set.panel().dispose();
             }
             openRoomSets.clear();
+            for (OpenLevelGraph graph : openLevelGraphs) {
+                graph.panel().dispose();
+            }
+            openLevelGraphs.clear();
             for (AnimationAssets assets : animationAssets.values()) {
                 assets.dispose();
             }

@@ -17,10 +17,38 @@ public final class StepRegistry {
 
     private final Map<String, Supplier<? extends Step>> steps = new TreeMap<>();
 
-    /** Registers (or replaces) a step. Returns this. */
+    private final Map<String, StepInfo> infos = new TreeMap<>();
+
+    /** Registers (or replaces) a step; a replaced step's {@link StepInfo} is dropped. Returns this. */
     public StepRegistry step(String name, Supplier<? extends Step> factory) {
         steps.put(Objects.requireNonNull(name, "name"), Objects.requireNonNull(factory, "factory"));
+        infos.remove(name);
         return this;
+    }
+
+    /** Registers (or replaces) a step with its description for tools (F-075). Returns this. */
+    public StepRegistry step(String name, Supplier<? extends Step> factory, StepInfo info) {
+        step(name, factory);
+        infos.put(name, Objects.requireNonNull(info, "info"));
+        return this;
+    }
+
+    /**
+     * Describes a registered step for tools (F-075). Returns this.
+     *
+     * @throws IllegalArgumentException for a name that is not registered
+     */
+    public StepRegistry describe(String name, StepInfo info) {
+        if (!steps.containsKey(name)) {
+            throw new IllegalArgumentException("no step \"" + name + "\" to describe");
+        }
+        infos.put(name, Objects.requireNonNull(info, "info"));
+        return this;
+    }
+
+    /** A step's description for tools, or null when it has none. */
+    public StepInfo info(String name) {
+        return infos.get(name);
     }
 
     public boolean has(String name) {

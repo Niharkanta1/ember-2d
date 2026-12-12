@@ -36,8 +36,9 @@ public final class LevelGraph {
 
     private static final Log LOG = Log.get("procgen");
 
+    /** The graph's fields; {@code editor} holds the editor's view (zoom, scroll, F-075) and is ignored. */
     private static final List<String> FIELDS = List.of("version", "size", "tileSize", "kinds", "tiles", "attempts",
-            "params", "nodes");
+            "params", "nodes", "editor");
     /** Node fields the graph reserves; every other field is the step's parameter. */
     static final List<String> RESERVED = List.of("id", "type", "in", "enabled", "label", "editor");
     private static final List<String> PARAM_FIELDS = List.of("name", "type", "default", "min", "max");
