@@ -496,18 +496,18 @@ an Android build; unsupported widgets/settings are reported rather than silently
 existing Gradle tasks; the editor reports failure accurately, keeps required mapping files, and
 does not expose secrets.
 
-### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09, nothing started)
+### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09; F-074 implemented 2026-12-12)
 
 The editor half of the level generation framework (gap analysis and decisions in ADR-030; run-time tasks F-072,
 F-073, F-077, F-078 in `IMPLEMENTATION_PLAN.md`). Rooms stay Tiled maps, generated levels are baked to ordinary
 Tiled maps, and every preview runs the game's own `kit-procgen` code, so the editor and the game give the same level
 for a seed. Built-in demos: editable, never saved. Package `dev.ember2d.editor.levelgen` (plus object tools in `map`).
 
-- **I-1420 Map objects (F-074, Ready):** object layers in the Map tab: add, select, move and resize points
+- **I-1420 Map objects (F-074, done 2026-12-11):** object layers in the Map tab: add, select, move and resize points
   and rectangles, class from the game's prefabs, properties typed by the component schema (F-049), object references,
   undo, written through the lossless map document (round-trip gate unchanged). Lifts "placing and editing Tiled
   objects stay in Tiled" (guide 08 §9) for points and rectangles; polygons, polylines and templates stay in Tiled.
-- **I-1421 Room authoring (F-074):** a Room view of a map: connector tool (rectangles on an edge with `side`), map
+- **I-1421 Room authoring (F-074, done 2026-12-12; Room view and New Room in `map`, Room Set tab in `levelgen`):** a Room view of a map: connector tool (rectangles on an edge with `side`), map
   properties `tags`, `weight`, `min`, `max`, `difficulty`, `empty = floor`, the `chance` layer, the `markers` layer;
   `Room.fromMap` problems in Problems; openings drawn on the canvas; a Room Set tab for `*.rooms.json` (rooms,
   overrides, counts) with a stitched preview by the runtime stitchers; New Room from a template size.

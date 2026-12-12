@@ -469,6 +469,69 @@ object tools, and an **Objects** section replaces the tileset palette.
 
 Every change is one undo step. A built-in demo map can be edited, but it is never saved.
 
+### Rooms
+A room is a small map that the room stitchers place into generated levels (`rooms_graph`,
+`rooms_grid`, `rooms_chain`; see the procedural generation chapter). A map is treated as a room when
+it has a `connectors` object layer or sits in a `rooms` folder. The Map tab then shows a **Room**
+section above the layers.
+
+- **New rooms.** `File › New Room…` asks for:
+  - a name (lower case);
+  - the size in tiles;
+  - a template:
+    - *Closed box*: walls all round, no openings.
+    - *Four doors*: an opening in the middle of each side.
+    - *Corridor*: open to the left and right.
+  - the door width;
+  - one of the game's TSX tilesets. Use the level's tile source tileset for every room, because
+    rooms copy their tile ids.
+
+  The walls use the tileset's first tile with `solid = true` or `kind = wall`. New Room writes
+  `assets/rooms/<name>.tmx` with a `walls` layer and a `connectors` layer that holds the template's
+  openings. It then runs `assetManifest` (the map gets its `map.<name>` ID) and opens the room.
+- **Room properties.** Set **tags**, **weight**, **min**, **max** and **difficulty** in the Room
+  section. They are written as the map properties the runtime reads. Tags are a comma-separated
+  list, for example `start` or `exit, boss`. A value the runtime would not take (a weight of 0, a
+  negative min) is refused with the reason. Tick **Cells without a tile are floor** for side-on
+  rooms where an empty cell is air (`empty = floor`).
+- **Room layers.** The buttons add the layers a room can have:
+  - `connectors`: the openings. The layer is not spawned.
+  - `chance`: tiles with a `chance` property that become wall or floor by chance.
+  - `markers`: points for the generator. The layer is not spawned.
+  - `terrain`: terrain painted with the Terrain brush.
+
+  Each layer is one undo step.
+- **Connectors.** Select the `connectors` layer and the Rectangle tool becomes **Connector**. Drag
+  along an edge. The connector snaps to the nearest edge: one tile deep, whole tiles along it. It
+  gets its `side` (`left`, `right`, `up` or `down`). Connectors show an arrow pointing out of the
+  room.
+- **Problems.** The Room section, and the Problems panel, list what the runtime's room reader
+  reports for the map as it is now. Examples: no connectors, a `side` the reader does not know, or a
+  connector that is not on its side's edge (the reader would move it there). Fix one and it goes
+  away.
+
+### Room sets
+A room set (`rooms/<set>.rooms.json`) lists the rooms a stitcher picks from. Open one with
+`File › Open Room Set`, or make one with `File › New Room Set…`. It opens in a **Room Set** tab:
+
+- **Rooms.** One row per room. Each row shows the map's asset ID (a missing map is marked) and the
+  overrides **tags**, **weight**, **min**, **max** and **difficulty**. An empty override uses the
+  room map's own value, which is shown as a hint. The arrows move a room; **Remove** removes it.
+  **Add room** lists the game's maps, those in `rooms/` first.
+- **Preview.** Choose the stitcher (graph, grid or chain), the count or the slots, the size (0 picks
+  one from the rooms) and the seed. **New seed** picks a random one. The tab first guesses the
+  stitcher: the grid when no room is tagged `start`, otherwise the graph (the chain for a file named
+  `chain`).
+
+  The level is drawn with each room's outline (the main path in orange) and the start and exit
+  marks. It is made by kit-procgen's own steps from the set as it is in the tab, saved or not. The
+  checksum is the one the game gets from the same pipeline (fill with wall, then the stitcher), set
+  and seed.
+- **Check 20 seeds.** This lists the rooms no level picked and the reasons levels failed.
+- **Saving.** `Ctrl+S`, `Ctrl+Z` and `Ctrl+Y` work in the focused Room Set tab. Closing it, or the
+  editor, with unsaved changes asks first. A built-in demo's room set can be edited, but it is never
+  saved.
+
 ### Draw Order
 The **Draw Order** section lists the order the game draws in: each render layer, the map layers
 drawn on it (with their parallax), then *(sprites)*.

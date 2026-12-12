@@ -1,7 +1,8 @@
 # F-074 — Editor: map objects and room authoring
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–6A below); waiting for the developer's review
+- Status: Implemented 2026-12-12 (I-1420 2026-12-11, I-1421 2026-12-12; spec written 2026-12-09 under the
+  developer's standing approval for Phase I: "go with best recommended options", decisions 1A–6A below); spec and
+  guide 08 "Map objects", "Rooms" and "Room sets" await review
 - Phase: 7 / editor Phase I (ADR-030 decision 1A, ADR-027)
 - Module / package: `tools/editor` packages `map` (object tools in the Map tab) and new `levelgen` (Room view, Room
   Set tab); `kit-procgen` gains `Room.check` (problems without exceptions) if not already reachable
@@ -120,3 +121,34 @@ See User-facing behaviour.
   section "Map objects".
 - **I-1421** Room view, connector tool, room properties, problems, New Room, Room Set tab with preview; tests; guide
   section "Rooms".
+
+## Implementation notes (I-1420 2026-12-11, I-1421 2026-12-12)
+- I-1420 (`map`): `MapObjectData`, `ObjectLayerOps` (lossless edits on the TMX/TMJ tree, Tiled attribute order,
+  `nextobjectid`), `ObjectInspector` (rows typed by the component schema, prefab sprites), `ObjectLayerView` (tools,
+  overlays, keys, side panel); `MapEditorSession` object tools and clipboard; "+ Objects" and "Spawn objects" in the
+  Layers panel.
+- I-1421: `map.RoomView` (room maps, connector from a drag, room properties, problems), `map.NewRoom` and
+  `NewRoomDialog` (File › New Room…), the Map tab's Room section and the Connector tool; package `levelgen`:
+  `RoomSetDocument` (lossless JSON tree, overrides in the runtime's key order, checks, undo), `RoomSetPreview`
+  (a fill-then-stitch pipeline run by `LevelGenerator` with kit-procgen's steps over the tab's text; seed check),
+  `RoomSetPanel` (the Room Set tab); File › Open Room Set, New Room Set…, Save and Close Room Set; dirty, exit,
+  save-all, Problems and dock hooks in `EditorApplication`.
+- Tests: `ObjectLayerOpsTest` (15), `ObjectRoundTripTest` (75 repository maps), `ObjectInspectorTest` (6),
+  `ObjectSpawnTest` (2), `ObjectLayerViewDrawTest` (1), `RoomViewTest` (4: connectors from drags, problems appear and
+  clear through `Room.fromMap`, room properties and layers read by the runtime, New Room templates read by the
+  runtime), `RoomDrawTest` (2: the Connector tool in ImGui, the New Room dialog), `RoomSetDocumentTest` (2),
+  `RoomSetPreviewTest` (4: the preview's checksum and cells equal `GdxAssets` + `LevelGenerator` for the three demo
+  sets and three seeds each; unsaved edits previewed and unpicked rooms named; room maps reloaded on change; the tab
+  draws).
+- Deviations:
+  - The Room view and New Room live in `map`, not `levelgen`: they are part of the Map tab and use its session; only
+    the Room Set tab is in `levelgen`. `kit-procgen` is unchanged (`Room.fromMap` already returns problems), so no
+    `Room.check` was added; the editor adds one check of its own, a connector away from its side's edge, which the
+    reader silently moves.
+  - Generated-room entries (F-077 `graph`) in the Room Set tab are deferred to F-077, which defines them; the tab
+    lists such an entry as one without a map and writes it back unchanged.
+  - "Rooms never picked" is a check over 20 seeds on request (a button), not a live problem, since it runs 20
+    generations; the preview's own failure is live. The tab picks its first stitcher from the set (grid when no room
+    is tagged `start`).
+  - The `terrain` layer is added as a tile layer; painting it with the terrain brush works as for any tile layer.
+- Not verified: the feel of the Connector tool and the Room Set tab's layout (manual; developer).

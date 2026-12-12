@@ -250,6 +250,16 @@
   the editor's `MapDocumentRoundTripTest` checks the stored export. Emulator (API 23, release): `adb shell am start
   ... --es script save`, then `--es script restore` (and `--ez changed true`) log the outcome and checksum, compared
   with the stored desktop values.
+- Editor map objects and rooms (F-074, I-1420, I-1421): `ObjectLayerOpsTest` (each object edit, undo, ids,
+  `nextobjectid`, refused shapes), `ObjectRoundTripTest` (every repository map unchanged after object edits elsewhere,
+  and read by the runtime), `ObjectInspectorTest` (rows typed by the component schema), `ObjectSpawnTest` (typed
+  properties written by the inspector spawn into the components through `MapSpawner`), `ObjectLayerViewDrawTest`;
+  `RoomViewTest` (connectors from drags; `Room.fromMap` problems appear and clear; room properties, layers and New
+  Room templates read by the runtime), `RoomDrawTest` (the Connector tool and the New Room dialog in headless ImGui),
+  `RoomSetDocumentTest` (lossless, overrides in key order, checks, undo), `RoomSetPreviewTest` (the preview's checksum
+  and cells equal the game's `GdxAssets` + `LevelGenerator` for demo-level-graphs' three sets, three seeds each;
+  unsaved edits; unpicked rooms; the tab draws). Manual (developer): the Connector tool's feel, the Room Set tab's
+  layout.
 - Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
   exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
   map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and
