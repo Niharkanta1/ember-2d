@@ -19,7 +19,8 @@ The example is the **procedural levels demo**, `demos/demo-procgen`.
 > waiting for review. Section 8b (saving and exporting, F-073) added 2026-12-09 from the `state` package and
 > `demo-level-saves`; waiting for review. Section 8e (progression, F-080) added 2026-12-11 from kit-procgen's `world`
 > package, kit-common's `Gates` and `demo-metroidvania-gen`; waiting for review.
-> Section 7 gained `StepInfo` (F-075) 2026-12-12; waiting for review.
+> Section 7 gained `StepInfo` (F-075) 2026-12-12, then `StepSetup` and Play this seed (`DevLevel`, I-1431)
+> 2026-12-12; waiting for review.
 
 | Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
 |---|---|---|---|
@@ -146,6 +147,33 @@ steps.step("lava_lakes", LavaLakes::new, new StepInfo(StepInfo.SHAPE, "a few lak
 ```
 Every built-in step is described this way (`StepRegistry.info(name)`). `steps.describe(name, info)` describes a step
 that is already registered.
+
+So that the editor's preview can run your steps, put them in a `StepSetup` and list that class in
+`core/src/main/resources/META-INF/services/dev.ember2d.kit.procgen.StepSetup`. Your game should register through the
+same class, so the game and the editor use the same registry. After **Build** in the preview, the editor finds the
+class on the game's classpath. The example is `demos/demo-graph-preview` (`DemoSteps`: a `lanterns` step and the
+`jump` check):
+```java
+public final class DemoSteps implements StepSetup {
+    @Override
+    public void register(StepRegistry steps) {
+        steps.reach("jump", new JumpReachability(3, 5, new String[] {"rock"}, new String[0]));
+        steps.step("lanterns", Lanterns::new, new StepInfo(StepInfo.PLACE, "...", List.of(...), false));
+    }
+}
+// in the game
+StepRegistry steps = new StepRegistry();
+ProcgenKit.register(steps);
+new DemoSteps().register(steps);
+```
+
+**Play this seed.** The editor's preview can start the game's dev run at a graph, seed and set of values. It passes
+them as the system properties `ember.levelgen.graph`, `ember.levelgen.seed` and `ember.levelgen.params`
+(`name=value;name=value`). `LevelGenerator.generateAsync(id, seed, params)` applies them by itself, once, to the
+first generation of that ID; later generations, such as "New seed", use your own seed again. If your game picks its
+first level itself, read the properties with `DevLevel.requested()`; `demo-graph-preview` does this to open the
+requested graph. Only the editor's Gradle init script sets these properties, on the desktop `run` task, so release
+builds and Android never see them.
 
 ## 8. Testing and tuning
 - `gradlew :demos:demo-procgen:core:seedSweep -Pseeds=1000` generates every pipeline over that many seeds and reports

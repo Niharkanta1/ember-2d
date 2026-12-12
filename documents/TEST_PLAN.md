@@ -268,6 +268,17 @@
   `OpenAsGraphTest` (demo-procgen's four pipelines as graphs give the pipelines' checksums, three seeds each),
   `LevelGraphPanelTest` (the tab draws; demos never saved). Manual (developer): the canvas's feel, the form's
   layout.
+- Editor graph preview (F-075, I-1431):
+  - `kit-procgen` `DevLevelTest` (properties parsed; the first generation of the requested ID uses them, once).
+  - Editor `GraphPreviewTest`: preview checksums equal demo-level-graphs' stored ones and the game's generator,
+    with demo-graph-preview's own steps loaded from its classpath. Also debounce and cancel, node results, the
+    greyed last good level and the failing node.
+  - Editor `GameStepsTest`: `StepSetup` found on a classpath, the init scripts.
+  - `demo-graph-preview` `DemoStepsTest`.
+  - Scripted Play this seed: run `:demos:demo-graph-preview:desktop:run` with the editor's `play-seed.init.gradle`
+    and `JAVA_TOOL_OPTIONS=-Ddemo.graphpreview.exit=true`. The log line's checksum equals the one the preview gives
+    for that seed and those values (`GraphPreviewTest` prints it).
+  - Manual (developer): the preview's layout and feel, Build from the editor.
 - Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
   exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
   map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and

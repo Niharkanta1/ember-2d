@@ -496,7 +496,7 @@ an Android build; unsupported widgets/settings are reported rather than silently
 existing Gradle tasks; the editor reports failure accurately, keeps required mapping files, and
 does not expose secrets.
 
-### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09; F-074 implemented 2026-12-12; I-1430 done 2026-12-12)
+### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09; F-074 implemented 2026-12-12; F-075 implemented 2026-12-12)
 
 The editor half of the level generation framework (gap analysis and decisions in ADR-030; run-time tasks F-072,
 F-073, F-077, F-078 in `IMPLEMENTATION_PLAN.md`). Rooms stay Tiled maps, generated levels are baked to ordinary
@@ -516,7 +516,7 @@ for a seed. Built-in demos: editable, never saved. Package `dev.ember2d.editor.l
   bypass, parameter forms from `StepInfo` (added to `kit-procgen`), the graph's declared parameters, undo, atomic save,
   Problems from `LevelGraph.parse`; New Level Graph from templates (dungeon, cave, platformer rooms, overworld) and
   Open as Graph for `*.gen.json` pipelines (`PipelineGraphs.convert`).
-- **I-1431 Graph preview (F-075):** the level drawn with the runtime map renderer for a seed (typed, New seed,
+- **I-1431 Graph preview (F-075, done 2026-12-12; drawn with ImGui draw lists, the game's steps loaded by Build, feature demo `demo-graph-preview`):** the level drawn with the runtime map renderer for a seed (typed, New seed,
   Again), attempts and the failing node with its reason, each node's own result on click (`NodeState`), node times,
   parameter sliders; Play with this seed (the dev property passes graph ID, seed and parameters to the game).
 - **I-1440, I-1442, I-1444 Bake and customise (F-076, Ready):** Bake to Map (a TMX in the game's `maps/` that refers to its
