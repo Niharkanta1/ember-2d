@@ -88,13 +88,16 @@ final class ObjectLayerView {
             if (current) {
                 ImGui.pushStyleColor(imgui.flag.ImGuiCol.Button, 0.94f, 0.48f, 0.23f, 0.85f);
             }
-            if (ImGui.smallButton(t.label + "##objtool")) {
+            boolean connector = t == MapEditorSession.ObjectTool.RECTANGLE && session.onConnectors();
+            String label = connector ? "Connector" : t.label;
+            if (ImGui.smallButton(label + "##objtool")) {
                 session.objectTool(t);
             }
             if (current) {
                 ImGui.popStyleColor();
             }
-            ImGui.setItemTooltip(t.label + " (" + t.key + ")");
+            ImGui.setItemTooltip(connector ? "Connector (R): drag along an edge; the side is set from the edge"
+                    : label + " (" + t.key + ")");
             ImGui.sameLine();
         }
         ImGui.textDisabled("New objects:");
@@ -147,6 +150,13 @@ final class ObjectLayerView {
             float[] end = snapped(hoverMap, false);
             float[] a = canvas.screen(current, pressAt[0], pressAt[1]);
             float[] b = canvas.screen(current, end[0], end[1]);
+            if (session.onConnectors()) {
+                MapDocument doc = session.document();
+                RoomView.Connector c = RoomView.connectorFor(pressAt[0], pressAt[1], hoverMap[0], hoverMap[1],
+                        doc.width(), doc.height(), doc.tileWidth(), doc.tileHeight());
+                a = canvas.screen(current, c.x(), c.y());
+                b = canvas.screen(current, c.x() + c.width(), c.y() + c.height());
+            }
             draw.addRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]),
                     COLOR_NEW, 0f, 0, 1.5f);
         }
@@ -185,6 +195,9 @@ final class ObjectLayerView {
                 draw.addRectFilled(a[0], a[1], b[0], b[1], COLOR_OBJECT_FILL);
             }
             draw.addRect(a[0], a[1], b[0], b[1], line, 0f, 0, selected ? 2.5f : 1.5f);
+            if (layer.equals(RoomView.CONNECTORS) && o.properties().containsKey("side")) {
+                drawOpening(draw, a, b, o.properties().get("side").value(), active ? COLOR_NEW : COLOR_FAINT);
+            }
             if (selected && active && o.editable() && session.selectedIds().size() == 1) {
                 for (float[] h : handles(a, b)) {
                     draw.addRectFilled(h[0] - HANDLE, h[1] - HANDLE, h[0] + HANDLE, h[1] + HANDLE, COLOR_SELECTED);
@@ -197,6 +210,31 @@ final class ObjectLayerView {
                 draw.addText(a[0] + 4f, a[1] - ImGui.getFontSize() - 2f, COLOR_LABEL, label);
             }
         }
+    }
+
+    /** A room connector's opening: an arrow pointing out of the room through its side. */
+    private static void drawOpening(ImDrawList draw, float[] a, float[] b, String side, int color) {
+        float cx = (a[0] + b[0]) / 2f;
+        float cy = (a[1] + b[1]) / 2f;
+        float len = Math.max(8f, Math.min(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 0.8f);
+        float dx = 0f;
+        float dy = 0f;
+        switch (side.trim().toLowerCase(Locale.ROOT)) {
+            case "left" -> dx = -1f;
+            case "right" -> dx = 1f;
+            case "up" -> dy = -1f;
+            case "down" -> dy = 1f;
+            default -> {
+                return;
+            }
+        }
+        float tx = cx + dx * len;
+        float ty = cy + dy * len;
+        draw.addLine(cx - dx * len * 0.3f, cy - dy * len * 0.3f, tx, ty, color, 2f);
+        float px = -dy;
+        float py = dx;
+        draw.addTriangleFilled(tx + dx * 5f, ty + dy * 5f, tx + px * 4f, ty + py * 4f, tx - px * 4f, ty - py * 4f,
+                color);
     }
 
     /** The prefab's sprite at the spawn position (centre bottom of a rectangle, the point itself). */
@@ -327,8 +365,12 @@ final class ObjectLayerView {
                             resizeBounds[3]);
                 }
             } else if (session.objectTool() == MapEditorSession.ObjectTool.RECTANGLE && hoverMap != null) {
-                float[] end = snapped(hoverMap, false);
-                session.placeRectangle(pressAt[0], pressAt[1], end[0], end[1]);
+                if (session.onConnectors()) {
+                    session.placeConnector(pressAt[0], pressAt[1], hoverMap[0], hoverMap[1]);
+                } else {
+                    float[] end = snapped(hoverMap, false);
+                    session.placeRectangle(pressAt[0], pressAt[1], end[0], end[1]);
+                }
             }
         } catch (IllegalArgumentException e) {
             problem = e.getMessage();

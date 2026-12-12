@@ -125,6 +125,12 @@ public final class MapEditorPanel implements Disposable {
     /** F-074: the canvas and side panel on an object layer. */
     private final ObjectLayerView objectView;
     private String objectLayerShown;
+    /** F-074: the room panel's inputs and the room's problems (computed when the map changes). */
+    private final Map<String, ImString> roomInputs = new LinkedHashMap<>();
+    private int roomInputsVersion = -1;
+    private List<String> roomProblems = List.of();
+    private int roomProblemsVersion = -1;
+    private Object roomProblemsMap;
     private float sideWidth = SIDE_WIDTH;
 
     // GL
@@ -288,6 +294,11 @@ public final class MapEditorPanel implements Disposable {
         }
         if (objectView.problem() != null) {
             out.add("Map " + name + ": " + objectView.problem());
+        }
+        if (RoomView.isRoomMap(session.document())) {
+            for (String p : roomProblems()) {
+                out.add("Room " + name + ": " + p);
+            }
         }
         if (stopped != null) {
             out.add("Map " + name + ": canvas stopped: " + stopped);
@@ -1171,6 +1182,9 @@ public final class MapEditorPanel implements Disposable {
                 && ImGui.collapsingHeader("Terrain", ImGuiTreeNodeFlags.DefaultOpen)) {
             drawTerrain(host);
         }
+        if (RoomView.isRoomMap(session.document()) && ImGui.collapsingHeader("Room", ImGuiTreeNodeFlags.DefaultOpen)) {
+            drawRoom();
+        }
         if (ImGui.collapsingHeader("Layers", ImGuiTreeNodeFlags.DefaultOpen)) {
             drawLayers(host);
         }
@@ -1215,6 +1229,84 @@ public final class MapEditorPanel implements Disposable {
         }
         if (current != null) {
             drawLayerSettings(current, host);
+        }
+    }
+
+    // ------------------------------------------------------------------ room (F-074)
+
+    /** The room's problems as the runtime's room reader reports them, for the map as it is now. */
+    List<String> roomProblems() {
+        MapDocument doc = session.document();
+        TileMap map = runtime.map();
+        if (doc.version != roomProblemsVersion || map != roomProblemsMap) {
+            roomProblemsVersion = doc.version;
+            roomProblemsMap = map;
+            String file = doc.file().getFileName().toString();
+            String id = file.contains(".") ? file.substring(0, file.lastIndexOf('.')) : file;
+            try {
+                roomProblems = RoomView.problems(doc, map == null ? null : map.tiled(), id);
+            } catch (RuntimeException e) {
+                roomProblems = List.of(id + ": " + e.getMessage());
+            }
+        }
+        return roomProblems;
+    }
+
+    private void drawRoom() {
+        MapDocument doc = session.document();
+        if (doc.structure != roomInputsVersion) {
+            roomInputsVersion = doc.structure;
+            for (String name : RoomView.PROPERTIES.keySet()) {
+                String v = RoomView.property(doc, name);
+                roomInputs.computeIfAbsent(name, k -> new ImString(256)).set(v == null ? "" : v);
+            }
+        }
+        ImGui.textDisabled("Read by the room stitchers (F-040); a room set can override them.");
+        ImGui.beginDisabled(readOnly());
+        ImGui.pushItemWidth(-90f);
+        for (String name : RoomView.PROPERTIES.keySet()) {
+            ImString in = roomInputs.get(name);
+            String hint = switch (name) {
+                case "tags" -> "start, exit, boss, treasure ...";
+                case "weight" -> "1";
+                case "min" -> "0";
+                case "max" -> "no limit";
+                default -> "0";
+            };
+            ImGui.inputTextWithHint(name + "##room", hint, in);
+            if (ImGui.isItemDeactivatedAfterEdit()) {
+                String value = in.get();
+                run(() -> session.setRoomProperty(name, value));
+            }
+        }
+        ImGui.popItemWidth();
+        boolean floor = RoomView.emptyIsFloor(doc);
+        if (ImGui.checkbox("Cells without a tile are floor (empty = floor)", floor)) {
+            run(() -> session.setEmptyIsFloor(!floor));
+        }
+        ImGui.setItemTooltip("Side-on rooms where no tile is air; otherwise such cells keep the level's cell");
+        for (String layer : List.of(RoomView.CONNECTORS, RoomView.CHANCE, RoomView.MARKERS, RoomView.TERRAIN)) {
+            if (doc.layer(layer) == null) {
+                if (ImGui.smallButton("+ " + layer + "##roomLayer")) {
+                    run(() -> session.addRoomLayer(layer));
+                }
+                ImGui.setItemTooltip(switch (layer) {
+                    case RoomView.CONNECTORS -> "The openings: rectangles on the edges with a side (Connector tool)";
+                    case RoomView.CHANCE -> "Tiles with a chance property: wall or floor by chance";
+                    case RoomView.MARKERS -> "Points for the generator (not spawned)";
+                    default -> "Paint terrain with the Terrain brush (F-077)";
+                });
+                ImGui.sameLine();
+            }
+        }
+        ImGui.newLine();
+        ImGui.endDisabled();
+        List<String> problems = roomProblems();
+        if (problems.isEmpty()) {
+            ImGui.textDisabled("No room problems.");
+        }
+        for (String p : problems) {
+            Theme.warning(p);
         }
     }
 

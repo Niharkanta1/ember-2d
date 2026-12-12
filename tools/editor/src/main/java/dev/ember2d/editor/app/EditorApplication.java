@@ -19,6 +19,8 @@ import dev.ember2d.editor.autotile.AutotileFiles;
 import dev.ember2d.editor.autotile.AutotilePanel;
 import dev.ember2d.editor.autotile.NewAutotileTableDialog;
 import dev.ember2d.editor.input.InputPanel;
+import dev.ember2d.editor.levelgen.RoomSetDocument;
+import dev.ember2d.editor.levelgen.RoomSetPanel;
 import dev.ember2d.editor.map.MapEditorPanel;
 import dev.ember2d.editor.map.MapFiles;
 import dev.ember2d.editor.map.NewMapDialog;
@@ -172,7 +174,7 @@ public final class EditorApplication implements ApplicationListener {
         public void saveAllAndExit() {
             saveAllDocuments();
             if (sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty() || particlesDirty()
-                    || uiLayoutsDirty() || inputsDirty() || prefabsDirty()) {
+                    || uiLayoutsDirty() || inputsDirty() || roomSetsDirty() || prefabsDirty()) {
                 LOG.warn("Save All and Exit: some documents could not be saved; the editor stays open");
             } else {
                 exitGuard.saveSucceeded();
@@ -588,6 +590,17 @@ public final class EditorApplication implements ApplicationListener {
     private final List<OpenInput> openInputs = new ArrayList<>();
     private OpenInput activeInput;
     private OpenInput pendingCloseInput;
+
+    /** F-074: Room Set tabs for {@code *.rooms.json}. */
+    private record OpenRoomSet(RoomSetPanel panel, ProjectInspector.GameProject game) {
+    }
+
+    private final List<OpenRoomSet> openRoomSets = new ArrayList<>();
+    /** The Room Set tab with the keyboard focus this frame (Ctrl+S, Ctrl+Z go to it), or null. */
+    private OpenRoomSet activeRoomSet;
+    private OpenRoomSet pendingCloseRoomSet;
+    private final dev.ember2d.editor.map.NewRoomDialog newRoomDialog = new dev.ember2d.editor.map.NewRoomDialog();
+    private ProjectInspector.GameProject newRoomGame;
     private OpenInput screenshotInput;
     private ProjectInspector.GameProject newMapGame;
     private boolean tilesetForNewMap;
@@ -860,6 +873,7 @@ public final class EditorApplication implements ApplicationListener {
         CLOSE_PARTICLE,
         CLOSE_UI_LAYOUT,
         CLOSE_INPUT,
+        CLOSE_ROOM_SET,
         EXIT
     }
 
@@ -1179,6 +1193,7 @@ public final class EditorApplication implements ApplicationListener {
         frameGuard.panel("Particle Effects", this::drawParticles);
         frameGuard.panel("UI Layouts", this::drawUiLayouts);
         frameGuard.panel("Input", this::drawInputs);
+        frameGuard.panel("Room Sets", this::drawRoomSets);
         frameGuard.panel("Inspector", this::drawInspector);
         frameGuard.panel("System Pipeline", this::drawSystemPipeline);
         frameGuard.panel("Task Output", this::drawTaskOutput);
@@ -1231,7 +1246,7 @@ public final class EditorApplication implements ApplicationListener {
      */
     public boolean closeRequested() {
         return exitGuard.requestExit(sceneDirty || mapsDirty() || tablesDirty() || animationsDirty() || materialsDirty()
-                || particlesDirty() || uiLayoutsDirty() || inputsDirty() || prefabsDirty())
+                || particlesDirty() || uiLayoutsDirty() || inputsDirty() || roomSetsDirty() || prefabsDirty())
                 == ExitGuard.Decision.ALLOW;
     }
 
@@ -1263,7 +1278,9 @@ public final class EditorApplication implements ApplicationListener {
             setScale(100);
         }
         if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.S)) {
-            if (activeInput != null) {
+            if (activeRoomSet != null) {
+                activeRoomSet.panel().save();
+            } else if (activeInput != null) {
                 activeInput.panel().requestSave(activeInput.host());
             } else if (activeUiLayout != null) {
                 activeUiLayout.panel().requestSave(activeUiLayout.host());
@@ -1283,7 +1300,17 @@ public final class EditorApplication implements ApplicationListener {
                 saveEcsWorld();
             }
         }
-        if (activeInput != null) {
+        if (activeRoomSet != null) {
+            if (!ImGui.getIO().getWantTextInput()) {
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
+                    activeRoomSet.panel().undo();
+                }
+                if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Y)
+                        || ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.ImGuiMod_Shift | ImGuiKey.Z)) {
+                    activeRoomSet.panel().redo();
+                }
+            }
+        } else if (activeInput != null) {
             if (!ImGui.getIO().getWantTextInput()) {
                 if (ImGui.isKeyChordPressed(ImGuiKey.ImGuiMod_Ctrl | ImGuiKey.Z)) {
                     activeInput.panel().undo();
@@ -1596,6 +1623,34 @@ public final class EditorApplication implements ApplicationListener {
             }
             if (ImGui.menuItem("Close Input Bindings", "", false, activeInput != null)) {
                 requestCloseInput(activeInput);
+            }
+            ImGui.separator();
+            if (ImGui.menuItem("New Room...", "", false, canCreateMaps)) {
+                newRoomGame = selectedEcsGame;
+                newRoomDialog.open(GameManifest.assetsDirFor(newRoomGame));
+            }
+            if (ImGui.beginMenu("Open Room Set", selectedEcsGame != null)) {
+                Path roomAssets = GameManifest.assetsDirFor(selectedEcsGame);
+                List<Path> sets = roomSetFiles(roomAssets);
+                for (Path set : sets) {
+                    if (ImGui.menuItem(dev.ember2d.editor.map.MapFiles.relative(roomAssets, set))) {
+                        openRoomSet(selectedEcsGame, set);
+                    }
+                }
+                if (sets.isEmpty()) {
+                    ImGui.textDisabled("No *.rooms.json files in the game's assets.");
+                }
+                ImGui.endMenu();
+            }
+            if (ImGui.menuItem("New Room Set...", "", false, canCreateMaps)) {
+                newRoomSet(selectedEcsGame);
+            }
+            boolean roomSetSavable = activeRoomSet != null && activeRoomSet.panel().dirty();
+            if (ImGui.menuItem("Save Room Set", "Ctrl+S", false, roomSetSavable)) {
+                activeRoomSet.panel().save();
+            }
+            if (ImGui.menuItem("Close Room Set", "", false, activeRoomSet != null)) {
+                requestCloseRoomSet(activeRoomSet);
             }
             ImGui.separator();
             if (ImGui.menuItem("Import Assets...", "", false, assetBrowser != null && !assetBrowser.writeBlocked())) {
@@ -1933,6 +1988,9 @@ public final class EditorApplication implements ApplicationListener {
         }
         for (OpenInput input : openInputs) {
             imgui.internal.ImGui.dockBuilderDockWindow(inputWindowId(input.panel()), sceneNode.get());
+        }
+        for (OpenRoomSet set : openRoomSets) {
+            imgui.internal.ImGui.dockBuilderDockWindow(roomSetWindowId(set.panel()), sceneNode.get());
         }
         imgui.internal.ImGui.dockBuilderDockWindow(INSPECTOR_WINDOW, inspectorNode.get());
         imgui.internal.ImGui.dockBuilderDockWindow(PIPELINE_WINDOW, inspectorNode.get());
@@ -2318,6 +2376,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenInput input : openInputs) {
             n += input.panel().dirty() ? 1 : 0;
         }
+        for (OpenRoomSet set : openRoomSets) {
+            n += set.panel().dirty() ? 1 : 0;
+        }
         return n + (prefabsDirty() ? 1 : 0);
     }
 
@@ -2434,6 +2495,11 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenInput input : openInputs) {
             if (file.equals(input.panel().file())) {
                 return "Close its Input tab first.";
+            }
+        }
+        for (OpenRoomSet set : openRoomSets) {
+            if (file.equals(set.panel().file())) {
+                return "Close its Room Set tab first.";
             }
         }
         return null;
@@ -3944,6 +4010,143 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    // ---- F-074: Room Set tabs ----
+
+    private static String roomSetWindowId(RoomSetPanel panel) {
+        return "###roomset:" + panel.file();
+    }
+
+    /** Every {@code *.rooms.json} in the game's assets. */
+    private static List<Path> roomSetFiles(Path assets) {
+        if (!Files.isDirectory(assets)) {
+            return List.of();
+        }
+        try (java.util.stream.Stream<Path> files = Files.walk(assets)) {
+            return files.filter(f -> f.getFileName().toString().endsWith(".rooms.json"))
+                    .filter(f -> Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    private void drawRoomSets() {
+        activeRoomSet = null;
+        OpenRoomSet close = null;
+        for (OpenRoomSet set : List.copyOf(openRoomSets)) {
+            RoomSetPanel panel = set.panel();
+            String title = Icons.label(Icons.LAYERS, "Room Set: ") + panel.file().getFileName()
+                    + (panel.dirty() ? " *" : "") + tabState(false, panel.saveBlockedReason(), panel.edited())
+                    + roomSetWindowId(panel);
+            if (sceneDockId != 0) {
+                ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
+            }
+            ImBoolean open = new ImBoolean(true);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 4f, 4f);
+            boolean visible = ImGui.begin(title, open);
+            ImGui.popStyleVar();
+            if (visible) {
+                ProjectInspector.GameProject game = set.game();
+                panel.draw(() -> roomSetManifest(game));
+                if (panel.focused()) {
+                    activeRoomSet = set;
+                }
+            }
+            ImGui.end();
+            if (!open.get()) {
+                close = set;
+            }
+        }
+        if (close != null) {
+            requestCloseRoomSet(close);
+        }
+    }
+
+    private record CachedManifest(java.nio.file.attribute.FileTime modified, GameManifest manifest) {
+    }
+
+    private final Map<Path, CachedManifest> roomSetManifests = new java.util.HashMap<>();
+
+    /** The game's manifest for its Room Set tabs, read again when the file changes. */
+    private GameManifest roomSetManifest(ProjectInspector.GameProject game) {
+        Path file = GameManifest.assetsDirFor(game).resolve("manifest.json");
+        try {
+            java.nio.file.attribute.FileTime modified = Files.getLastModifiedTime(file);
+            CachedManifest cached = roomSetManifests.get(file);
+            if (cached == null || !cached.modified().equals(modified)) {
+                cached = new CachedManifest(modified, GameManifest.read(game));
+                roomSetManifests.put(file, cached);
+            }
+            return cached.manifest();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private boolean roomSetsDirty() {
+        for (OpenRoomSet set : openRoomSets) {
+            if (set.panel().dirty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Opens a room set in its Room Set tab (File › Open Room Set); one tab per file. */
+    private void openRoomSet(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenRoomSet set : openRoomSets) {
+            if (normalized.equals(set.panel().file())) {
+                ImGui.setWindowFocus(roomSetWindowId(set.panel()));
+                return;
+            }
+        }
+        try {
+            RoomSetPanel panel = RoomSetPanel.open(normalized, game.builtInDemo() ? DEMO_NOT_SAVED : null);
+            openRoomSets.add(new OpenRoomSet(panel, game));
+            Log.get("editor.levelgen").info("Opened room set " + normalized);
+            ImGui.setWindowFocus(roomSetWindowId(panel));
+        } catch (IOException e) {
+            manifestProblem = "Could not open the room set: " + e.getMessage();
+            LOG.warn(manifestProblem, e);
+        }
+    }
+
+    /** File › New Room Set…: {@code rooms/set.rooms.json} (or set2, set3, ...), then its tab. */
+    private void newRoomSet(ProjectInspector.GameProject game) {
+        Path dir = GameManifest.assetsDirFor(game).resolve("rooms");
+        Path file = dir.resolve("set.rooms.json");
+        for (int i = 2; Files.exists(file); i++) {
+            file = dir.resolve("set" + i + ".rooms.json");
+        }
+        try {
+            Files.createDirectories(dir);
+            dev.ember2d.editor.map.MapFiles.writeAll(Map.of(file,
+                    RoomSetDocument.emptySet().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            updateManifestFor(game, "room set");
+            openRoomSet(game, file);
+        } catch (IOException e) {
+            manifestProblem = "Could not create the room set: " + e.getMessage();
+            LOG.warn(manifestProblem, e);
+        }
+    }
+
+    private void requestCloseRoomSet(OpenRoomSet set) {
+        if (set.panel().dirty()) {
+            pendingCloseRoomSet = set;
+            openConfirmation(ConfirmationAction.CLOSE_ROOM_SET);
+        } else {
+            closeRoomSet(set);
+        }
+    }
+
+    private void closeRoomSet(OpenRoomSet set) {
+        set.panel().dispose();
+        openRoomSets.remove(set);
+        if (activeRoomSet == set) {
+            activeRoomSet = null;
+        }
+    }
+
     // ---- F-057: Autotile tabs ----
 
     private static String tableWindowId(AutotilePanel panel) {
@@ -4128,6 +4331,11 @@ public final class EditorApplication implements ApplicationListener {
                 closeInput(input);
             }
         }
+        for (OpenRoomSet set : List.copyOf(openRoomSets)) {
+            if (set.game().root().equals(game.root())) {
+                closeRoomSet(set);
+            }
+        }
         materialManifests.remove(game.root().toAbsolutePath().normalize());
     }
 
@@ -4142,6 +4350,13 @@ public final class EditorApplication implements ApplicationListener {
     }
 
     private void drawMapDialogs() {
+        if (newRoomGame != null) {
+            ProjectInspector.GameProject roomGame = newRoomGame;
+            newRoomDialog.draw(file -> {
+                updateManifestFor(roomGame, "room");
+                openMap(roomGame, file);
+            });
+        }
         if (newTableGame != null) {
             ProjectInspector.GameProject tableGame = newTableGame;
             newTableDialog.draw((table, tileset) -> {
@@ -5366,6 +5581,9 @@ public final class EditorApplication implements ApplicationListener {
         for (OpenInput input : openInputs) {
             candidates.addAll(input.panel().problems());
         }
+        for (OpenRoomSet set : openRoomSets) {
+            candidates.addAll(set.panel().problems());
+        }
         candidates.addAll(buildPanel.problems());   // F-066
         if (audioOpen.get() && selectedEcsGame != null) {   // F-064: while the Audio panel is open
             candidates.addAll(audioPanel.problems());
@@ -5697,6 +5915,28 @@ public final class EditorApplication implements ApplicationListener {
                     finishConfirmation();
                 }
             }
+            case CLOSE_ROOM_SET -> {
+                RoomSetPanel panel = pendingCloseRoomSet == null ? null : pendingCloseRoomSet.panel();
+                ImGui.text("The room set has unsaved changes.");
+                ImGui.text(panel == null ? "" : panel.file().toString());
+                if (ImGui.button("Save and Close")) {
+                    if (panel != null && panel.save() == null) {
+                        closeRoomSet(pendingCloseRoomSet);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Discard and Close")) {
+                    if (pendingCloseRoomSet != null) {
+                        closeRoomSet(pendingCloseRoomSet);
+                    }
+                    finishConfirmation();
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Cancel")) {
+                    finishConfirmation();
+                }
+            }
             case EXIT -> {
                 if (sceneDirty) {
                     ImGui.text("The ECS World has unsaved changes.");
@@ -5738,6 +5978,11 @@ public final class EditorApplication implements ApplicationListener {
                 for (OpenInput input : openInputs) {
                     if (input.panel().dirty()) {
                         ImGui.text("Unsaved input bindings: " + input.panel().file());
+                    }
+                }
+                for (OpenRoomSet set : openRoomSets) {
+                    if (set.panel().dirty()) {
+                        ImGui.text("Unsaved room set: " + set.panel().file());
                     }
                 }
                 if (prefabs != null) {
@@ -6629,6 +6874,11 @@ public final class EditorApplication implements ApplicationListener {
                 input.panel().save(input.host());
             }
         }
+        for (OpenRoomSet set : openRoomSets) {
+            if (set.panel().dirty()) {
+                set.panel().save();
+            }
+        }
     }
 
     /** F-060: the Scene View's Lighting and Light gizmos toggles and preview layers, as remembered for the game. */
@@ -6932,6 +7182,10 @@ public final class EditorApplication implements ApplicationListener {
                 input.panel().dispose();
             }
             openInputs.clear();
+            for (OpenRoomSet set : openRoomSets) {
+                set.panel().dispose();
+            }
+            openRoomSets.clear();
             for (AnimationAssets assets : animationAssets.values()) {
                 assets.dispose();
             }

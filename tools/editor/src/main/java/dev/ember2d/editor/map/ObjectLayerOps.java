@@ -142,11 +142,26 @@ final class ObjectLayerOps {
      */
     Added add(String layerPath, String name, String type, float x, float y, float width, float height,
             boolean point) {
+        return add(layerPath, name, type, x, y, width, height, point, Map.of(), point ? "Add point" : "Add rectangle");
+    }
+
+    /** As {@link #add}, with custom properties (plain types), in one undo step named {@code label}. */
+    Added add(String layerPath, String name, String type, float x, float y, float width, float height,
+            boolean point, Map<String, MapObjectData.TypedValue> properties, String label) {
         Object layer = requireLayer(layerPath);
+        Map<String, String> checked = new LinkedHashMap<>();
+        for (Map.Entry<String, MapObjectData.TypedValue> p : properties.entrySet()) {
+            checked.put(p.getKey(), check(p.getValue().type(), p.getValue().value()));
+        }
         int[] id = new int[1];
-        MapDocument.Change c = doc.edit(point ? "Add point" : "Add rectangle", () -> {
+        MapDocument.Change c = doc.edit(label, () -> {
             id[0] = takeObjectId();
-            attach(layer, create(id[0], name, type, x, y, point ? 0f : width, point ? 0f : height, point));
+            Object n = create(id[0], name, type, x, y, point ? 0f : width, point ? 0f : height, point);
+            attach(layer, n);
+            for (Map.Entry<String, MapObjectData.TypedValue> p : properties.entrySet()) {
+                MapDocument.setProperty(n, p.getKey(), p.getValue().type(), checked.get(p.getKey()),
+                        depthOf(layer) + 1);
+            }
         });
         return new Added(c, List.of(id[0]));
     }

@@ -652,6 +652,70 @@ final class MapEditorSession {
         return true;
     }
 
+    /** Whether the current layer is a room map's {@code connectors} layer (the Rectangle tool draws connectors). */
+    boolean onConnectors() {
+        return RoomView.CONNECTORS.equals(objectLayer()) && RoomView.isRoomMap(doc);
+    }
+
+    /**
+     * The Connector tool: a drag between two map pixels becomes a connector on the nearest edge with its {@code side}
+     * (one undo step); it becomes the selection.
+     */
+    boolean placeConnector(float x0, float y0, float x1, float y1) {
+        if (objectEditBlocked() != null || !onConnectors()) {
+            return false;
+        }
+        RoomView.Connector c = RoomView.connectorFor(x0, y0, x1, y1, doc.width(), doc.height(), doc.tileWidth(),
+                doc.tileHeight());
+        ObjectLayerOps.Added a = objectOps.add(objectLayer(), "", "", c.x(), c.y(), c.width(), c.height(), false,
+                Map.of("side", new MapObjectData.TypedValue("string", c.sideName())), "Add " + c.sideName()
+                        + " connector");
+        history.record(a.change(), null);
+        selectObjects(a.ids(), false);
+        return true;
+    }
+
+    /** Sets (or with a blank value removes) a room property; bad values throw before anything changes. */
+    boolean setRoomProperty(String name, String value) {
+        if (readOnly()) {
+            return false;
+        }
+        String checked = RoomView.check(name, value);
+        history.record(mapOps.setProperty(name, RoomView.PROPERTIES.get(name), checked), null);
+        return true;
+    }
+
+    /** {@code empty = floor} on or off. */
+    boolean setEmptyIsFloor(boolean on) {
+        if (readOnly()) {
+            return false;
+        }
+        history.record(mapOps.setProperty("empty", "string", on ? "floor" : null), null);
+        return true;
+    }
+
+    /**
+     * Adds a room layer when it is missing: {@code connectors} and {@code markers} (object layers, not spawned),
+     * {@code chance} and {@code terrain} (tile layers); returns false when it is already there.
+     */
+    boolean addRoomLayer(String name) {
+        if (readOnly() || doc.layer(name) != null) {
+            return false;
+        }
+        boolean objects = name.equals(RoomView.CONNECTORS) || name.equals(RoomView.MARKERS);
+        int index = doc.layers().stream().filter(l -> !l.path().contains("/")).toList().size();
+        MapDocument.SnapshotChange added = (MapDocument.SnapshotChange) layerOps.add("", index, name, objects
+                ? MapDocument.LayerKind.OBJECTS : MapDocument.LayerKind.TILES);
+        if (objects) {
+            // one undo step: the layer and its spawn = false
+            MapDocument.SnapshotChange spawn = (MapDocument.SnapshotChange) objectOps.setSpawnOff(name, true);
+            added = new MapDocument.SnapshotChange("Add layer " + name, null, added.before(), spawn.after());
+        }
+        history.record(added, null);
+        layerPath = name;
+        return true;
+    }
+
     /** Moves the selected points and rectangles by a pixel offset (one undo step). */
     boolean moveSelectedObjects(float dx, float dy) {
         List<Integer> ids = editableSelection();
