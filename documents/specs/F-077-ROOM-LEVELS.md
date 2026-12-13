@@ -1,7 +1,8 @@
 # F-077 — Room-based levels at run time: seamless terrain, markers, generated rooms, several tilesets
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–5A below); waiting for the developer's review
+- Status: Implemented 2026-12-13 (I-1450, I-1451; spec written 2026-12-09 under the developer's standing approval for
+  Phase I: "go with best recommended options"; decisions 1A–5A below); spec, guide section and demo await the
+  developer's review
 - Phase: 6 (level generation framework, ADR-030 decisions 1A and 7A; multi-level runs moved to F-080 by amendment 1)
 - Module / package: `kit-procgen` (`rooms` stitchers, `paint`, `build`, new node `room`); feature demo
   `demos/demo-room-terrain`
@@ -118,3 +119,58 @@ Generated rooms live for the generation run (not cached across levels, so seeds 
   generated rooms in room sets; tests.
 - **I-1451** Feature demo `demo-room-terrain`, sweeps, stored checksums, emulator run, guide section (chapter
   `06-procgen.md` "Seamless rooms"), wiki.
+
+## Implementation notes (2026-12-13)
+- **Seamless terrain** (`rooms.RoomSteps`): `rooms_graph`, `rooms_grid` and `rooms_chain` take `terrain`:
+  `{"layer": "terrain", "table": "<bitmask table>", "kind": "<cell kind>"}` (kind defaults to the table's terrain), or
+  `{"layer": ..., "tileset": "<TSX text asset>", "wangSet": "<name>", "terrains": {"<kind>": "<colour>"}}`, plus
+  `firstgid` (default 1) and `properties` for the painted layer.
+  - While a room is stamped, each tile of its terrain layer gives the cell's kind through
+    `TerrainPainter.terrainOfTile` (new: Wang tiles by their colours, corner sets the lowest corner, edge and mixed
+    sets the highest edge; table tiles are the table's terrain). The layer is not pasted.
+  - After stitching and corridors, before the start and exit marks, the layer is painted once over the whole level.
+  - A terrain tile with no kind is a `ProcgenDataException` naming the room map, the cell and the GID.
+  - Without `terrain`, nothing changes: demo-procgen, demo-level-graphs, demo-bake and demo-graph-preview keep their
+    stored checksums.
+- **Markers**: objects on a room's `markers` layer use their name as type when they have none. They are copied with
+  their properties and a `room` property (the room's map ID) onto the level's `markers` layer (`spawn = false`).
+  `GeneratedLevel.markers()` lists them. `place` rules with `at: "marker:<name>"` use only marker cells (the rule's
+  `on` is not checked there), and markers never count as taken cells.
+- **Generated rooms**: room set entries `{"graph": ..., "count": 1..64, "tags", "weight", "min", "max",
+  "difficulty"}` (`RoomSet.Generated`), and a stitcher's `rooms` may also be a list of set IDs and such entries.
+  - When the set loads for a level, each room is generated with a seed from the level's random numbers. They are
+    not cached across levels.
+  - `Room.fromLevel` makes a room from the result: wall kind gives wall, other kinds floor; layers and objects are
+    copied; `connectors` objects become connectors; the graph's `room` header gives tags and weights. IDs are
+    `gen:<graph>/<k>`.
+  - A graph without connectors fails the level with a message naming the graph.
+- **Several tilesets**: `Room.tilesets()` (`TilesetRef(name, firstGid, image)`). When a set loads, every room's
+  tilesets must be among the tile source map's; otherwise it is a data error naming both. The export already writes
+  every tileset (F-073/F-076); `TilesetMatchTest` and the editor's `RoomTerrainBakeTest` check it.
+- **Editor**: the Room Set tab lists a graph entry as "generated: <graph> x <count>" and keeps it when editing.
+- **Demo** `demo-room-terrain`:
+  - One room set (six maps whose walls are drawn with the terrain table, plus two cave rooms a level from
+    `levelgen/cave_room`) stitched by `levelgen/seamless` and `levelgen/pasted`.
+  - Buttons: Seamless, Pasted (same seed), New seed, Time. Markers show as icons, slimes stand on `enemy_spot`
+    markers, and the pool room's water uses the second tileset (`water.tsx`, first GID 243).
+  - The assets are written by `assets-src/demo-room-terrain/make_assets.py`.
+- **Measured** (mean of 20 seeds, 64 x 44 level), rooms step with and without the terrain pass:
+
+  | Where | Seamless | Pasted |
+  |---|---|---|
+  | Desktop | 0.87 ms | 0.37 ms |
+  | Emulator (API 24) | 1.96 ms | 1.25 ms |
+
+  The terrain pass costs about 0.5 to 0.7 ms, under the 2 ms target.
+- **Checksums**: the seamless level of seed 7 is `643c825d500baf31` on desktop (tests and the scripted run) and on
+  the emulator.
+
+## Deviations
+- Tilesets are compared by name, first GID and image file, not by TSX path: libGDX's TMX loader does not keep the
+  TSX path.
+- There is no separate `room` node. Generated rooms are room-set entries, or entries of a stitcher's `rooms` list,
+  which gives the same result with less wiring.
+- The demo switches between the seamless and the pasted level of a seed instead of showing both side by side: two
+  64 x 44 levels do not fit readably in the 480 x 270 view.
+- Acceptance 6: the 1,000-seed sweep runs on desktop (tests). On the emulator, the first level's checksum and the
+  timings were compared.

@@ -114,6 +114,46 @@ centred). Marks named `door_<side>` place that side's connectors instead. A `roo
 `"room": {"tags": ["hall"], "weight": 2, "max": 3}`, gives the map properties. The editor's **Bake to Room** writes
 such rooms into `rooms/` (guide `08-editor.md`, "Baking"); `demos/demo-bake` stitches three baked rooms.
 
+### Seamless rooms (F-077)
+Rooms drawn one by one show their edges where a corridor or another room joins them. To avoid that, draw the walls
+on a tile layer named `terrain` with the terrain brush, and give the stitcher a `terrain` parameter:
+```json
+{"step": "rooms_graph", "rooms": "rooms/caverns", "count": 8,
+ "terrain": {"layer": "terrain", "table": "tiles/grass", "kind": "wall"}}
+```
+- The stitcher reads each terrain tile as a cell kind, does not paste the layer, and paints it once over the whole
+  level after the corridors. Walls then join across seams.
+- `table` is a bitmask table (F-057); `kind` defaults to the table's terrain.
+- With a Wang set, give `"tileset": "<TSX text asset>", "wangSet": "walls"` and, if the colour names are not
+  cell kinds, `"terrains": {"wall": "stone"}`. `firstgid` is the tileset's first GID in the tile source (default 1).
+- A terrain tile that is not in the table or set is an error naming the room, the cell and the GID.
+- Other layers (floor, decoration, `chance`) are pasted as before. Levels without `terrain` are unchanged.
+
+**Markers.** Point objects on an object layer `markers` in a room (`enemy_spot`, `poi`, `spawn`: the name is the
+type) are copied into the level's `markers` layer (not spawned), with their properties and a `room` property (the
+room's map ID).
+- The game reads them with `level.markers()`.
+- `place` can use them: `{"prefab": "enemy/slime", "at": "marker:enemy_spot", "count": [2, 5]}` puts slimes only
+  on those cells.
+
+**Rooms generated per level.** A room set entry can name a room graph (see "Generated rooms" above) instead of a map:
+`{"graph": "levelgen/cave_room", "count": 2, "weight": 2}`. The stitcher's `rooms` may also be a list:
+`["rooms/caverns", {"graph": "levelgen/cave_room", "count": 2}]`.
+- Each level generates its own rooms from its seed. Their IDs are `gen:levelgen/cave_room/0` and `/1`.
+- The entry's `tags`, `weight`, `min`, `max` and `difficulty` replace the graph's `room` header.
+
+**Several tilesets.** The tile source map may list several tilesets (`terrain.tsx` at 1, `water.tsx` at 243).
+- Room maps may use any of them, with the same first GIDs.
+- A room tileset that differs (name, first GID or image) is an error naming both.
+- Exported and baked levels write every tileset.
+
+`demos/demo-room-terrain` stitches one room set both ways. Press **Seamless** and **Pasted** to compare the seams for
+the same seed:
+- blue hearts mark points of interest; faint red coins mark enemy spots, where the slimes stand;
+- the pool's water comes from the second tileset;
+- two cave rooms per level are generated;
+- **Time** compares the two; the terrain pass costs about 0.5 ms a level on desktop, 0.7 ms on the API 24 emulator.
+
 ## 5. Painting
 - `paint` with a **Tiled Wang set** (corner, edge or mixed), read from the tileset's TSX (a `text` asset; libGDX skips
   Wang sets): `terrains` maps cell kinds to the set's colours; later colours win at corners (walls over floor).

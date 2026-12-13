@@ -190,7 +190,7 @@ F-072 to F-082 are part of this framework (ADR-030 amendment 1 adds F-079 to F-0
   `genId`), an optional snapshot used when the fingerprint differs; `genId` to entity after `MapSpawner`; through
   `SaveData`/`SaveCodec` (F-013); I-1411 feature demo `demo-level-saves` (play, change, save, quit, restore; restore
   after a changed room set with and without a snapshot)
-- **F-077 Room-based levels at run time** (Ready 2026-12-09, `specs/F-077-ROOM-LEVELS.md`) — I-1450 rooms with a `terrain` layer autotiled with the
+- **F-077 Room-based levels at run time** (Implemented 2026-12-13, `specs/F-077-ROOM-LEVELS.md`; guide 06 "Seamless rooms" awaits review) — I-1450 rooms with a `terrain` layer autotiled with the
   level after stitching (no seams), a `markers` layer for spawn points and points of interest, rooms generated at
   run time from a room graph (F-076's room output), several tilesets per level; I-1451 feature demo `demo-room-terrain`
   (multi-level runs, `LevelWorld`, moved to F-080 by ADR-030 amendment 1)

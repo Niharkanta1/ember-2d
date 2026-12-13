@@ -329,6 +329,30 @@
     - The editor screenshot run
       `--screenshot <folder> --project <repo> --game demo-world-view --world maps/castle.world` writes `world.png`.
   - Manual (developer): drag and zoom feel, the look of thumbnails, gates and doors, New Room popup, Open in Tiled.
+- Seamless rooms (F-077, I-1450, I-1451):
+  - `kit-procgen`:
+    - `TerrainStitchTest`: a stitched level's terrain equals painting the whole level's kinds, over 20 seeds; a room
+      pasted without the parameter; an unknown tile is an error naming room, cell and GID; Wang tiles read back.
+    - `MarkersTest`: markers keep names, properties and their room; `marker:` placement uses only marker cells.
+    - `GeneratedRoomTest`: generated rooms have stable IDs, the same rooms for the same seed, connectors; set
+      parsing and errors; a graph without connectors is named.
+    - `TilesetMatchTest`: rooms may use any of the source's tilesets; a mismatch names both; the export writes both.
+  - `demos/demo-room-terrain`:
+    - `ChecksumTest`: stored checksums of both pipelines.
+    - `SeedSweepTest`: 1,000 seeds of each are playable; both pipelines give the same cells; slimes stand only on
+      enemy spots; generated rooms are stitched in.
+    - `RoomTerrainDemoTest`: the rooms' tilesets, repainted against pasted terrain, the pool's water.
+    - Architecture rules.
+  - Editor:
+    - `RoomTerrainBakeTest`: the game's loader gives the stored checksum; the bake has both tilesets, passes the
+      round-trip gate and equals the stored `seamless_7.tmx`.
+    - `RoomSetDocumentTest`: graph entries are kept and listed.
+  - Scripted runs:
+    - `:demos:demo-room-terrain:desktop:run` with `JAVA_TOOL_OPTIONS=-Ddemo.roomterrain.time=true` logs the checksum
+      and timings, then quits.
+    - On the emulator: `am start -n dev.ember2d.demo.roomterrain/.android.AndroidLauncher --ez time true`; the
+      checksum must equal the desktop's.
+  - Manual (developer): the seams of Seamless against Pasted.
 - Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
   exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
   map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and
