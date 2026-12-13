@@ -175,6 +175,19 @@ final class BuiltInStepInfo {
                         p("reach", STRING, "walk", "reachability for farthest"),
                         p("force", BOOL, "false", "replace marks already set")),
                 true));
+        m.put("regions", new StepInfo(StepInfo.PLACE, "tagged rectangles for subgraphs (towns, forests)",
+                List.of(p("tag", STRING, null, "the regions' tag (required)"),
+                        p("size", LIST, null, "[w, h] in cells (required)"),
+                        p("count", LIST, null, "n or [min, max] (default 1)"),
+                        p("on", KIND_LIST, null, "kinds most of the rectangle must have (default: any)"),
+                        n("coverage", FLOAT, "0.8", 0, 1, "share of cells that must be of the on kinds"),
+                        n("gap", INT, "2", 0, 256, "free cells between regions"),
+                        n("margin", INT, "1", 0, 256, "free cells at the level's edges"))));
+        m.put("road", new StepInfo(StepInfo.SHAPE, "cheapest roads from a mark to other marks",
+                List.of(p("from", STRING, "start", "the mark the roads start at"),
+                        p("to", LIST, null, "the marks to lead roads to (required)"),
+                        p("kind", KIND, null, "the road's kind (required)"),
+                        p("costs", OBJECT, null, "{\"forest\": 4, \"water\": 10}: cost per step (default 1; 0: never)"))));
         m.put("place", new StepInfo(StepInfo.PLACE, "objects by rules (prefab, count or density, where)",
                 List.of(p("rules", LIST, null, "[{\"prefab\": \"bat\", \"density\": 0.6, \"on\": \"floor\"}, ...]"),
                         p("reach", STRING, "walk", "reachability for distances and paths"),
@@ -188,6 +201,13 @@ final class BuiltInStepInfo {
                         p("objects", BOOL, "false", "every object on a reachable cell"),
                         p("solid", KIND_LIST, null, "kinds objects must not stand in"))));
         // Flow
+        m.put("subgraph", new StepInfo(StepInfo.FLOW, "runs a level graph inside regions and merges each result",
+                List.of(p("graph", STRING, null, "the level graph's asset ID (required)"),
+                        p("region", STRING, null, "every region with this tag (or rect)"),
+                        p("rect", LIST, null, "[x, y, w, h] in cells (or region)"),
+                        p("params", OBJECT, null, "{\"houses\": 4} or {\"houses\": {\"$\": \"houses\"}}"),
+                        p("tiles", STRING, "b", "b or keep"),
+                        p("objects", STRING, "split", "split, a, b or both"))));
         m.put("merge", new StepInfo(StepInfo.FLOW, "takes input b into input a in chosen cells",
                 List.of(p("mode", STRING, "over", "over, kinds, rect or region"),
                         p("skip", KIND, null, "over: b's kind that is not taken (default: the first kind)"),

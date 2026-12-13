@@ -168,6 +168,20 @@ public final class LevelGraph {
         return height;
     }
 
+    /**
+     * This graph at another size (F-078: a {@code subgraph} node runs its graph at the size of each region); the
+     * nodes and the evaluation plan are shared. Returns this graph when the size is the same.
+     */
+    public LevelGraph resized(int newWidth, int newHeight) {
+        if (newWidth == width && newHeight == height) {
+            return this;
+        }
+        LevelGraph g = new LevelGraph(id, file, newWidth, newHeight, tileSize, kinds, tiles, attempts, params, nodes,
+                runOrder, output, warnings, room);
+        g.plan = plan;
+        return g;
+    }
+
     /** Tile size in pixels. */
     public int tileSize() {
         return tileSize;

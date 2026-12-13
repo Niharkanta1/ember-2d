@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "components": {
+  "Sprite": {
+   "regionId": "atlas.procgen/slime",
+   "origin": [
+    8,
+    0
+   ],
+   "z": 2
+  }
+ }
+}

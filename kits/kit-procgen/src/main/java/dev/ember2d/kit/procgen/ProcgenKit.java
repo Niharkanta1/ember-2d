@@ -39,9 +39,13 @@ public final class ProcgenKit {
         RoomSteps.register(steps);
         steps.step("connectors", dev.ember2d.kit.procgen.rooms.ConnectorsStep::new);   // room graphs (F-076)
         steps.step("marks", MarkStep::new);
+        steps.step("regions", dev.ember2d.kit.procgen.gen.RegionsStep::new);   // tagged regions (F-078)
+        steps.step("road", dev.ember2d.kit.procgen.gen.RoadStep::new);   // cheapest roads between marks (F-078)
         steps.step("place", PlaceStep::new);
         steps.step("check", CheckStep::new);
         steps.step(MergeNode.TYPE, MergeNode::new);
+        steps.step(dev.ember2d.kit.procgen.graph.internal.SubgraphNode.TYPE,
+                dev.ember2d.kit.procgen.graph.internal.SubgraphNode::new);   // regions with their own graphs (F-078)
         steps.step(OutputNode.TYPE, OutputNode::new);
         steps.reach("walk", new WalkReachability("wall"));
         steps.profiles("walk", dev.ember2d.kit.procgen.world.AbilityProfiles.of(steps.reach("walk")));   // F-082

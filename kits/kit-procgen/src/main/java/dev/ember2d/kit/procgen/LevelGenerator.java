@@ -8,10 +8,12 @@ import dev.ember2d.core.PublicApi;
 import dev.ember2d.kit.procgen.graph.GraphRun;
 import dev.ember2d.kit.procgen.build.Checksum;
 import dev.ember2d.kit.procgen.graph.LevelGraph;
+import dev.ember2d.kit.procgen.graph.internal.SubgraphNode;
 import dev.ember2d.kit.procgen.grid.CellKinds;
 import dev.ember2d.kit.procgen.state.LevelRestore;
 import dev.ember2d.kit.procgen.state.LevelSnapshot;
 import dev.ember2d.kit.procgen.state.LevelState;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -59,6 +61,7 @@ public final class LevelGenerator {
                         + "\""));
             }
             p = Pipeline.parse(assets.get(id, JsonValue.class), id, assets.path(id), steps);
+            checkSubgraphs(id, assets.get(id, JsonValue.class));
             pipelines.put(id, p);
         }
         return p;
@@ -79,9 +82,53 @@ public final class LevelGenerator {
                         + "\""));
             }
             g = LevelGraph.parse(assets.get(id, JsonValue.class), id, assets.path(id), steps);
+            checkSubgraphs(id, assets.get(id, JsonValue.class));
             graphs.put(id, g);
         }
         return g;
+    }
+
+    /**
+     * Rejects {@code subgraph} chains that come back to a graph already in them, or that are deeper than
+     * {@link SubgraphNode#MAX_DEPTH} (F-078), naming the node and the chain of graphs.
+     */
+    private void checkSubgraphs(String id, JsonValue json) {
+        List<String> problems = new ArrayList<>();
+        List<String> chain = new ArrayList<>();
+        chain.add(id);
+        walkSubgraphs(json, chain, problems);
+        if (!problems.isEmpty()) {
+            throw new ProcgenDataException(assets.path(id), problems);
+        }
+    }
+
+    private void walkSubgraphs(JsonValue json, List<String> chain, List<String> problems) {
+        JsonValue list = json == null ? null : json.has("nodes") ? json.get("nodes") : json.get("steps");
+        for (JsonValue n = list == null ? null : list.child; n != null; n = n.next) {
+            String type = n.getString("type", n.getString("step", null));
+            String sub = n.getString("graph", null);
+            if (!SubgraphNode.TYPE.equals(type) || sub == null || !n.getBoolean("enabled", true)) {
+                continue;
+            }
+            List<String> next = new ArrayList<>(chain);
+            next.add(sub);
+            String where = chain.get(chain.size() - 1) + " node \"" + n.getString("id", type) + "\": ";
+            if (chain.contains(sub)) {
+                problems.add(where + "the graphs inside each other make a cycle: " + String.join(" -> ", next));
+            } else if (next.size() - 1 > SubgraphNode.MAX_DEPTH) {
+                problems.add(where + "subgraphs nested deeper than " + SubgraphNode.MAX_DEPTH + ": "
+                        + String.join(" -> ", next));
+            } else if (!assets.contains(sub)) {
+                problems.add(where + "the manifest has no JSON asset \"" + sub + "\" (a level graph)");
+            } else {
+                JsonValue sj = assets.get(sub, JsonValue.class);
+                if (sj == null || !sj.isObject() || !sj.has("nodes")) {
+                    problems.add(where + "\"" + sub + "\" is not a level graph (it has no \"nodes\")");
+                } else {
+                    walkSubgraphs(sj, next, problems);
+                }
+            }
+        }
     }
 
     /** Whether an asset ID names a level graph (its JSON has {@code "nodes"}) rather than a pipeline. */

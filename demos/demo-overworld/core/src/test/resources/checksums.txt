@@ -1,0 +1,7 @@
+# F-078 (I-1461): "graph seed checksum" of demo-overworld; regenerate with
+#   ./gradlew :demos:demo-overworld:core:checksums   only after a deliberate change
+levelgen/overworld 0 871891b3ad4dc78f
+levelgen/overworld 1 816cd9f913e5ab7c
+levelgen/overworld 2 221ae8ae897276c8
+levelgen/overworld 3 e1123165b05c1dbb
+levelgen/overworld 11 c5810163403e001c

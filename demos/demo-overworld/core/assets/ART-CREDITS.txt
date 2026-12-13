@@ -1,0 +1,17 @@
+Overworld Demo - asset credits
+
+Copied unchanged from demo-room-terrain:
+
+gfx/enemies.png, gfx/pickups.png come from demo-shooter: they are from the developer's "shooter-tiny" asset pack,
+whose licence the developer confirmed on 2026-11-27 allows including them in this project. gfx/procgen.atlas only
+names regions of them.
+
+maps/terrain.png is the terrain of the "Pixel Adventure" asset pack by Pixel Frog
+(https://pixelfrog-assets.itch.io/pixel-adventure-1, CC0), copied from demo-climate. maps/terrain.tsx,
+maps/water.png, maps/water.tsx and the slime and coin prefabs are original (demo-procgen and demo-level-graphs asset
+scripts).
+
+New in this demo, original, written by assets-src/demo-overworld/make_assets.py: the level graphs in levelgen/
+(overworld, town, forest, lake), maps/tiles_overworld.tmx, prefabs/hero.json, input.json and manifest.json.
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).

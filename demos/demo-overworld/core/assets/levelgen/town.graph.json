@@ -1,0 +1,123 @@
+{
+ "version": 1,
+ "size": [
+  20,
+  16
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "grass",
+  "road",
+  "house"
+ ],
+ "tiles": "map.tiles_overworld",
+ "attempts": 10,
+ "params": [
+  {
+   "name": "houses",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.3,
+   "max": 0.55
+  }
+ ],
+ "nodes": [
+  {
+   "id": "ground",
+   "type": "fill",
+   "kind": "road",
+   "editor": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "blocks",
+   "type": "cave",
+   "fill": {
+    "$": "houses"
+   },
+   "smooth": 2,
+   "minRegion": 0,
+   "tunnel": 2,
+   "floor": "road",
+   "wall": "house",
+   "in": "ground",
+   "editor": {
+    "x": 200,
+    "y": 0
+   }
+  },
+  {
+   "id": "plaza",
+   "type": "rect",
+   "x": 7,
+   "y": 5,
+   "w": 6,
+   "h": 6,
+   "kind": "road",
+   "in": "blocks",
+   "editor": {
+    "x": 400,
+    "y": 0
+   }
+  },
+  {
+   "id": "edge",
+   "type": "border",
+   "kind": "grass",
+   "width": 1,
+   "in": "plaza",
+   "editor": {
+    "x": 600,
+    "y": 0
+   }
+  },
+  {
+   "id": "square",
+   "type": "mark",
+   "name": "square",
+   "x": 10,
+   "y": 8,
+   "in": "edge",
+   "editor": {
+    "x": 800,
+    "y": 0
+   }
+  },
+  {
+   "id": "paint",
+   "type": "tiles",
+   "layer": "ground",
+   "tiles": {
+    "grass": [
+     7,
+     8,
+     9
+    ],
+    "road": [
+     30
+    ],
+    "house": [
+     129,
+     131
+    ]
+   },
+   "in": "square",
+   "editor": {
+    "x": 1000,
+    "y": 0
+   }
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "paint",
+   "editor": {
+    "x": 1200,
+    "y": 0
+   }
+  }
+ ]
+}

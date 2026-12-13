@@ -1,0 +1,365 @@
+{
+ "version": 1,
+ "size": [
+  256,
+  256
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "water",
+  "sand",
+  "grass",
+  "forest",
+  "rock",
+  "road",
+  "house"
+ ],
+ "tiles": "map.tiles_overworld",
+ "attempts": 20,
+ "params": [
+  {
+   "name": "houses",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.3,
+   "max": 0.55
+  }
+ ],
+ "nodes": [
+  {
+   "id": "land",
+   "type": "noise",
+   "mode": "map",
+   "scale": 40,
+   "octaves": 4,
+   "bands": [
+    {
+     "below": 0.38,
+     "kind": "water"
+    },
+    {
+     "below": 0.42,
+     "kind": "sand"
+    },
+    {
+     "below": 0.57,
+     "kind": "grass"
+    },
+    {
+     "below": 0.65,
+     "kind": "forest"
+    },
+    {
+     "below": 1.01,
+     "kind": "rock"
+    }
+   ],
+   "editor": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "riverbed",
+   "type": "fill",
+   "kind": "empty",
+   "editor": {
+    "x": 200,
+    "y": 0
+   }
+  },
+  {
+   "id": "rivers",
+   "type": "walk",
+   "in": "riverbed",
+   "walkers": 3,
+   "fill": 0.02,
+   "turn": 0.12,
+   "branch": 0.004,
+   "maxWalkers": 4,
+   "width": 2,
+   "floor": "water",
+   "wall": "empty",
+   "editor": {
+    "x": 400,
+    "y": 0
+   }
+  },
+  {
+   "id": "wet",
+   "type": "merge",
+   "in": {
+    "a": "land",
+    "b": "rivers"
+   },
+   "mode": "kinds",
+   "kinds": [
+    "water"
+   ],
+   "editor": {
+    "x": 600,
+    "y": 120
+   }
+  },
+  {
+   "id": "townZones",
+   "type": "regions",
+   "in": "wet",
+   "tag": "town",
+   "size": [
+    28,
+    24
+   ],
+   "count": 2,
+   "on": [
+    "grass",
+    "sand"
+   ],
+   "coverage": 0.85,
+   "gap": 16,
+   "margin": 8,
+   "editor": {
+    "x": 800,
+    "y": 0
+   }
+  },
+  {
+   "id": "forestZone",
+   "type": "regions",
+   "tag": "forest",
+   "size": [
+    40,
+    36
+   ],
+   "on": [
+    "grass",
+    "forest"
+   ],
+   "coverage": 0.8,
+   "gap": 8,
+   "margin": 4,
+   "in": "townZones",
+   "editor": {
+    "x": 1000,
+    "y": 0
+   }
+  },
+  {
+   "id": "lakeZone",
+   "type": "regions",
+   "tag": "lake",
+   "size": [
+    30,
+    24
+   ],
+   "on": [
+    "grass",
+    "sand",
+    "forest"
+   ],
+   "coverage": 0.8,
+   "gap": 8,
+   "margin": 4,
+   "in": "forestZone",
+   "editor": {
+    "x": 1200,
+    "y": 0
+   }
+  },
+  {
+   "id": "ground",
+   "type": "tiles",
+   "layer": "ground",
+   "tiles": {
+    "water": [
+     243,
+     244,
+     245,
+     246
+    ],
+    "sand": [
+     206
+    ],
+    "grass": [
+     7,
+     8,
+     9
+    ],
+    "forest": [
+     178,
+     199
+    ],
+    "rock": [
+     124,
+     125
+    ],
+    "road": [
+     30
+    ],
+    "house": [
+     129,
+     131
+    ]
+   },
+   "in": "lakeZone",
+   "editor": {
+    "x": 1400,
+    "y": 0
+   }
+  },
+  {
+   "id": "lake",
+   "type": "subgraph",
+   "graph": "levelgen/lake",
+   "region": "lake",
+   "in": "ground",
+   "editor": {
+    "x": 1600,
+    "y": 0
+   }
+  },
+  {
+   "id": "forest",
+   "type": "subgraph",
+   "graph": "levelgen/forest",
+   "region": "forest",
+   "in": "lake",
+   "editor": {
+    "x": 1800,
+    "y": 0
+   }
+  },
+  {
+   "id": "towns",
+   "type": "subgraph",
+   "graph": "levelgen/town",
+   "region": "town",
+   "params": {
+    "houses": {
+     "$": "houses"
+    }
+   },
+   "in": "forest",
+   "editor": {
+    "x": 2000,
+    "y": 0
+   }
+  },
+  {
+   "id": "start",
+   "type": "marks",
+   "on": "grass",
+   "start": "center",
+   "in": "towns",
+   "editor": {
+    "x": 2200,
+    "y": 0
+   }
+  },
+  {
+   "id": "roads",
+   "type": "road",
+   "from": "start",
+   "to": [
+    "town#0.square",
+    "town#1.square"
+   ],
+   "kind": "road",
+   "costs": {
+    "grass": 2,
+    "sand": 2,
+    "road": 1,
+    "forest": 5,
+    "rock": 9,
+    "water": 12,
+    "house": 40
+   },
+   "in": "start",
+   "editor": {
+    "x": 2400,
+    "y": 0
+   }
+  },
+  {
+   "id": "roadTiles",
+   "type": "tiles",
+   "layer": "ground",
+   "tiles": {
+    "road": [
+     30
+    ]
+   },
+   "in": "roads",
+   "editor": {
+    "x": 2600,
+    "y": 0
+   }
+  },
+  {
+   "id": "people",
+   "type": "place",
+   "reach": "hike",
+   "solid": [
+    "water",
+    "forest",
+    "rock",
+    "house"
+   ],
+   "rules": [
+    {
+     "prefab": "enemy/slime",
+     "count": [
+      30,
+      50
+     ],
+     "on": "grass",
+     "minFromStart": 20,
+     "minApart": 6
+    },
+    {
+     "prefab": "pickup/coin",
+     "count": [
+      40,
+      60
+     ],
+     "on": "road"
+    }
+   ],
+   "in": "roadTiles",
+   "editor": {
+    "x": 2800,
+    "y": 0
+   }
+  },
+  {
+   "id": "playable",
+   "type": "check",
+   "reach": "hike",
+   "marks": [
+    "town#0.square",
+    "town#1.square"
+   ],
+   "solid": [
+    "water",
+    "forest",
+    "rock",
+    "house"
+   ],
+   "in": "people",
+   "editor": {
+    "x": 3000,
+    "y": 0
+   }
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "playable",
+   "editor": {
+    "x": 3200,
+    "y": 0
+   }
+  }
+ ]
+}

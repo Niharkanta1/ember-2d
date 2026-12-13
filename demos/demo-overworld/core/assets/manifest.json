@@ -1,0 +1,15 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "atlas.procgen", "path": "gfx/procgen.atlas", "type": "atlas", "group": "global"},
+  {"id": "enemy/slime", "path": "prefabs/enemy/slime.json", "type": "prefab", "group": "global"},
+  {"id": "pickup/coin", "path": "prefabs/pickup/coin.json", "type": "prefab", "group": "global"},
+  {"id": "pickup/heart", "path": "prefabs/pickup/heart.json", "type": "prefab", "group": "global"},
+  {"id": "hero", "path": "prefabs/hero.json", "type": "prefab", "group": "global"},
+  {"id": "map.tiles_overworld", "path": "maps/tiles_overworld.tmx", "type": "map", "group": "global"},
+  {"id": "levelgen/overworld", "path": "levelgen/overworld.graph.json", "type": "json", "group": "global"},
+  {"id": "levelgen/overworld128", "path": "levelgen/overworld128.graph.json", "type": "json", "group": "global"},
+  {"id": "levelgen/town", "path": "levelgen/town.graph.json", "type": "json", "group": "global"},
+  {"id": "levelgen/forest", "path": "levelgen/forest.graph.json", "type": "json", "group": "global"},
+  {"id": "levelgen/lake", "path": "levelgen/lake.graph.json", "type": "json", "group": "global"}
+] }

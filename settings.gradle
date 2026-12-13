@@ -179,6 +179,10 @@ include 'demos:demo-bake:android'
 include 'demos:demo-room-terrain:core'
 include 'demos:demo-room-terrain:desktop'
 include 'demos:demo-room-terrain:android'
+// demo-overworld (F-078)
+include 'demos:demo-overworld:core'
+include 'demos:demo-overworld:desktop'
+include 'demos:demo-overworld:android'
 // demo-world-view (F-082)
 include 'demos:demo-world-view:core'
 include 'demos:demo-world-view:desktop'
