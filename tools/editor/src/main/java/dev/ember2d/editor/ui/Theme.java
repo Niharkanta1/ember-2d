@@ -32,10 +32,35 @@ public final class Theme {
                           int selection, int success, int warning, int error) {
     }
 
-    private static final Palette DARK = new Palette(0x141518, 0x1B1C20, 0x26282D, 0x2E3036, 0xE4E6EB, 0x9BA1AB,
-            0xF07A3A, 0xFF9A62, 0x4A2E1E, 0x7FD69E, 0xF2C14E, 0xFF6B61);
-    private static final Palette LIGHT = new Palette(0xE6E8EC, 0xF8F9FB, 0xE9ECF0, 0xD3D6DC, 0x1E2024, 0x5A606B,
-            0xC8561E, 0xE0702F, 0xF9D9C6, 0x17703C, 0x855600, 0xB72C26);
+    private static final Palette DARK = new Palette(
+			0x202127, // bg0: Main application chrome
+			0x282A31, // bg1: Panels and windows
+			0x32353E, // bg2: Inputs and buttons
+			0x41444F, // border
+			0xE8EAF0, // text
+			0xA4A8B4, // textDim
+			0xF08A4B, // accent
+			0xFFA66F, // accentHover
+			0x493629, // selection
+			0x79C99A, // success
+			0xE9BD63, // warning
+			0xF07878  // error
+	);
+
+	private static final Palette LIGHT = new Palette(
+			0xE8EAF0, // bg0
+			0xF7F8FA, // bg1
+			0xECEEF2, // bg2
+			0xD5D8E0, // border
+			0x242630, // text
+			0x656B78, // textDim
+			0xC65E28, // accent
+			0xE0783E, // accentHover
+			0xF6DDCC, // selection
+			0x267747, // success
+			0x946000, // warning
+			0xBD3939  // error
+	);
 
     private static Kind current = Kind.DARK;
 
