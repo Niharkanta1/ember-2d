@@ -610,6 +610,57 @@ every seed. Both write the file, update the manifest and open it in a **Level Gr
     ignore both.
   - A built-in demo's graph can be edited, but it is never saved.
 
+### Baking
+The preview's toolbar turns the level you see into files of the project (F-076). All three buttons are off for
+built-in demos, which are never saved, and while the preview is generating or out of date.
+
+- **Bake to Map...** writes `maps/<name>.tmx`, by default `<graph>_<seed in hex>`
+  (`dungeon_graph_2A.tmx` for seed 42). The map is an ordinary Tiled map:
+  - It refers to the project's own TSX tilesets, the ones of the graph's tile source map, so a tileset
+    edited later changes it too.
+  - Its map properties record the graph, seed, attempt seed, checksum and parameters (guide
+    `06-procgen.md`, section 8b).
+  - It must pass the Map tab's round-trip check before anything is written. The write is atomic.
+  - The editor updates the manifest and opens the map in a Map tab, where you finish it by hand. It also
+    opens in Tiled.
+  - Baking the same name again replaces the file at once if it holds the same level. If it differs
+    (edited since, or another level), the popup asks before **Overwrite**.
+- **Bake to Room...** writes room maps for room sets, so rooms can be generated too. It needs a room
+  graph, whose output node has a **connectors** node (Rooms) right before it; otherwise the button says
+  so.
+  - The `connectors` step finds the openings where floor meets the grid's edge (or uses marks named
+    `door_<side>`). It writes them as the connector rectangles `Room.fromMap` reads.
+  - The graph's `room` header (`tags`, `weight`, `min`, `max`, `difficulty`) becomes the room's map
+    properties.
+  - **Variants** bakes seeds n to n+N-1 as `rooms/<graph>_1.tmx`, `_2`, ... (one variant is
+    `rooms/<graph>.tmx`). Every room is read with `Room.fromMap` first, so a variant without connectors
+    stops the bake.
+  - **Add to** puts the rooms at the end of a room set. An open Room Set tab gets them as an edit you
+    save; a closed set file is changed, saved and opened.
+- **Pin Level...** writes `levels/<name>.level.json` and opens it (next section).
+
+### Pinned levels
+A pinned level is a graph, a seed, the parameters and your changes on top (`*.level.json`, guide `06-procgen.md`,
+section 8b). The graph can still change: the level regenerates and your changes stay where their targets still
+exist. Open one with **Pin Level...** in the preview, or from the Assets panel ("Open as Pinned Level").
+
+- **A Map tab.** The level opens in a Map tab titled `Pinned: <name>.level.json`. It is generated with the game's
+  steps, your changes are applied, and the result is a working map in a temporary folder. Every Map tool works:
+  paint and erase tiles, move, delete and add objects, edit properties, undo.
+- **Saving.** `Ctrl+S` writes the file. The editor compares the working map with the level as generated and keeps
+  the differences: tiles per layer and cell, and objects by their `genId` (moved, properties changed, removed,
+  added). Some edits cannot be kept: a new tile layer, an object moved to another layer, a property removed, a
+  resized object. The strip above the map lists them as "Not kept".
+- **Orphaned changes.** After the graph changes, some changes may have no target: an object the graph no longer
+  places, a layer it no longer paints. The strip lists them under **Orphaned changes**. They stay in the file, and
+  return if the graph places those targets again, until you **Remove** them. Games skip them with a warning.
+- **Bake to Map** in the strip writes the level with its saved changes to `maps/<name>.tmx`, as above. Save the map
+  first.
+- **In the game:** `PinnedLevel.load(generator, assets, "levels/<name>")` gives the same level as the editor, with
+  the same checksum. `demos/demo-bake` loads a pinned dungeon next to the same seed without the pins, and a level
+  stitched from baked rooms.
+- Built-in demos: pinned levels open, but they are never saved.
+
 ### Draw Order
 The **Draw Order** section lists the order the game draws in: each render layer, the map layers
 drawn on it (with their parallax), then *(sprites)*.

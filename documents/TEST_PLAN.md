@@ -279,6 +279,22 @@
     and `JAVA_TOOL_OPTIONS=-Ddemo.graphpreview.exit=true`. The log line's checksum equals the one the preview gives
     for that seed and those values (`GraphPreviewTest` prints it).
   - Manual (developer): the preview's layout and feel, Build from the editor.
+- Editor bake and pinned levels (F-076):
+  - `kit-procgen` `ConnectorsStepTest`: openings on the edges and `door_<side>` marks become connectors that
+    `Room.fromMap` reads; the room header becomes map properties; no opening fails; bad parameters are problems.
+  - `kit-procgen` `PinnedLevelTest`: the file reads back the same; the loaded level equals a restored save with the
+    same changes; orphans after a graph change; removing changes; bad files list their problems.
+  - Editor `BakeTest`: a baked map passes the round-trip gate, refers to the TSX files, has the source properties,
+    loads with the same tiles and objects, gets a manifest entry, asks before replacing an edited map; Bake to Room
+    variants read by `Room.fromMap`, added to a room set, stitched the same way twice; no `connectors` node, no bake;
+    demos cannot bake.
+  - Editor `PinnedLevelPanelTest`: Pin Level, the working map's edits saved as changes and reopened equal, the
+    game's `PinnedLevel.load` gives the editor's level (checksum), undo removes changes, orphans kept until removed,
+    Bake from a pinned level.
+  - `demo-bake` `BakeDemoTest`: the editor-written pinned level and baked rooms load in the game.
+  - Scripted run: `:demos:demo-bake:desktop:run` with `JAVA_TOOL_OPTIONS=-Ddemo.bake.exit=true` logs the pinned
+    level's checksum.
+  - Manual (developer): the Bake and Pin popups, editing a pinned level in its Map tab, opening a baked map in Tiled.
 - Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
   exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
   map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and

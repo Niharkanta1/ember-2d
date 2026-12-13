@@ -1,7 +1,8 @@
 # F-076 — Editor: Bake to Map, Bake to Room, and pinned edits
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–5A below); waiting for the developer's review
+- Status: Implemented 2026-12-13 (I-1440 Bake to Map, I-1442 `connectors` step and Bake to Room, I-1444 pinned
+  levels; spec written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
+  options"; decisions 1A–5A below); spec, guide sections and demo await the developer's review
 - Phase: 7 / editor Phase I (ADR-030 decisions 4A, 5A, 6A)
 - Module / package: `tools/editor` package `levelgen`; `kit-procgen` package `state` (`PinnedLevel`, `*.level.json`
   reader) and a `connectors` node for room graphs
@@ -112,3 +113,62 @@ See User-facing behaviour.
 - **I-1440** Bake to Map from the preview, overwrite guard, manifest entry; tests; guide `08-editor.md` "Baking".
 - **I-1442** `connectors` step, room graphs, Bake to Room and variants; tests.
 - **I-1444** `PinnedLevel`, Pinned Level tab; tests; guide section "Pinned levels"; wiki.
+
+## Implementation notes (2026-12-13)
+- **I-1440 Bake to Map:** `tools/editor` `levelgen.Bake`:
+  - `defaultName` gives `<graph>_<SEED HEX>`; `planMap` gives the text and whether the file holds other content;
+    `write` runs the Map tab's round-trip gate on a temporary file beside the target, then writes atomically.
+  - The tilesets come from the tile source map's manifest entry (`LevelExport.tilesetsOf`).
+  - The preview's **Bake to Map...** popup; `LevelGraphPanel.Host.baked` updates the manifest and opens the map.
+  - `MapFiles.roundTripProblems` exposes the Map tab's gate.
+- **I-1442 Bake to Room:**
+  - `kit-procgen` `rooms.ConnectorsStep` (`connectors`, with `StepInfo`): openings are runs of `floor` on the
+    outermost row or column, or marks named `door_<side>`. It writes connector rectangles on the layer
+    `connectors`.
+  - `PlacedObjects.PlacedObject` gains `width` and `height` (cells, 0 for a point): `MapBuilder`, `LevelExport`
+    (TMX and TMJ) and `LevelSnapshot` write them. The checksum includes them only when they are not 0, so earlier
+    checksums are unchanged.
+  - `LevelGraph.room()` reads the header `room` (`tags`, `weight`, `min`, `max`, `difficulty`, `empty`; other
+    fields are problems). `LevelExport.tmx(level, tilesets, params, extra)` adds the header's map properties.
+  - Editor:
+    - `Bake.planRooms` bakes seeds n..n+N-1 (at most 64) and reads each room with `Room.fromMap` first.
+    - `GraphDocument.roomGraphProblem` is the reason the button is off.
+    - `Bake.manifestIds` gives the IDs Update Manifest will give (`map.<name>`), and `Bake.addToRoomSet` adds them
+      to a room set: an open Room Set tab as an edit, a closed file saved at once.
+- **I-1444 pinned levels:**
+  - `kit-procgen` `state.PinnedLevel`:
+    - `of`, `parse(text|JsonValue, file)`, `load(generator, assets, id)`, `generate`, `applyTo`.
+    - `changeKeys`, `describe`, `orphans`, `removeChange`, `withChanges` and `logOrphans`.
+    - `toJson`, one line per change.
+    - The file's changes use the F-073 model (`LevelChanges`), in JSON: tiles `{layer, x, y, gid}`, objects
+      `{id, type, layer, removed, x, y, props}`.
+  - The Pinned Level tab is a **Map tab**:
+    - `levelgen.PinnedLevelSession` generates the level with the game's steps and applies the changes. It writes a
+      working TMX in a temporary folder that refers to the project's TSX files by absolute path.
+    - `MapEditorPanel.afterSave` (new) saves the session after each save of the Map tab: `PinnedDiff` compares the
+      working map with the level as generated (tiles by layer and cell, objects by `genId`). The changes, plus the
+      orphans, are written atomically.
+    - The strip above the map shows the source, seed and changes, **Bake to Map**, the orphans with **Remove**,
+      and what the last save could not keep.
+  - The preview has **Pin Level...**; the Assets panel opens `*.level.json` as a pinned level.
+- Feature demo `demos/demo-bake`. Its baked rooms, room set and pinned level were written by the editor's own code
+  (Bake to Room, Pin Level and a save of edits in the working map).
+  - Levels: the pinned dungeon, the same seed without the pins, and a level stitched from the baked rooms.
+  - `-Ddemo.bake.exit=true` quits after the first level for scripted runs.
+- Tests: `ConnectorsStepTest` (3), `PinnedLevelTest` (3), `BakeTest` (4), `PinnedLevelPanelTest` (3), `demo-bake`
+  `BakeDemoTest` (2).
+
+## Deviations
+- API sketch: `Bake.toMap` and `Bake.toRooms` became `planMap`, `planRooms` and `write`, so the overwrite question can
+  come between planning and writing. There is no `PinnedLevelPanel` class: the Pinned Level tab is a Map tab
+  (`PinnedLevelSession` plus `PinnedDiff`), which gives it every Map tool and undo instead of a copy of them. The test
+  keeps the planned name `PinnedLevelPanelTest`. `PinnedLevel.parse`'s second argument is the file name used in
+  messages.
+- The overwrite guard compares the file's content with the new text, not the checksum property: any hand edit
+  counts, including edits that leave the tiles' checksum alone.
+- The editor regenerates a pinned level when it is opened, not while it is open: reopen the tab after a graph edit.
+- Edits that F-073's change format cannot hold are reported as "Not kept" and dropped on save: a new tile layer, an
+  object moved to another layer, a removed property, a resized object.
+- The room header also takes `difficulty` and `empty`, the other room map properties.
+- Bake to Room's IDs follow Update Manifest's (`map.<name>`), not the hand-written `room.<name>` of the older demos.
+- Wiki: not updated; it is published by a push, which this work does not do.

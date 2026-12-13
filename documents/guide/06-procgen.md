@@ -106,6 +106,13 @@ the room maps:
 
 The stitched `RoomGraph` (rooms, links, depth, main path) is shared as `level.shared("rooms")`.
 
+**Generated rooms (F-076):** a level graph can make rooms too. End it with a `connectors` node:
+`{"type": "connectors", "floor": "floor", "width": [3, 3], "sides": ["left", "right"]}` finds the runs of floor
+on the grid's edges and adds one connector per opening (shorter ones are left out, longer ones cut to the maximum,
+centred). Marks named `door_<side>` place that side's connectors instead. A `room` header in the graph,
+`"room": {"tags": ["hall"], "weight": 2, "max": 3}`, gives the map properties. The editor's **Bake to Room** writes
+such rooms into `rooms/` (guide `08-editor.md`, "Baking"); `demos/demo-bake` stitches three baked rooms.
+
 ## 5. Painting
 - `paint` with a **Tiled Wang set** (corner, edge or mixed), read from the tileset's TSX (a `text` asset; libGDX skips
   Wang sets): `terrains` maps cell kinds to the set's colours; later colours win at corners (walls over floor).
@@ -289,6 +296,26 @@ relative), so the file opens in Tiled and the editor's Map tab. Its map properti
 `LevelExport.tmj` writes Tiled JSON and needs JSON (`.tsj`) tilesets. The kit returns text; your tool writes the file.
 In the demo, desktop dev runs have **Export TMX**, which writes `levels/dungeon_<seed>.tmx` next to the demo's maps
 (`assets/levels/dungeon_7F3A21C9.tmx` is one).
+
+**Pinned levels (F-076):** a designer's changes kept with the recipe, as a file the game ships
+(`levels/<name>.level.json`):
+
+```json
+{"version": 1, "source": "levelgen/dungeon_graph", "seed": "000000000000002a", "params": {},
+ "changes": {"tiles": [{"layer": "walls", "x": 3, "y": 4, "gid": 0}], "added": 2,
+  "objects": [{"id": "2:place/9", "removed": true}, {"id": "2:place/0", "x": 42.5, "y": 28.5},
+   {"id": "+1", "type": "pickup/heart", "layer": "objects", "x": 28.5, "y": 19.5}]}}
+```
+
+```java
+GeneratedLevel level = PinnedLevel.load(generator, assets, "levels/keep");   // generated, the changes applied
+```
+
+The changes are the same as a save's (above), so `PinnedLevel.load` gives the level a restore with the same changes
+would. Unlike a restore, a changed graph is not an error: the file follows the graph. Changes whose target is gone
+(an object the graph no longer places, a missing layer) are skipped with a warning, and `pinned.orphans(generated)`
+lists them. The editor writes these files (guide `08-editor.md`, "Pinned levels"); `PinnedLevel.of`, `changes()` and
+`toJson()` let a tool of your own write them too.
 
 ## 8c. Map worlds
 Not every world is generated. A **map world** is a set of hand-made room maps placed side by side in Tiled's World
