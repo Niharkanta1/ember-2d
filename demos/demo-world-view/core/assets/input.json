@@ -1,0 +1,44 @@
+{
+ "version": 1,
+ "contexts": {
+  "gameplay": {
+   "actions": {
+    "next": [
+     "RIGHT",
+     "D",
+     "SPACE",
+     "PAD_RIGHT",
+     "PAD_A"
+    ],
+    "back": [
+     "LEFT",
+     "A",
+     "PAD_LEFT"
+    ],
+    "all": [
+     "UP",
+     "W",
+     "PAD_UP"
+    ],
+    "quit": [
+     "ESCAPE",
+     "BACK",
+     "PAD_BACK"
+    ]
+   }
+  },
+  "ui": {
+   "actions": {
+    "ui_back": [
+     "ESCAPE",
+     "BACK",
+     "PAD_B"
+    ],
+    "ui_confirm": [
+     "ENTER",
+     "PAD_A"
+    ]
+   }
+  }
+ }
+}

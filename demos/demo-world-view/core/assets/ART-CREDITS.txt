@@ -1,0 +1,7 @@
+World View Demo - asset credits
+
+fonts/PressStart2P-Regular.ttf and fonts/OFL.txt: Press Start 2P by CodeMan38, SIL Open Font License (copied unchanged from demo-map-world).
+
+maps/tiles.png, maps/tiles.tsx, the six room maps and maps/castle.world: copied from demo-map-world (original, written by assets-src/demo-map-world/make_assets.py), with three objects added by hand for F-082: a "start" marker in hall, a "red gate" (requires key:red) on tower's edge to garden, and a "red key" pickup (grants key:red) in vault.
+
+input.json and manifest.json: written for this demo.

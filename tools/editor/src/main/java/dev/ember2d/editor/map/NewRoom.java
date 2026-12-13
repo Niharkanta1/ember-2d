@@ -57,11 +57,15 @@ final class NewRoom {
     }
 
     static Path create(Path assetsDir, NewRoomSpec spec) throws IOException {
+        return create(assetsDir, fileFor(assetsDir, spec.name()), spec);
+    }
+
+    /** Writes the room to {@code file} (F-082: a world's room beside its world file). */
+    static Path create(Path assetsDir, Path file, NewRoomSpec spec) throws IOException {
         List<String> problems = problems(spec);
         if (!problems.isEmpty()) {
             throw new IOException(String.join("; ", problems));
         }
-        Path file = fileFor(assetsDir, spec.name());
         if (Files.exists(file)) {
             throw new IOException(MapFiles.relative(assetsDir, file) + " already exists");
         }

@@ -44,6 +44,7 @@ public final class ProcgenKit {
         steps.step(MergeNode.TYPE, MergeNode::new);
         steps.step(OutputNode.TYPE, OutputNode::new);
         steps.reach("walk", new WalkReachability("wall"));
+        steps.profiles("walk", dev.ember2d.kit.procgen.world.AbilityProfiles.of(steps.reach("walk")));   // F-082
         for (java.util.Map.Entry<String, StepInfo> e : BuiltInStepInfo.all().entrySet()) {
             steps.describe(e.getKey(), e.getValue());
         }

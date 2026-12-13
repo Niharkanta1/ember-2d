@@ -51,6 +51,7 @@ public final class ScreenshotRun {
     private boolean audio;
     private dev.ember2d.editor.release.ReleaseTarget build;
     private boolean playDocked;
+    private String world;
     private long playDockedSince;
     private String audioSelect;
     private int index;
@@ -157,6 +158,19 @@ public final class ScreenshotRun {
 
     public boolean playDocked() {
         return playDocked;
+    }
+
+    /** {@code --world <path>} (F-082): one picture of a World tab, {@code world.png}; the path is in the assets. */
+    public ScreenshotRun withWorld(String path) {
+        this.world = path;
+        if (path != null) {
+            this.shots = List.of(new Shot("world.png", Theme.Kind.DARK, 100));
+        }
+        return this;
+    }
+
+    public String world() {
+        return world;
     }
 
     /** Ready once the Game panel has 60 frames, or four minutes after the first call (the picture then shows why). */

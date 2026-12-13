@@ -1,0 +1,11 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "world.castle", "path": "maps/castle.world", "type": "json", "group": "global"},
+  {"id": "map.hall", "path": "maps/hall.tmx", "type": "map", "group": "hall"},
+  {"id": "map.gallery", "path": "maps/gallery.tmx", "type": "map", "group": "gallery"},
+  {"id": "map.tower", "path": "maps/tower.tmx", "type": "map", "group": "tower"},
+  {"id": "map.garden", "path": "maps/garden.tmx", "type": "map", "group": "garden"},
+  {"id": "map.crypt", "path": "maps/crypt.tmx", "type": "map", "group": "crypt"},
+  {"id": "map.vault", "path": "maps/vault.tmx", "type": "map", "group": "vault"}
+] }

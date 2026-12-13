@@ -81,4 +81,25 @@ public final class StepRegistry {
     public Set<String> reachNames() {
         return Collections.unmodifiableSet(reaches.keySet());
     }
+
+    private final Map<String, dev.ember2d.kit.procgen.world.AbilityProfiles> profiles = new java.util.LinkedHashMap<>();
+
+    /**
+     * Registers (or replaces) a world's ability profiles by name (F-082), so tools run the progression check as the
+     * game does (the editor's World tab). Returns this.
+     */
+    public StepRegistry profiles(String name, dev.ember2d.kit.procgen.world.AbilityProfiles abilityProfiles) {
+        profiles.put(Objects.requireNonNull(name, "name"), Objects.requireNonNull(abilityProfiles, "abilityProfiles"));
+        return this;
+    }
+
+    /** Ability profiles by name, or null. */
+    public dev.ember2d.kit.procgen.world.AbilityProfiles profiles(String name) {
+        return profiles.get(name);
+    }
+
+    /** The profile names in the order registered. */
+    public Set<String> profileNames() {
+        return Collections.unmodifiableSet(profiles.keySet());
+    }
 }
