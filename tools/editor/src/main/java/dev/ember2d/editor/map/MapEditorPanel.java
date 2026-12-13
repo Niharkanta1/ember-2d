@@ -112,6 +112,7 @@ public final class MapEditorPanel implements Disposable {
     private static final int COLOR_PALETTE_SELECTION = color(0.94f, 0.48f, 0.23f, 1f);
 
     private final MapEditorSession session;
+    private java.util.function.Supplier<String> afterSave;
     private final PreviewResolution resolution;
     private final SceneViewCamera camera = new SceneViewCamera();
     private final RuntimeMap runtime;
@@ -313,12 +314,24 @@ public final class MapEditorPanel implements Disposable {
         return session.sharedTilesetWarnings(gameMaps);
     }
 
+    /**
+     * Runs after each successful save, whichever way it was started (F-076: a pinned level writes its changes from
+     * the working map); a problem it returns becomes the save's problem.
+     */
+    public void afterSave(java.util.function.Supplier<String> hook) {
+        afterSave = hook;
+    }
+
     /** Saves the map and its changed tilesets; returns null on success, otherwise the problem. */
     public String save() {
         try {
             session.save();
             problem = null;
             LOG.info("Saved map " + file());
+            if (afterSave != null) {
+                problem = afterSave.get();
+                return problem;
+            }
             return null;
         } catch (IOException | RuntimeException e) {
             problem = "not saved: " + e.getMessage();

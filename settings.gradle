@@ -170,3 +170,8 @@ include 'demos:demo-metroidvania-gen:android'
 include 'demos:demo-graph-preview:core'
 include 'demos:demo-graph-preview:desktop'
 include 'demos:demo-graph-preview:android'
+
+// demo-bake (F-076)
+include 'demos:demo-bake:core'
+include 'demos:demo-bake:desktop'
+include 'demos:demo-bake:android'

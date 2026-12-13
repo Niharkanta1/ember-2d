@@ -37,6 +37,7 @@ public final class ProcgenKit {
         steps.step("tiles", KindTiles::new);
         PaintSteps.register(steps);
         RoomSteps.register(steps);
+        steps.step("connectors", dev.ember2d.kit.procgen.rooms.ConnectorsStep::new);   // room graphs (F-076)
         steps.step("marks", MarkStep::new);
         steps.step("place", PlaceStep::new);
         steps.step("check", CheckStep::new);

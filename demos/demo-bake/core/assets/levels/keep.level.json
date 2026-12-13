@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "source": "levelgen/dungeon_graph",
+ "seed": "000000000000002a",
+ "params": {},
+ "changes": {
+  "tiles": [],
+  "added": 3,
+  "objects": [
+   {"id": "2:place/0", "x": 42.5, "y": 28.5},
+   {"id": "2:place/1", "x": 19.5, "y": 9.5},
+   {"id": "+1", "type": "pickup/heart", "layer": "objects", "x": 28.5, "y": 19.5},
+   {"id": "+2", "type": "pickup/heart", "layer": "objects", "x": 29.5, "y": 19.5},
+   {"id": "2:place/9", "removed": true}
+  ]
+ }
+}

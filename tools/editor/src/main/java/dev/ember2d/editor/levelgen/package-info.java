@@ -7,7 +7,10 @@
  * ({@link dev.ember2d.editor.levelgen.GraphDocument}), the node canvas drawn by the editor, node forms from
  * kit-procgen's {@code StepInfo}, templates and Open Pipeline as Graph, and its live preview
  * ({@link dev.ember2d.editor.levelgen.GraphPreview}) with the game's own steps
- * ({@link dev.ember2d.editor.levelgen.GameSteps}) and Play this seed ({@link dev.ember2d.editor.levelgen.PlaySeed}).
- * Uses {@code io}, {@code map} (atomic file writes), {@code project} and {@code ui}.
+ * ({@link dev.ember2d.editor.levelgen.GameSteps}) and Play this seed ({@link dev.ember2d.editor.levelgen.PlaySeed});
+ * Bake to Map and Bake to Room ({@link dev.ember2d.editor.levelgen.Bake}, F-076) and pinned levels
+ * ({@link dev.ember2d.editor.levelgen.PinnedLevelSession}: a {@code *.level.json} edited in a Map tab on a working
+ * map, saved as the difference from the generated level).
+ * Uses {@code io}, {@code map} (atomic file writes, the round-trip gate), {@code project} and {@code ui}.
  */
 package dev.ember2d.editor.levelgen;

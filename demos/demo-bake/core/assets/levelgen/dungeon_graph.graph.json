@@ -1,0 +1,96 @@
+{
+ "version": 1,
+ "size": [
+  56,
+  40
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall"
+ ],
+ "tiles": "map.tiles_dungeon",
+ "attempts": 30,
+ "nodes": [
+  {
+   "id": "0:fill",
+   "type": "fill",
+   "kind": "empty",
+   "editor": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "1:rooms_graph",
+   "type": "rooms_graph",
+   "in": "0:fill",
+   "rooms": "rooms/dungeon",
+   "count": 7,
+   "branches": 3,
+   "special": [
+    "treasure"
+   ],
+   "corridor": [
+    2,
+    4
+   ],
+   "loops": 0.15,
+   "floorTile": 13,
+   "wallTile": 43,
+   "floorLayer": "floor",
+   "wallLayer": "walls",
+   "editor": {
+    "x": 220,
+    "y": 0
+   }
+  },
+  {
+   "id": "2:place",
+   "type": "place",
+   "in": "1:rooms_graph",
+   "rules": [
+    {
+     "prefab": "enemy/slime",
+     "density": 3,
+     "perDepth": 1,
+     "minFromStart": 8,
+     "minApart": 2
+    },
+    {
+     "prefab": "pickup/coin",
+     "density": 2,
+     "path": "off"
+    }
+   ],
+   "editor": {
+    "x": 440,
+    "y": 0
+   }
+  },
+  {
+   "id": "3:check",
+   "type": "check",
+   "in": "2:place",
+   "minPath": 15,
+   "rooms": [
+    "treasure"
+   ],
+   "objects": true,
+   "editor": {
+    "x": 660,
+    "y": 0
+   }
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "3:check",
+   "editor": {
+    "x": 880,
+    "y": 0
+   }
+  }
+ ]
+}

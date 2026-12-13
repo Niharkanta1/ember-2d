@@ -52,12 +52,13 @@ final class AssetPreviews {
     /** How a file is previewed. */
     enum Kind {
         TEXTURE, ATLAS, BITMAP_FONT, FREETYPE, SOUND, MUSIC, PARTICLE, TEXT,
-        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, UI_LAYOUT, SCENE, INPUT, LEVEL_GRAPH, ROOM_SET, NONE;
+        MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, UI_LAYOUT, SCENE, INPUT, LEVEL_GRAPH, ROOM_SET, PINNED_LEVEL, NONE;
 
         /** Whether the file opens in its own tab or panel rather than in the Asset Preview. */
         boolean opensElsewhere() {
             return this == MAP || this == ANIMATION || this == AUTOTILE || this == PREFAB || this == MATERIAL
-                    || this == UI_LAYOUT || this == SCENE || this == INPUT || this == LEVEL_GRAPH || this == ROOM_SET;
+                    || this == UI_LAYOUT || this == SCENE || this == INPUT || this == LEVEL_GRAPH || this == ROOM_SET
+                    || this == PINNED_LEVEL;
         }
     }
 
@@ -85,6 +86,9 @@ final class AssetPreviews {
         }
         if (lower.endsWith(".graph.json")) {
             return Kind.LEVEL_GRAPH;   // F-075
+        }
+        if (lower.endsWith(".level.json")) {
+            return Kind.PINNED_LEVEL;   // F-076
         }
         if (lower.endsWith(".rooms.json")) {
             return Kind.ROOM_SET;   // F-074

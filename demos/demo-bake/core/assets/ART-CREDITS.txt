@@ -1,0 +1,18 @@
+Bake Demo - asset credits
+
+The images and fonts are copied unchanged from demo-graph-preview (F-075), which copied them from demo-level-graphs
+(F-072) and demo-procgen (F-040):
+
+gfx/enemies.png, gfx/pickups.png and maps/dungeon.png come from demo-shooter: they are from the developer's
+"shooter-tiny" asset pack, whose licence the developer confirmed on 2026-11-27 allows including them in this
+project. gfx/procgen.atlas only names regions of them. maps/dungeon.tsx is copied from demo-shooter.
+
+maps/tiles_dungeon.tmx, the dungeon rooms in rooms/ (start, exit, vault, cross, hall, shaft, pillars) and the room
+set dungeon are original, written by assets-src/demo-procgen/make_assets.py; levelgen/dungeon_graph.graph.json is
+copied from demo-level-graphs.
+
+New in this demo, original: levelgen/hall_room.graph.json and levelgen/baked_halls.graph.json, written by hand;
+rooms/hall_room_1.tmx to hall_room_3.tmx (Bake to Room of hall_room, seeds 1 to 3), rooms/baked.rooms.json and
+levels/keep.level.json (Pin Level of dungeon_graph seed 42, edited in its Map tab), written by the editor (F-076).
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).

@@ -38,7 +38,9 @@ public final class LevelGraph {
 
     /** The graph's fields; {@code editor} holds the editor's view (zoom, scroll, F-075) and is ignored. */
     private static final List<String> FIELDS = List.of("version", "size", "tileSize", "kinds", "tiles", "attempts",
-            "params", "nodes", "editor");
+            "params", "nodes", "editor", "room");
+    /** The room header's fields (F-076), written as the baked room map's properties. */
+    public static final List<String> ROOM_FIELDS = List.of("tags", "weight", "min", "max", "difficulty", "empty");
     /** Node fields the graph reserves; every other field is the step's parameter. */
     static final List<String> RESERVED = List.of("id", "type", "in", "enabled", "label", "editor");
     private static final List<String> PARAM_FIELDS = List.of("name", "type", "default", "min", "max");
@@ -119,12 +121,14 @@ public final class LevelGraph {
     private final List<String> runOrder;
     private final String output;
     private final List<String> warnings;
+    private final Map<String, String> room;
     /** The generator's evaluation plan, built on first use (immutable; a race builds it twice, harmlessly). */
     private volatile Object plan;
 
     private LevelGraph(String id, String file, int width, int height, int tileSize, CellKinds kinds, String tiles,
             int attempts, List<GraphParam> params, List<GraphNode> nodes, List<String> runOrder, String output,
-            List<String> warnings) {
+            List<String> warnings, Map<String, String> room) {
+        this.room = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(room));
         this.id = id;
         this.file = file;
         this.width = width;
@@ -171,6 +175,14 @@ public final class LevelGraph {
 
     public CellKinds kinds() {
         return kinds;
+    }
+
+    /**
+     * The room header (F-076: a room graph's {@code "room": {"tags": [...], "weight": 2, ...}}) as map property text:
+     * tags joined with commas, numbers as written. Empty without a header.
+     */
+    public Map<String, String> room() {
+        return room;
     }
 
     /** The tile source map asset ID, as in pipelines, or null. */
@@ -280,6 +292,7 @@ public final class LevelGraph {
             problems.add("attempts: must be at least 1");
         }
         List<GraphParam> params = parseParams(json.get("params"), problems);
+        Map<String, String> room = parseRoom(json.get("room"), problems);
         Map<String, GraphParam> declared = new LinkedHashMap<>();
         for (GraphParam p : params) {
             declared.put(p.name(), p);
@@ -348,7 +361,37 @@ public final class LevelGraph {
             LOG.warn(warning);
         }
         return new LevelGraph(id, file, w, h, tileSize, kinds, json.getString("tiles", null), attempts, params, nodes,
-                order, out, warnings);
+                order, out, warnings, room);
+    }
+
+    private static Map<String, String> parseRoom(JsonValue room, List<String> problems) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (room == null) {
+            return out;
+        }
+        if (!room.isObject()) {
+            problems.add("room: must be an object {\"tags\": [...], \"weight\": 1, ...}");
+            return out;
+        }
+        for (JsonValue f = room.child; f != null; f = f.next) {
+            if (!ROOM_FIELDS.contains(f.name)) {
+                problems.add("room: unknown field \"" + f.name + "\" (known: " + ROOM_FIELDS + ")");
+                continue;
+            }
+            if (f.isArray()) {
+                List<String> parts = new ArrayList<>();
+                for (JsonValue t = f.child; t != null; t = t.next) {
+                    parts.add(t.asString());
+                }
+                out.put(f.name, String.join(",", parts));
+            } else if (f.isNumber() || f.isString() || f.isBoolean()) {
+                out.put(f.name, f.isNumber() && f.asDouble() == Math.rint(f.asDouble()) && !f.name.equals("weight")
+                        && !f.name.equals("difficulty") ? Long.toString(f.asLong()) : f.asString());
+            } else {
+                problems.add("room: " + f.name + " must be a value or a list");
+            }
+        }
+        return out;
     }
 
     private static String where(int index, String nodeId) {

@@ -62,6 +62,8 @@ public final class AssetsPanel {
     /** Where a file that is not previewed here opens. */
     public enum OpenTarget {
         MAP, ANIMATION, AUTOTILE, PREFAB, MATERIAL, PARTICLE, UI_LAYOUT, SCENE, INPUT, LEVEL_GRAPH, ROOM_SET,
+        /** F-076: a pinned level ({@code *.level.json}), edited in a Map tab. */
+        PINNED_LEVEL,
         /** F-064: a sound or music asset, shown in the Audio panel (it is still previewed here). */
         AUDIO
     }
@@ -80,6 +82,7 @@ public final class AssetsPanel {
             case INPUT -> OpenTarget.INPUT;   // F-063
             case LEVEL_GRAPH -> OpenTarget.LEVEL_GRAPH;   // F-075
             case ROOM_SET -> OpenTarget.ROOM_SET;   // F-074
+            case PINNED_LEVEL -> OpenTarget.PINNED_LEVEL;   // F-076
             default -> null;
         };
     }
@@ -660,6 +663,7 @@ public final class AssetsPanel {
             case INPUT -> "Open in Input tab";
             case LEVEL_GRAPH -> "Open in Level Graph tab";
             case ROOM_SET -> "Open in Room Set tab";
+            case PINNED_LEVEL -> "Open as Pinned Level";
             default -> "Open";
         };
     }

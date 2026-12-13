@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="7" height="7" tilewidth="16" tileheight="16" infinite="0" nextlayerid="9" nextobjectid="99">
+ <properties>
+  <property name="tags" value="treasure"/>
+ </properties>
+ <tileset firstgid="1" source="../maps/dungeon.tsx"/>
+ <layer id="1" name="floor" width="7" height="7">
+  <data encoding="csv">
+30,12,30,31,22,31,13,
+13,30,13,31,31,13,31,
+30,31,13,13,12,31,21,
+21,21,22,13,13,13,13,
+31,31,30,21,31,13,13,
+22,12,31,12,13,13,31,
+22,13,12,22,13,31,30
+</data>
+ </layer>
+ <layer id="2" name="walls" width="7" height="7">
+  <data encoding="csv">
+43,44,43,0,44,43,43,
+44,0,0,0,0,0,52,
+52,0,0,0,0,0,43,
+0,0,0,0,0,0,0,
+43,0,0,0,0,0,44,
+52,0,0,0,0,0,52,
+44,54,43,0,52,43,54
+</data>
+ </layer>
+ <objectgroup id="3" name="connectors">
+  <object id="1" x="0" y="48" width="16" height="16"><properties><property name="side" value="left"/></properties></object>
+  <object id="2" x="96" y="48" width="16" height="16"><properties><property name="side" value="right"/></properties></object>
+  <object id="3" x="48" y="0" width="16" height="16"><properties><property name="side" value="up"/></properties></object>
+  <object id="4" x="48" y="96" width="16" height="16"><properties><property name="side" value="down"/></properties></object>
+ </objectgroup>
+ <objectgroup id="4" name="objects">
+  <object id="5" type="pickup/heart" x="56" y="56"><point/></object>
+ </objectgroup>
+</map>

@@ -121,6 +121,10 @@ final class BuiltInStepInfo {
                         p("slots", LIST, "[4, 4]", "slots [columns, rows]"),
                         p("floor", KIND, "floor", "kind of open cells"),
                         p("wall", KIND, "wall", "kind of walls")), roomTiles())));
+        m.put("connectors", new StepInfo(StepInfo.ROOMS, "makes the level a room: connectors at the edge openings",
+                List.of(p("floor", KIND, "floor", "the kind of the openings"),
+                        p("width", LIST, null, "[min, max] cells per opening (or one number)"),
+                        p("sides", LIST, null, "the edges, e.g. [\"left\", \"right\"] (default all four)"))));
         m.put("rooms_chain", new StepInfo(StepInfo.ROOMS, "segments left to right",
                 concat(List.of(p("rooms", ROOM_SET, null, "the room set (required)"),
                         n("count", INT, "6", 2, 200, "segments"),

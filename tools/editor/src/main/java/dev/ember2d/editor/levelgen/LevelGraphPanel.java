@@ -67,6 +67,21 @@ public final class LevelGraphPanel implements Disposable {
         /** Plays the game at the level ({@code DevLevel}: the graph's manifest ID, the seed and the values). */
         default void playSeed(String graphId, long seed, Map<String, String> values) {
         }
+
+        /** Pin Level wrote a new {@code *.level.json} (F-076): the editor updates the manifest and opens it. */
+        default void pinned(Path file) {
+        }
+
+        /** A bake wrote {@code file} (F-076): the editor updates the manifest and opens it. */
+        default void baked(Path file) {
+        }
+
+        /**
+         * Bake to Room wrote room maps (F-076): the editor updates the manifest and, when {@code roomSet} is not null,
+         * adds the rooms to that room set file.
+         */
+        default void bakedRooms(List<Path> files, Path roomSet) {
+        }
     }
 
     private final GraphDocument doc;
@@ -99,6 +114,19 @@ public final class LevelGraphPanel implements Disposable {
     private boolean livePreview = true;
     private boolean firstPreview = true;
     private String seedError;
+    // bake (F-076)
+    private final ImString bakeName = new ImString(96);
+    private Bake.Plan bakePlan;
+    private String bakeError;
+    private String bakeDone;
+    private boolean openBake;
+    private final ImString roomBase = new ImString(96);
+    private final ImInt roomCount = new ImInt(1);
+    private int roomSetIndex;
+    private List<Bake.Plan> roomPlans;
+    private boolean openRoomBake;
+    private final ImString pinName = new ImString(96);
+    private boolean openPin;
 
     /** The seed a new tab previews. */
     static final long DEFAULT_SEED = 0x7F3A21C9L;
@@ -454,8 +482,20 @@ public final class LevelGraphPanel implements Disposable {
                     + (values.isEmpty() ? "" : ", " + values)
                     + (doc.dirty() ? " (the graph as saved: demo edits are not saved)" : ""));
         }
+        ImGui.sameLine();
+        bakeButton(pv);
+        ImGui.sameLine();
+        roomButton(pv);
+        ImGui.sameLine();
+        pinButton(pv);
+        bakePopup(host, pv);
+        roomPopup(host, pv);
+        pinPopup(host, pv);
         if (seedError != null) {
             Theme.error(seedError);
+        }
+        if (bakeDone != null) {
+            Theme.success(bakeDone);
         }
         gameStepsLine(host);
         if (pv.busy()) {
@@ -502,6 +542,340 @@ public final class LevelGraphPanel implements Disposable {
             ImGui.endChild();
             ImGui.endTable();
         }
+    }
+
+    /** Why Bake cannot run now, or null. */
+    String bakeBlockedReason(GraphPreview pv) {
+        if (saveBlockedReason != null) {
+            return "Bake is off for built-in demos: they are never saved.";
+        }
+        if (pv.result() == null || pv.stale() || pv.busy()) {
+            return "Wait for the preview's level.";
+        }
+        return null;
+    }
+
+    private void bakeButton(GraphPreview pv) {
+        String blocked = bakeBlockedReason(pv);
+        ImGui.beginDisabled(blocked != null);
+        if (ImGui.smallButton("Bake to Map...")) {
+            bakeName.set(Bake.defaultName(doc.file(), pv.result().seed()));
+            bakePlan = null;
+            bakeError = null;
+            openBake = true;
+        }
+        ImGui.endDisabled();
+        if (ImGui.isItemHovered(imgui.flag.ImGuiHoveredFlags.AllowWhenDisabled)) {
+            ImGui.setTooltip(blocked != null ? blocked
+                    : "Writes this level as a Tiled map in maps/, adds it to the manifest and opens it in a Map tab");
+        }
+    }
+
+    private void bakePopup(Host host, GraphPreview pv) {
+        if (openBake) {
+            openBake = false;
+            ImGui.openPopup("Bake to Map##bake");
+        }
+        if (!ImGui.beginPopupModal("Bake to Map##bake", imgui.flag.ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        GraphPreview.Result r = pv.result();
+        if (r == null) {
+            ImGui.closeCurrentPopup();
+            ImGui.endPopup();
+            return;
+        }
+        ImGui.text("maps/");
+        ImGui.sameLine();
+        ImGui.setNextItemWidth(260f);
+        if (ImGui.inputText("##bakeName", bakeName)) {
+            bakePlan = null;
+        }
+        ImGui.sameLine();
+        ImGui.text(".tmx");
+        ImGui.textDisabled("Seed " + seedText(r.seed()) + ", checksum " + Long.toHexString(r.checksum()));
+        if (bakeError != null) {
+            Theme.errorWrapped(bakeError);
+        }
+        if (bakePlan != null && bakePlan.replacesOther()) {
+            Theme.warningWrapped("maps/" + bakePlan.file().getFileName() + " exists with other content (edited "
+                    + "since it was baked, or another level). Overwrite it?");
+            if (ImGui.button("Overwrite")) {
+                writeBake(host, bakePlan);
+            }
+        } else if (ImGui.button("Bake")) {
+            bake(host, pv, bakeName.get().trim());
+        }
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            bakePlan = null;
+            ImGui.closeCurrentPopup();
+        }
+        if (bakeDone != null && bakePlan == null && bakeError == null) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    /** Plans the bake; writes it at once unless it would replace other content. Returns the problem or null. */
+    String bake(Host host, GraphPreview pv, String name) {
+        bakeDone = null;
+        try {
+            Bake.Plan plan = Bake.planMap(host.manifest(), pv.result().level(), pv.result().params(), name);
+            if (plan.replacesOther()) {
+                bakePlan = plan;   // asks first
+                bakeError = null;
+                return null;
+            }
+            return writeBake(host, plan);
+        } catch (IOException | RuntimeException e) {
+            bakeError = "Not baked: " + e.getMessage();
+            return bakeError;
+        }
+    }
+
+    String writeBake(Host host, Bake.Plan plan) {
+        try {
+            Bake.write(plan);
+            bakePlan = null;
+            bakeError = null;
+            bakeDone = "Baked " + dev.ember2d.editor.map.MapFiles.relative(host.manifest().assetsDir(), plan.file());
+            LOG.info(bakeDone);
+            host.baked(plan.file());
+            return null;
+        } catch (IOException | RuntimeException e) {
+            bakeError = "Not baked: " + e.getMessage();
+            LOG.warn("Bake of " + plan.file() + " failed", e);
+            return bakeError;
+        }
+    }
+
+    /** Why Bake to Room cannot run now, or null. */
+    String roomBakeBlockedReason(GraphPreview pv) {
+        String blocked = bakeBlockedReason(pv);
+        return blocked != null ? blocked : doc.roomGraphProblem();
+    }
+
+    private void roomButton(GraphPreview pv) {
+        String blocked = roomBakeBlockedReason(pv);
+        ImGui.beginDisabled(blocked != null);
+        if (ImGui.smallButton("Bake to Room...")) {
+            String name = doc.file().getFileName().toString().replaceFirst("\\.graph\\.json$", "");
+            roomBase.set(name);
+            roomPlans = null;
+            bakeError = null;
+            openRoomBake = true;
+        }
+        ImGui.endDisabled();
+        if (ImGui.isItemHovered(imgui.flag.ImGuiHoveredFlags.AllowWhenDisabled)) {
+            ImGui.setTooltip(blocked != null ? blocked
+                    : "Writes room maps (with connectors and the graph's room header) in rooms/ for room sets");
+        }
+    }
+
+    /** The game's room set files (manifest paths ending in .rooms.json). */
+    private static List<GameManifest.Entry> roomSets(GameManifest manifest) {
+        List<GameManifest.Entry> out = new ArrayList<>();
+        if (manifest != null) {
+            for (GameManifest.Entry e : manifest.entries()) {
+                if (e.path().endsWith(".rooms.json")) {
+                    out.add(e);
+                }
+            }
+        }
+        return out;
+    }
+
+    private void roomPopup(Host host, GraphPreview pv) {
+        if (openRoomBake) {
+            openRoomBake = false;
+            ImGui.openPopup("Bake to Room##bakeRoom");
+        }
+        if (!ImGui.beginPopupModal("Bake to Room##bakeRoom", imgui.flag.ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        GraphPreview.Result r = pv.result();
+        if (r == null) {
+            ImGui.closeCurrentPopup();
+            ImGui.endPopup();
+            return;
+        }
+        ImGui.text("rooms/");
+        ImGui.sameLine();
+        ImGui.setNextItemWidth(220f);
+        if (ImGui.inputText("##roomBase", roomBase)) {
+            roomPlans = null;
+        }
+        ImGui.sameLine();
+        ImGui.text(roomCount.get() == 1 ? ".tmx" : "_1.tmx ...");
+        ImGui.setNextItemWidth(120f);
+        if (ImGui.inputInt("Variants", roomCount)) {
+            roomCount.set(Math.max(1, Math.min(Bake.MAX_VARIANTS, roomCount.get())));
+            roomPlans = null;
+        }
+        ImGui.textDisabled("Seeds " + seedText(r.seed()) + (roomCount.get() > 1 ? " to "
+                + seedText(r.seed() + roomCount.get() - 1) : ""));
+        List<GameManifest.Entry> sets = roomSets(host.manifest());
+        List<String> labels = new ArrayList<>();
+        labels.add("(no room set)");
+        for (GameManifest.Entry e : sets) {
+            labels.add(e.path());
+        }
+        roomSetIndex = Math.max(0, Math.min(roomSetIndex, labels.size() - 1));
+        ImInt pick = new ImInt(roomSetIndex);
+        ImGui.setNextItemWidth(260f);
+        if (ImGui.combo("Add to", pick, labels.toArray(new String[0]))) {
+            roomSetIndex = pick.get();
+        }
+        if (bakeError != null) {
+            Theme.errorWrapped(bakeError);
+        }
+        Path set = roomSetIndex == 0 ? null : host.manifest().assetsDir().resolve(sets.get(roomSetIndex - 1).path());
+        if (roomPlans != null) {
+            Theme.warningWrapped("These rooms exist with other content: " + replaced(roomPlans) + ". Overwrite them?");
+            if (ImGui.button("Overwrite")) {
+                writeRooms(host, roomPlans, set);
+            }
+        } else if (ImGui.button("Bake")) {
+            bakeRooms(host, pv, roomBase.get().trim(), roomCount.get(), set);
+        }
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            roomPlans = null;
+            ImGui.closeCurrentPopup();
+        }
+        if (bakeDone != null && roomPlans == null && bakeError == null) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    private static String replaced(List<Bake.Plan> plans) {
+        List<String> names = new ArrayList<>();
+        for (Bake.Plan p : plans) {
+            if (p.replacesOther()) {
+                names.add(p.file().getFileName().toString());
+            }
+        }
+        return String.join(", ", names);
+    }
+
+    /**
+     * Plans the rooms (seeds from the preview's seed); writes them at once unless one would replace other content.
+     * Returns the problem or null.
+     */
+    String bakeRooms(Host host, GraphPreview pv, String base, int count, Path roomSet) {
+        bakeDone = null;
+        try {
+            GraphPreview.Result r = pv.result();
+            List<Bake.Plan> plans = Bake.planRooms(host.manifest(), seed -> seed == r.seed() ? r.level()
+                    : pv.generate(seed), r.params(), r.graph().room(), base, r.seed(), count, pv::map);
+            if (plans.stream().anyMatch(Bake.Plan::replacesOther)) {
+                roomPlans = plans;   // asks first
+                bakeError = null;
+                return null;
+            }
+            return writeRooms(host, plans, roomSet);
+        } catch (IOException | RuntimeException e) {
+            bakeError = "Not baked: " + e.getMessage();
+            return bakeError;
+        }
+    }
+
+    String writeRooms(Host host, List<Bake.Plan> plans, Path roomSet) {
+        List<Path> files = new ArrayList<>();
+        try {
+            for (Bake.Plan p : plans) {
+                Bake.write(p);
+                files.add(p.file());
+            }
+            roomPlans = null;
+            bakeError = null;
+            bakeDone = "Baked " + files.size() + (files.size() == 1 ? " room" : " rooms") + " in rooms/"
+                    + (roomSet == null ? "" : " for " + roomSet.getFileName());
+            LOG.info(bakeDone + ": " + files);
+            host.bakedRooms(files, roomSet);
+            return null;
+        } catch (IOException | RuntimeException e) {
+            bakeError = "Not baked (" + files.size() + " written): " + e.getMessage();
+            LOG.warn("Bake to Room failed", e);
+            if (!files.isEmpty()) {
+                host.bakedRooms(files, null);
+            }
+            return bakeError;
+        }
+    }
+
+    private void pinButton(GraphPreview pv) {
+        String blocked = bakeBlockedReason(pv);
+        ImGui.beginDisabled(blocked != null);
+        if (ImGui.smallButton("Pin Level...")) {
+            pinName.set(Bake.defaultName(doc.file(), pv.result().seed()));
+            bakeError = null;
+            openPin = true;
+        }
+        ImGui.endDisabled();
+        if (ImGui.isItemHovered(imgui.flag.ImGuiHoveredFlags.AllowWhenDisabled)) {
+            ImGui.setTooltip(blocked != null ? blocked : "Writes levels/<name>.level.json (this graph, seed and "
+                    + "values) and opens it: edit it with the Map tools, the changes stay on top of the graph");
+        }
+    }
+
+    private void pinPopup(Host host, GraphPreview pv) {
+        if (openPin) {
+            openPin = false;
+            ImGui.openPopup("Pin Level##pin");
+        }
+        if (!ImGui.beginPopupModal("Pin Level##pin", imgui.flag.ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        ImGui.text("levels/");
+        ImGui.sameLine();
+        ImGui.setNextItemWidth(240f);
+        ImGui.inputText("##pinName", pinName);
+        ImGui.sameLine();
+        ImGui.text(".level.json");
+        if (bakeError != null) {
+            Theme.errorWrapped(bakeError);
+        }
+        if (ImGui.button("Pin") && pv.result() != null && pin(host, pv, pinName.get().trim()) == null) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    /** Writes {@code levels/<name>.level.json} for the shown level and tells the host; returns the problem or null. */
+    String pin(Host host, GraphPreview pv, String name) {
+        try {
+            String bad = Bake.nameProblem(name);
+            if (bad != null) {
+                throw new IllegalArgumentException(bad);
+            }
+            Path file = host.manifest().assetsDir().toAbsolutePath().normalize().resolve("levels")
+                    .resolve(name + ".level.json");
+            PinnedLevelSession.create(file, manifestId(host.manifest(), doc.file()), pv.result());
+            bakeError = null;
+            LOG.info("Pinned " + doc.file().getFileName() + " seed " + seedText(pv.result().seed()) + " as " + file);
+            host.pinned(file);
+            return null;
+        } catch (IOException | RuntimeException e) {
+            bakeError = "Not pinned: " + e.getMessage();
+            return bakeError;
+        }
+    }
+
+    /** Room plans waiting for Overwrite, or null (tests). */
+    List<Bake.Plan> pendingRooms() {
+        return roomPlans;
+    }
+
+    /** A plan waiting for Overwrite, or null (tests). */
+    Bake.Plan pendingBake() {
+        return bakePlan;
     }
 
     private void gameStepsLine(Host host) {

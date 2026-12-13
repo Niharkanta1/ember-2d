@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="9" height="7" tilewidth="16" tileheight="16" infinite="0" nextlayerid="4" nextobjectid="3">
+ <properties>
+  <property name="ember.level.source" value="levelgen/hall_room"/>
+  <property name="ember.level.seed" value="0000000000000002"/>
+  <property name="ember.level.attemptSeed" value="0000000000000002"/>
+  <property name="ember.level.checksum" value="dbea0ae95481d50f"/>
+  <property name="weight" value="2"/>
+ </properties>
+ <tileset firstgid="1" source="../maps/dungeon.tsx"/>
+ <layer id="1" name="floor" width="9" height="7">
+  <data encoding="csv">
+13,13,13,13,13,13,13,13,13,
+13,12,13,13,22,22,12,13,13,
+13,13,13,13,13,22,22,12,12,
+22,22,13,22,22,12,22,22,22,
+22,12,13,13,13,12,13,22,13,
+13,22,22,22,12,13,22,13,13,
+13,13,13,13,13,13,13,13,13
+</data>
+ </layer>
+ <layer id="2" name="walls" width="9" height="7">
+  <data encoding="csv">
+44,44,44,43,44,43,43,43,43,
+43,0,0,0,0,0,0,0,44,
+0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,
+43,0,0,0,0,0,0,0,44,
+44,44,43,43,43,44,44,44,44
+</data>
+ </layer>
+ <objectgroup id="3" name="connectors">
+  <object id="1" type="connector" x="0" y="32" width="16" height="48">
+   <properties>
+    <property name="side" value="left"/>
+    <property name="genId" value="connectors/0"/>
+   </properties>
+  </object>
+  <object id="2" type="connector" x="128" y="32" width="16" height="48">
+   <properties>
+    <property name="side" value="right"/>
+    <property name="genId" value="connectors/1"/>
+   </properties>
+  </object>
+ </objectgroup>
+</map>

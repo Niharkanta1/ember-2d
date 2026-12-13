@@ -91,8 +91,8 @@ public final class MapBuilder {
             op.put("type", o.type);
             op.put("x", o.x * tileSize);
             op.put("y", o.y * tileSize);
-            op.put("width", 0f);
-            op.put("height", 0f);
+            op.put("width", o.width * tileSize);   // a rectangle from its lower-left corner (F-076), else 0: a point
+            op.put("height", o.height * tileSize);
             if (o.genId != null) {
                 op.put("genId", o.genId);   // F-073: MapSpawner ignores it; LevelEntities pairs it with the entity
             }

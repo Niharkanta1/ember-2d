@@ -19,6 +19,12 @@ public final class PlacedObjects {
         public String name;
         public float x;
         public float y;
+        /**
+         * The size in cells (F-076): 0 by 0 is a point at (x, y); otherwise a rectangle whose lower-left corner is
+         * (x, y), such as a room's connector. Part of the checksum only when not 0.
+         */
+        public float width;
+        public float height;
         /** The object layer it goes on: {@link MapBuilder#MARKERS} (not spawned) for places and cover points. */
         public String layer;
         /**
@@ -79,6 +85,8 @@ public final class PlacedObjects {
     public PlacedObject addCopy(PlacedObject o) {
         PlacedObject c = add(o.type, o.x, o.y);
         c.name = o.name;
+        c.width = o.width;
+        c.height = o.height;
         c.layer = o.layer;
         c.genId = o.genId;
         c.properties.putAll(o.properties);
@@ -104,6 +112,10 @@ public final class PlacedObjects {
             h = Checksum.add(h, o.layer);
             h = Checksum.add(h, Math.round(o.x * 16f));
             h = Checksum.add(h, Math.round(o.y * 16f));
+            if (o.width != 0f || o.height != 0f) {   // sized objects (F-076); points keep their old checksums
+                h = Checksum.add(h, Math.round(o.width * 16f));
+                h = Checksum.add(h, Math.round(o.height * 16f));
+            }
         }
         return h;
     }

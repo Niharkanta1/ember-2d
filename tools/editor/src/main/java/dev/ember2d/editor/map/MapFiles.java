@@ -92,6 +92,17 @@ public final class MapFiles {
         return ((b[at] & 0xFF) << 24) | ((b[at + 1] & 0xFF) << 16) | ((b[at + 2] & 0xFF) << 8) | (b[at + 3] & 0xFF);
     }
 
+    /**
+     * Why the Map tab could not save a map file without losing anything (its round-trip gate, F-056), or an empty
+     * list when it can (F-076: baked maps are checked before they are written).
+     *
+     * @throws IOException when the file cannot be read or parsed
+     */
+    public static List<String> roundTripProblems(Path mapFile) throws IOException {
+        MapDocument.RoundTrip gate = MapDocument.load(mapFile).check();
+        return gate.safe() ? List.of() : List.copyOf(gate.reasons());
+    }
+
     /** {@code file} relative to {@code fromDir}, with forward slashes (as Tiled writes {@code source}). */
     public static String relative(Path fromDir, Path file) {
         Path rel = fromDir.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize());

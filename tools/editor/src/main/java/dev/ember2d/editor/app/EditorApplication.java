@@ -19,10 +19,12 @@ import dev.ember2d.editor.autotile.AutotileFiles;
 import dev.ember2d.editor.autotile.AutotilePanel;
 import dev.ember2d.editor.autotile.NewAutotileTableDialog;
 import dev.ember2d.editor.input.InputPanel;
+import dev.ember2d.editor.levelgen.Bake;
 import dev.ember2d.editor.levelgen.GameSteps;
 import dev.ember2d.editor.levelgen.GraphDocument;
 import dev.ember2d.editor.levelgen.GraphTemplates;
 import dev.ember2d.editor.levelgen.LevelGraphPanel;
+import dev.ember2d.editor.levelgen.PinnedLevelSession;
 import dev.ember2d.editor.levelgen.PlaySeed;
 import dev.ember2d.editor.levelgen.RoomSetDocument;
 import dev.ember2d.editor.levelgen.RoomSetPanel;
@@ -521,7 +523,12 @@ public final class EditorApplication implements ApplicationListener {
     };
 
     // ---- F-056: Map tabs ----
-    private record OpenMap(MapEditorPanel panel, ProjectInspector.GameProject game, MapEditorPanel.Host host) {
+    /** A Map tab; {@code pinned} is set when it edits a pinned level's working map (F-076). */
+    private record OpenMap(MapEditorPanel panel, ProjectInspector.GameProject game, MapEditorPanel.Host host,
+                           PinnedLevelSession pinned) {
+        OpenMap(MapEditorPanel panel, ProjectInspector.GameProject game, MapEditorPanel.Host host) {
+            this(panel, game, host, null);
+        }
     }
 
     private final List<OpenMap> openMaps = new ArrayList<>();
@@ -2411,6 +2418,7 @@ public final class EditorApplication implements ApplicationListener {
             case INPUT -> openInput(game, file);   // F-063
             case LEVEL_GRAPH -> openLevelGraph(game, file);   // F-075
             case ROOM_SET -> openRoomSet(game, file);   // F-074
+            case PINNED_LEVEL -> openPinnedLevel(game, file);   // F-076
             case AUDIO -> {   // F-064
                 audioOpen.set(true);
                 audioPanel.refresh(audioHost);
@@ -2790,7 +2798,9 @@ public final class EditorApplication implements ApplicationListener {
         OpenMap close = null;
         for (OpenMap map : List.copyOf(openMaps)) {
             MapEditorPanel panel = map.panel();
-            String title = Icons.label(Icons.MAP, "Map: ") + panel.file().getFileName() + (panel.dirty() ? " *" : "")
+            String title = (map.pinned() != null ? Icons.label(Icons.MAP, "Pinned: ") + map.pinned().file()
+                    .getFileName() : Icons.label(Icons.MAP, "Map: ") + panel.file().getFileName())
+                    + (panel.dirty() ? " *" : "")
                     + tabState(panel.readOnly(), panel.saveBlockedReason(), panel.edited()) + mapWindowId(panel);
             if (sceneDockId != 0) {
                 ImGui.setNextWindowDockID(sceneDockId, ImGuiCond.FirstUseEver);
@@ -2800,6 +2810,13 @@ public final class EditorApplication implements ApplicationListener {
             boolean visible = ImGui.begin(title, open);
             ImGui.popStyleVar();
             if (visible) {
+                if (map.pinned() != null) {
+                    ProjectInspector.GameProject game = map.game();
+                    map.pinned().drawHeader(panel.dirty(), panel.saveBlockedReason(), file -> {
+                        updateManifestFor(game, "baked map");
+                        openMap(game, file);
+                    });
+                }
                 panel.draw(map.host());
                 if (panel.focused()) {
                     activeMap = map;
@@ -2849,6 +2866,40 @@ public final class EditorApplication implements ApplicationListener {
             mapProblem = null;
         } catch (IOException | RuntimeException e) {
             mapProblem = "Could not open " + normalized + ": " + e.getMessage();
+            LOG.warn(mapProblem, e);
+        }
+    }
+
+    /**
+     * F-076: a pinned level ({@code *.level.json}) in a Map tab: the level generated with the game's steps and the
+     * changes applied, as a working map; saving the tab writes the changes to the file.
+     */
+    private void openPinnedLevel(ProjectInspector.GameProject game, Path file) {
+        Path normalized = file.toAbsolutePath().normalize();
+        for (OpenMap map : openMaps) {
+            if (map.pinned() != null && map.pinned().file().equals(normalized)) {
+                ImGui.setWindowFocus(mapWindowId(map.panel()));
+                activeMap = map;
+                return;
+            }
+        }
+        PinnedLevelSession session = null;
+        try {
+            session = PinnedLevelSession.open(normalized, () -> roomSetManifest(game), levelgenSteps(game).registry());
+            MapEditorPanel panel = MapEditorPanel.open(session.workMap(), previewResolutionFor(game),
+                    game.builtInDemo() ? DEMO_NOT_SAVED : null);
+            panel.afterSave(session::save);
+            OpenMap map = new OpenMap(panel, game, mapHost(game), session);
+            openMaps.add(map);
+            Log.get("editor.levelgen").info("Opened pinned level " + normalized + " (" + session.orphans().size()
+                    + " orphaned change(s))");
+            activeMap = map;
+            mapProblem = null;
+        } catch (IOException | RuntimeException e) {
+            if (session != null) {
+                session.dispose();
+            }
+            mapProblem = "Could not open the pinned level " + normalized.getFileName() + ": " + e.getMessage();
             LOG.warn(mapProblem, e);
         }
     }
@@ -4205,6 +4256,32 @@ public final class EditorApplication implements ApplicationListener {
         }
     }
 
+    /**
+     * Bake to Room's "Add to" (F-076): an open Room Set tab gets the rooms as an edit (saved with the tab); a closed
+     * set file is changed and saved at once, then opened.
+     */
+    private void addBakedRooms(ProjectInspector.GameProject game, Path roomSet, List<String> ids) {
+        Path normalized = roomSet.toAbsolutePath().normalize();
+        try {
+            for (OpenRoomSet set : openRoomSets) {
+                if (normalized.equals(set.panel().file())) {
+                    Bake.addToRoomSet(set.panel().document(), ids);
+                    ImGui.setWindowFocus(roomSetWindowId(set.panel()));
+                    return;
+                }
+            }
+            RoomSetDocument doc = RoomSetDocument.load(normalized);
+            if (Bake.addToRoomSet(doc, ids) > 0) {
+                doc.save();
+            }
+            openRoomSet(game, normalized);
+        } catch (IOException | RuntimeException e) {
+            manifestProblem = "The rooms were baked, but not added to " + normalized.getFileName() + ": "
+                    + e.getMessage();
+            LOG.warn(manifestProblem, e);
+        }
+    }
+
     /** File › New Room Set…: {@code rooms/set.rooms.json} (or set2, set3, ...), then its tab. */
     private void newRoomSet(ProjectInspector.GameProject game) {
         Path dir = GameManifest.assetsDirFor(game).resolve("rooms");
@@ -4330,6 +4407,34 @@ public final class EditorApplication implements ApplicationListener {
             @Override
             public void playSeed(String graphId, long seed, Map<String, String> values) {
                 playLevelSeed(graphId, seed, values);
+            }
+
+            @Override
+            public void baked(Path file) {   // F-076: a baked map gets its manifest entry and opens in a Map tab
+                updateManifestFor(game, "baked map");
+                openMap(game, file);
+            }
+
+            @Override
+            public void pinned(Path file) {   // F-076: Pin Level wrote a new *.level.json
+                updateManifestFor(game, "pinned level");
+                openPinnedLevel(game, file);
+            }
+
+            @Override
+            public void bakedRooms(List<Path> files, Path roomSet) {   // F-076: entries, then the room set
+                List<String> ids;
+                try {
+                    ids = Bake.manifestIds(GameManifest.read(game), files);
+                } catch (IOException e) {
+                    ids = null;
+                    manifestProblem = "The rooms were baked, but the manifest could not be read: " + e.getMessage();
+                    LOG.warn(manifestProblem, e);
+                }
+                updateManifestFor(game, "baked room");
+                if (roomSet != null && ids != null) {
+                    addBakedRooms(game, roomSet, ids);
+                }
             }
         };
     }
@@ -4662,6 +4767,9 @@ public final class EditorApplication implements ApplicationListener {
 
     private void closeMap(OpenMap map) {
         map.panel().dispose();
+        if (map.pinned() != null) {
+            map.pinned().dispose();
+        }
         openMaps.remove(map);
         if (activeMap == map) {
             activeMap = null;
@@ -7592,6 +7700,9 @@ public final class EditorApplication implements ApplicationListener {
             }
             for (OpenMap map : openMaps) {
                 map.panel().dispose();
+                if (map.pinned() != null) {
+                    map.pinned().dispose();
+                }
             }
             openMaps.clear();
             for (OpenTable table : openTables) {

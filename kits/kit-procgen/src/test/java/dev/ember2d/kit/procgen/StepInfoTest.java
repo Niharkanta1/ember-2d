@@ -39,6 +39,7 @@ class StepInfoTest {
             Map.entry("place/PlaceStep.java", List.of("place")),
             Map.entry("check/CheckStep.java", List.of("check")),
             Map.entry("rooms/RoomSteps.java", List.of("rooms_graph", "rooms_grid", "rooms_chain")),
+            Map.entry("rooms/ConnectorsStep.java", List.of("connectors")),
             Map.entry("graph/internal/MergeNode.java", List.of("merge")));
 
     /** Top-level parameter reads: {@code p.getInt("x"}, {@code c.kind("x"}, {@code c.params().getString("x"}, ... */

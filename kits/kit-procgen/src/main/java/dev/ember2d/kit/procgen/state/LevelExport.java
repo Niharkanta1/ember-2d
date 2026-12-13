@@ -62,6 +62,15 @@ public final class LevelExport {
 
     /** The level as TMX text (CSV layers, object groups with points). */
     public static String tmx(GeneratedLevel level, List<Tileset> tilesets, GenParams params) {
+        return tmx(level, tilesets, params, Map.of());
+    }
+
+    /**
+     * {@link #tmx(GeneratedLevel, List, GenParams)} with more map properties after the source ones, in order (F-076:
+     * a baked room's {@code tags}, {@code weight}, {@code min}, {@code max}).
+     */
+    public static String tmx(GeneratedLevel level, List<Tileset> tilesets, GenParams params,
+            Map<String, String> extra) {
         int w = level.grid().width();
         int h = level.grid().height();
         int ts = level.tileSize();
@@ -77,6 +86,10 @@ public final class LevelExport {
         for (String[] p : mapProperties(level, params)) {
             out.append("  <property name=\"").append(xml(p[0])).append("\" value=\"").append(xml(p[1]))
                     .append("\"/>\n");
+        }
+        for (Map.Entry<String, String> e : extra.entrySet()) {
+            out.append("  <property name=\"").append(xml(e.getKey())).append("\" value=\"")
+                    .append(xml(e.getValue())).append("\"/>\n");
         }
         out.append(" </properties>\n");
         for (Tileset t : tilesets) {
@@ -121,8 +134,14 @@ public final class LevelExport {
                 if (o.name != null) {
                     out.append(" name=\"").append(xml(o.name)).append('"');
                 }
+                boolean sized = o.width != 0f || o.height != 0f;
                 out.append(" type=\"").append(xml(o.type)).append("\" x=\"").append(number(o.x * ts)).append("\" y=\"")
-                        .append(number((h - o.y) * ts)).append("\">\n");
+                        .append(number((h - o.y - o.height) * ts)).append('"');   // TMX: the top-left corner
+                if (sized) {
+                    out.append(" width=\"").append(number(o.width * ts)).append("\" height=\"")
+                            .append(number(o.height * ts)).append('"');
+                }
+                out.append(">\n");
                 List<String[]> props = objectProperties(o);
                 if (!props.isEmpty()) {
                     out.append("   <properties>\n");
@@ -135,7 +154,7 @@ public final class LevelExport {
                     }
                     out.append("   </properties>\n");
                 }
-                out.append("   <point/>\n  </object>\n");
+                out.append(sized ? "" : "   <point/>\n").append("  </object>\n");
             }
             out.append(" </objectgroup>\n");
         }
@@ -225,8 +244,10 @@ public final class LevelExport {
                 out.append(firstObject ? "\n" : ",\n").append("        { \"id\": ").append(objectId++)
                         .append(", \"name\": ").append(json(o.name == null ? "" : o.name)).append(", \"type\": ")
                         .append(json(o.type)).append(", \"x\": ").append(number(o.x * ts)).append(", \"y\": ")
-                        .append(number((h - o.y) * ts))
-                        .append(", \"width\": 0, \"height\": 0, \"rotation\": 0, \"visible\": true, \"point\": true");
+                        .append(number((h - o.y - o.height) * ts)).append(", \"width\": ").append(number(o.width * ts))
+                        .append(", \"height\": ").append(number(o.height * ts))
+                        .append(", \"rotation\": 0, \"visible\": true, \"point\": ")
+                        .append(o.width == 0f && o.height == 0f);
                 firstObject = false;
                 List<String[]> props = objectProperties(o);
                 if (!props.isEmpty()) {

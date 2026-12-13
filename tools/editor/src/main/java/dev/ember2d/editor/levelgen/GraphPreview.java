@@ -45,8 +45,8 @@ final class GraphPreview implements Disposable {
     static final float BUDGET_MILLIS = 4f;
 
     /** A finished level and its run: the checksum, attempts and per-node times. */
-    record Result(long seed, long checksum, int attempts, long totalNanos, Map<String, Long> nodeNanos,
-                  GeneratedLevel level, GenerationJob job) {
+    record Result(long seed, GenParams params, LevelGraph graph, long checksum, int attempts, long totalNanos,
+                  Map<String, Long> nodeNanos, GeneratedLevel level, GenerationJob job) {
     }
 
     private final EditorAssets assets;
@@ -68,7 +68,10 @@ final class GraphPreview implements Disposable {
     private record Request(LevelGraph graph, String error, long seed, GenParams params) {
     }
 
+    private final Supplier<GameManifest> manifest;
+
     GraphPreview(Supplier<GameManifest> manifest) {
+        this.manifest = manifest;
         this.assets = new EditorAssets(manifest);
     }
 
@@ -102,7 +105,8 @@ final class GraphPreview implements Disposable {
         LevelGraph graph = null;
         String error = null;
         try {
-            graph = doc.parse(steps.registry());
+            String id = LevelGraphPanel.manifestId(manifest.get(), doc.file());   // recorded by Bake (F-076)
+            graph = id != null ? doc.parse(steps.registry(), id) : doc.parse(steps.registry());
         } catch (ProcgenDataException e) {
             error = e.problems().isEmpty() ? e.getMessage() : e.problems().get(0)
                     + (e.problems().size() > 1 ? " (and " + (e.problems().size() - 1) + " more, see Problems)" : "");
@@ -115,6 +119,25 @@ final class GraphPreview implements Disposable {
             job.cancel();   // the next edit cancels the run
             job = null;
         }
+    }
+
+    /**
+     * Generates the shown level's graph at another seed at once (F-076: Bake to Room variants), with the same steps,
+     * files and values.
+     *
+     * @throws dev.ember2d.kit.procgen.LevelGenerationException when no attempt succeeds
+     */
+    GeneratedLevel generate(long seed) {
+        Result r = Objects.requireNonNull(result, "no level yet");
+        GenerationJob j = new LevelGenerator(assets, steps.registry()).generateAsync(r.graph(), seed, r.params(),
+                GraphRun.defaults());
+        j.finishNow();
+        return j.result();
+    }
+
+    /** A map of the game's by manifest ID (the tile source map; F-076 checks baked rooms with its tilesets). */
+    TiledMap map(String id) {
+        return id == null ? null : assets.get(id, TiledMap.class);
     }
 
     /** Runs the next request even when nothing changed ("Again"). */
@@ -187,7 +210,8 @@ final class GraphPreview implements Disposable {
             if (result != null && result.level() != level) {
                 result.level().dispose();
             }
-            result = new Result(running.seed(), level.checksum(), level.attempts(), total, nanos, level, j);
+            result = new Result(running.seed(), running.params(), running.graph(), level.checksum(), level.attempts(),
+                    total, nanos, level, j);
             stale = false;
             problem = null;
             failedNode = j.failedNode();   // a failed earlier attempt, for information

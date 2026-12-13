@@ -170,6 +170,9 @@ public final class LevelSnapshot {
                 d.set("name", o.name);
             }
             d.set("x", o.x).set("y", o.y);
+            if (o.width != 0f || o.height != 0f) {
+                d.set("w", o.width).set("h", o.height);
+            }
             Text.writeProperties(o.properties, d.list("props"));
             list.add(d);
         }
@@ -219,6 +222,8 @@ public final class LevelSnapshot {
                 o.layer = layer;
             }
             o.name = d.getString("name", null);
+            o.width = d.getFloat("w", 0f);
+            o.height = d.getFloat("h", 0f);
             Text.readProperties(d.list("props"), o.properties);
         }
         return s;

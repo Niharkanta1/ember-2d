@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "size": [9, 7],
+ "tileSize": 16,
+ "kinds": ["empty", "floor", "wall"],
+ "tiles": "map.tiles_dungeon",
+ "room": {"weight": 2},
+ "nodes": [
+  {"id": "walls", "type": "fill", "kind": "wall", "editor": {"x": 0, "y": 0}},
+  {"id": "hall", "type": "rect", "in": "walls", "x": 1, "y": 1, "w": 7, "h": 5, "kind": "floor",
+   "editor": {"x": 200, "y": 0}},
+  {"id": "doors", "type": "rect", "in": "hall", "x": 0, "y": 2, "w": 9, "h": 3, "kind": "floor",
+   "editor": {"x": 400, "y": 0}},
+  {"id": "floorTiles", "type": "tiles", "in": "doors", "layer": "floor", "tiles": {"floor": [13, 12, 22],
+   "wall": 13}, "editor": {"x": 800, "y": 0}},
+  {"id": "wallTiles", "type": "tiles", "in": "floorTiles", "layer": "walls", "tiles": {"wall": [43, 44]},
+   "editor": {"x": 1000, "y": 0}},
+  {"id": "connectors", "type": "connectors", "in": "wallTiles", "width": [3, 3], "sides": ["left", "right"],
+   "editor": {"x": 1200, "y": 0}},
+  {"id": "out", "type": "output", "in": "connectors", "editor": {"x": 1400, "y": 0}}
+ ]
+}

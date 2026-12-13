@@ -324,6 +324,24 @@ public final class GraphDocument {
         return r;
     }
 
+    /**
+     * Why the graph is not a room graph (F-076: Bake to Room needs a {@code connectors} node right before the output),
+     * or null when it is.
+     */
+    public String roomGraphProblem() {
+        for (Node n : nodes()) {
+            if (OUTPUT.equals(n.type())) {
+                Node in = node(n.inputs().get(IN));
+                if (in != null && "connectors".equals(in.type()) && in.enabled()) {
+                    return null;
+                }
+                return "Bake to Room needs a connectors node (Rooms) right before the output, so the room has "
+                        + "connectors.";
+            }
+        }
+        return "The graph has no output node.";
+    }
+
     /** The node types the file uses that are not built in (a game's own steps, unchecked in the editor). */
     public Set<String> gameTypes() {
         return unknownTypes(GameSteps.builtIn());
@@ -374,7 +392,12 @@ public final class GraphDocument {
     public LevelGraph parse(StepRegistry steps) {
         String name = file.getFileName().toString();
         String id = name.endsWith(".graph.json") ? name.substring(0, name.length() - ".graph.json".length()) : name;
-        return LevelGraph.parse(new JsonReader().parse(text()), id, name, steps);
+        return parse(steps, id);
+    }
+
+    /** {@link #parse(StepRegistry)} with the graph's asset ID (its manifest ID, recorded in baked maps). */
+    public LevelGraph parse(StepRegistry steps, String id) {
+        return LevelGraph.parse(new JsonReader().parse(text()), id, file.getFileName().toString(), steps);
     }
 
     private static Problem problem(String message, Map<Integer, String> ids) {
