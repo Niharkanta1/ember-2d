@@ -1,0 +1,18 @@
+Room Terrain Demo - asset credits
+
+Copied unchanged from demo-level-graphs:
+
+gfx/enemies.png, gfx/pickups.png come from demo-shooter: they are from the developer's "shooter-tiny" asset pack,
+whose licence the developer confirmed on 2026-11-27 allows including them in this project. gfx/procgen.atlas only
+names regions of them.
+
+maps/terrain.png is the terrain of the "Pixel Adventure" asset pack by Pixel Frog
+(https://pixelfrog-assets.itch.io/pixel-adventure-1, CC0), copied from demo-climate. maps/terrain.tsx,
+maps/water.png, maps/water.tsx, tiles/grass.autotile.json, the prefabs and input.json are original (demo-procgen and
+demo-level-graphs asset scripts).
+
+New in this demo, original, written by assets-src/demo-room-terrain/make_assets.py: the room maps in rooms/, the room
+set rooms/caverns.rooms.json, the room graph levelgen/cave_room.graph.json, the pipelines levelgen/pasted.gen.json
+and levelgen/seamless.gen.json, maps/tiles_caverns.tmx and manifest.json.
+
+The font in fonts/ is Press Start 2P (SIL Open Font License, see fonts/OFL.txt).

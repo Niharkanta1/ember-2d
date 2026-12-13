@@ -35,6 +35,19 @@ class RoomSetDocumentTest {
     }
 
     @Test
+    void generatedRoomEntriesAreKeptAndListed() throws IOException {
+        // F-077: an entry with a room graph instead of a map
+        String text = "{\n \"version\": 1,\n \"rooms\": [\n  {\"map\": \"room.a\"},\n"
+                + "  {\"graph\": \"levelgen/cave_room\", \"count\": 2, \"weight\": 2}\n ]\n}\n";
+        RoomSetDocument doc = RoomSetDocument.load(write(text));
+        assertThat(doc.entries()).containsExactly(new RoomSetDocument.Entry("room.a", null, null, null, null, null),
+                new RoomSetDocument.Entry(null, null, 2f, null, null, null, "levelgen/cave_room", 2));
+        assertThat(doc.maps()).containsExactly("room.a");
+        doc.add("room.b");
+        assertThat(doc.text()).contains("\"graph\": \"levelgen/cave_room\"", "\"count\": 2");
+    }
+
+    @Test
     void editsWriteTheRuntimeFormatAndUndo() throws IOException {
         RoomSetDocument doc = RoomSetDocument.load(write(RoomSetDocument.emptySet()));
         doc.add("room.a");

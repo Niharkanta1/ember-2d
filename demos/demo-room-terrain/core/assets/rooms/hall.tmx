@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="11" height="5" tilewidth="16" tileheight="16" infinite="0" nextlayerid="9" nextobjectid="99">
+ <tileset firstgid="1" source="../maps/terrain.tsx"/>
+ <layer id="1" name="floor" width="11" height="5">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,
+0,206,206,206,206,228,228,206,206,206,0,
+228,206,228,228,228,228,206,206,228,228,228,
+0,206,228,206,206,206,228,228,228,228,0,
+0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="2" name="terrain" width="11" height="5">
+  <data encoding="csv">
+7,8,8,8,8,8,8,8,8,8,9,
+51,0,0,0,0,0,0,0,0,0,51,
+0,0,0,0,0,0,0,0,0,0,0,
+7,0,0,0,0,0,0,0,0,0,7,
+51,8,8,8,8,8,8,8,8,8,53
+</data>
+ </layer>
+ <objectgroup id="3" name="connectors">
+  <object id="1" x="0" y="32" width="16" height="16"><properties><property name="side" value="left"/></properties></object>
+  <object id="2" x="160" y="32" width="16" height="16"><properties><property name="side" value="right"/></properties></object>
+ </objectgroup>
+ <objectgroup id="4" name="markers">
+  <properties>
+   <property name="spawn" type="bool" value="false"/>
+  </properties>
+  <object id="3" name="enemy_spot" x="56" y="24"><point/></object>
+  <object id="4" name="enemy_spot" x="120" y="24"><point/></object>
+ </objectgroup>
+</map>

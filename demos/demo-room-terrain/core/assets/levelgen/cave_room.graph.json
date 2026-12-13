@@ -1,0 +1,127 @@
+{
+ "version": 1,
+ "size": [
+  9,
+  9
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall"
+ ],
+ "tiles": "map.tiles_caverns",
+ "room": {
+  "weight": 2
+ },
+ "nodes": [
+  {
+   "id": "walls",
+   "type": "fill",
+   "kind": "wall",
+   "editor": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "carve",
+   "type": "walk",
+   "in": "walls",
+   "fill": 0.45,
+   "turn": 0.4,
+   "floor": "floor",
+   "wall": "wall",
+   "editor": {
+    "x": 200,
+    "y": 0
+   }
+  },
+  {
+   "id": "across",
+   "type": "rect",
+   "in": "carve",
+   "x": 0,
+   "y": 4,
+   "w": 9,
+   "h": 1,
+   "kind": "floor",
+   "editor": {
+    "x": 400,
+    "y": 0
+   }
+  },
+  {
+   "id": "down",
+   "type": "rect",
+   "in": "across",
+   "x": 4,
+   "y": 0,
+   "w": 1,
+   "h": 9,
+   "kind": "floor",
+   "editor": {
+    "x": 600,
+    "y": 0
+   }
+  },
+  {
+   "id": "join",
+   "type": "connect",
+   "in": "down",
+   "editor": {
+    "x": 800,
+    "y": 0
+   }
+  },
+  {
+   "id": "sand",
+   "type": "tiles",
+   "in": "join",
+   "layer": "floor",
+   "tiles": {
+    "floor": [
+     206,
+     228
+    ]
+   },
+   "editor": {
+    "x": 1000,
+    "y": 0
+   }
+  },
+  {
+   "id": "rock",
+   "type": "autotile",
+   "in": "sand",
+   "table": "tiles/grass",
+   "kinds": [
+    "wall"
+   ],
+   "layer": "terrain",
+   "editor": {
+    "x": 1200,
+    "y": 0
+   }
+  },
+  {
+   "id": "doors",
+   "type": "connectors",
+   "in": "rock",
+   "width": 1,
+   "editor": {
+    "x": 1400,
+    "y": 0
+   }
+  },
+  {
+   "id": "out",
+   "type": "output",
+   "in": "doors",
+   "editor": {
+    "x": 1600,
+    "y": 0
+   }
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+{
+ "version": 1,
+ "size": [
+  64,
+  44
+ ],
+ "tileSize": 16,
+ "kinds": [
+  "empty",
+  "floor",
+  "wall"
+ ],
+ "tiles": "map.tiles_caverns",
+ "attempts": 30,
+ "steps": [
+  {
+   "step": "fill",
+   "kind": "empty"
+  },
+  {
+   "step": "rooms_graph",
+   "rooms": "rooms/caverns",
+   "count": 8,
+   "branches": 2,
+   "corridor": [
+    2,
+    4
+   ],
+   "loops": 0.15,
+   "floorTile": 206,
+   "wallTile": 30,
+   "floorLayer": "floor",
+   "wallLayer": "terrain",
+   "terrain": {
+    "layer": "terrain",
+    "table": "tiles/grass",
+    "kind": "wall"
+   }
+  },
+  {
+   "step": "place",
+   "rules": [
+    {
+     "prefab": "enemy/slime",
+     "at": "marker:enemy_spot",
+     "count": [
+      2,
+      5
+     ],
+     "minFromStart": 6
+    },
+    {
+     "prefab": "pickup/coin",
+     "density": 2,
+     "path": "off"
+    }
+   ]
+  },
+  {
+   "step": "check",
+   "minPath": 15,
+   "objects": true
+  }
+ ]
+}

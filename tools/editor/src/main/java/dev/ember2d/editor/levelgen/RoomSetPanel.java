@@ -229,7 +229,9 @@ public final class RoomSetPanel implements Disposable {
                 ImGui.tableNextRow();
                 ImGui.tableSetColumnIndex(0);
                 String map = e.map() == null ? "(no map)" : e.map();
-                if (e.map() == null || manifest.entry(e.map()) == null) {
+                if (e.map() == null && e.graph() != null) {   // F-077: generated rooms, made per level
+                    ImGui.text("generated: " + e.graph() + " x " + e.count());
+                } else if (e.map() == null || manifest.entry(e.map()) == null) {
                     Theme.warning(map + " (missing)");
                 } else {
                     ImGui.text(map);

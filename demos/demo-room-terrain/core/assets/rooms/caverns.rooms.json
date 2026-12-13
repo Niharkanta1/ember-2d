@@ -1,0 +1,35 @@
+{
+ "version": 1,
+ "rooms": [
+  {
+   "map": "room.start",
+   "max": 1
+  },
+  {
+   "map": "room.exit",
+   "max": 1
+  },
+  {
+   "map": "room.pool",
+   "weight": 1,
+   "max": 1
+  },
+  {
+   "map": "room.hall",
+   "weight": 3
+  },
+  {
+   "map": "room.shaft",
+   "weight": 2
+  },
+  {
+   "map": "room.crypt",
+   "weight": 2
+  },
+  {
+   "graph": "levelgen/cave_room",
+   "count": 2,
+   "weight": 2
+  }
+ ]
+}

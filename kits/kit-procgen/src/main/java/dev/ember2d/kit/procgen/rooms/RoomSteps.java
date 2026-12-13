@@ -6,13 +6,20 @@ import com.badlogic.gdx.utils.ObjectMap;
 import dev.ember2d.assets.Assets;
 import dev.ember2d.core.PublicApi;
 import dev.ember2d.kit.procgen.GenContext;
+import dev.ember2d.kit.procgen.GeneratedLevel;
+import dev.ember2d.kit.procgen.LevelGenerationException;
+import dev.ember2d.kit.procgen.LevelGenerator;
+import dev.ember2d.kit.procgen.ProcgenDataException;
 import dev.ember2d.kit.procgen.RandomXS;
 import dev.ember2d.kit.procgen.Step;
 import dev.ember2d.kit.procgen.StepRegistry;
+import dev.ember2d.kit.procgen.build.MapBuilder;
 import dev.ember2d.kit.procgen.build.PlacedObjects;
 import dev.ember2d.kit.procgen.build.TileLayers;
 import dev.ember2d.kit.procgen.grid.CellKinds;
 import dev.ember2d.kit.procgen.grid.IntGrid;
+import dev.ember2d.kit.procgen.paint.TerrainPainter;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -37,6 +44,24 @@ import java.util.List;
  * ({@code wallTile} on {@code wallLayer}); corridors are floor ({@code floorTile} on {@code floorLayer}) with walls
  * beside them. Marks {@code start} and {@code exit} go to the start and exit rooms; the {@link RoomGraph} is shared as
  * {@code "rooms"}.
+ *
+ * <p>F-077, room-based levels:
+ * <ul>
+ *   <li><b>Seamless terrain:</b> {@code "terrain": {"layer": "terrain", "table": "tiles/dungeon_walls"}} (a bitmask
+ *       table; {@code "kind"}: the cell kind of its terrain, default the table's {@code terrain}) or
+ *       {@code "terrain": {"layer": "terrain", "tileset": "tiles.dungeon.tsx", "wangSet": "walls",
+ *       "terrains": {"wall": "rock"}}} (a Wang set; {@code terrains} maps cell kinds to colours, default each colour
+ *       to the kind of the same name); {@code firstgid} (default 1) and {@code properties} as in {@code paint}. The
+ *       rooms' tile layer of that name is read as cell kinds instead of pasted; after the rooms, corridors and walls,
+ *       the whole level is painted with the table or Wang set on that layer, so seams and corridors autotile.</li>
+ *   <li><b>Markers:</b> room objects on the layer {@code markers} go to the level's {@code markers} layer with the
+ *       property {@code room} (the room's map ID); {@code place} rules can use them ({@code "at": "marker:poi"}).</li>
+ *   <li><b>Generated rooms:</b> room set entries {@code {"graph": ..., "count": n}} (see {@link RoomSet}), or the
+ *       same objects in a {@code rooms} list: {@code "rooms": ["rooms/dungeon", {"graph": "levelgen/cave_room",
+ *       "count": 2}]}.</li>
+ *   <li><b>Tilesets:</b> every room map's tilesets must be the level's tile source map's (same name, first global
+ *       id and image), so a level can use several tilesets; a mismatch is a data error naming both.</li>
+ * </ul>
  */
 @PublicApi
 public final class RoomSteps {
@@ -50,44 +75,328 @@ public final class RoomSteps {
         r.step("rooms_chain", ChainStitch::new);
     }
 
-    /** Room sets by asset ID, read again after a hot reload. */
+    /** Room sets by asset ID, read again after a hot reload; generated rooms and the terrain painter (F-077). */
     abstract static class RoomStep implements Step {
         private final ObjectMap<String, RoomSet> sets = new ObjectMap<>();
+        private final ObjectMap<String, Terrain> terrains = new ObjectMap<>();
         private int generation = Integer.MIN_VALUE;
+        private LevelGenerator roomGraphs;
+        /** The level's terrain, set by {@link #set} for this run (null without a {@code terrain} parameter). */
+        Terrain terrain;
 
+        /** The rooms for this level: the sets' rooms and, made now, the generated ones. */
         RoomSet set(GenContext c) {
             Assets assets = c.assets();
             if (assets.generation() != generation) {
                 generation = assets.generation();
                 sets.clear();
+                terrains.clear();
+                roomGraphs = null;
             }
-            String id = c.params().getString("rooms");
-            RoomSet set = sets.get(id);
-            if (set == null) {
-                set = RoomSet.load(assets, id);
-                sets.put(id, set);
+            terrain = terrain(c);
+            JsonValue rooms = c.params().get("rooms");
+            List<String> ids = new ArrayList<>();
+            List<RoomSet.Generated> generated = new ArrayList<>();
+            if (rooms != null && rooms.isArray()) {
+                for (JsonValue e = rooms.child; e != null; e = e.next) {
+                    if (e.isString()) {
+                        ids.add(e.asString());
+                    } else {
+                        generated.add(new RoomSet.Generated(e.getString("graph"), e.getInt("count", 1),
+                                e.has("tags") ? List.of(e.get("tags").asStringArray()) : null,
+                                e.has("weight") ? e.getFloat("weight") : null, e.has("min") ? e.getInt("min") : null,
+                                e.has("max") ? e.getInt("max") : null,
+                                e.has("difficulty") ? e.getFloat("difficulty") : null));
+                    }
+                }
+            } else {
+                ids.add(c.params().getString("rooms"));
             }
-            return set;
+            List<Room> all = new ArrayList<>();
+            RoomSet only = null;
+            for (String id : ids) {
+                RoomSet set = sets.get(id);
+                if (set == null) {
+                    set = RoomSet.load(assets, id);
+                    checkTilesets(c, set.rooms(), assets.path(id));
+                    sets.put(id, set);
+                }
+                only = set;
+                all.addAll(set.rooms());
+                generated.addAll(set.generated());
+            }
+            if (ids.size() == 1 && generated.isEmpty()) {
+                return only;   // no generated rooms: the set as it was (F-040)
+            }
+            ObjectMap<String, Integer> next = new ObjectMap<>();
+            for (RoomSet.Generated g : generated) {
+                for (int i = 0; i < g.count(); i++) {
+                    int k = next.get(g.graph(), 0);
+                    next.put(g.graph(), k + 1);
+                    all.add(generate(c, g, k));
+                }
+            }
+            return RoomSet.of(String.join("+", ids), all);
+        }
+
+        /** Runs a room graph for the k-th generated room of a level, with a seed taken from the level's. */
+        private Room generate(GenContext c, RoomSet.Generated g, int k) {
+            if (roomGraphs == null) {
+                roomGraphs = new LevelGenerator(c.assets(), c.steps());
+            }
+            long seed = c.rng().nextLong();
+            dev.ember2d.kit.procgen.graph.LevelGraph graph = roomGraphs.graph(g.graph());
+            GeneratedLevel level;
+            try {
+                level = roomGraphs.generate(g.graph(), seed, c.gen());
+            } catch (LevelGenerationException e) {
+                throw c.fail("the room graph \"" + g.graph() + "\" made no room: " + e.getMessage());
+            }
+            String id = "gen:" + g.graph() + "/" + k;
+            List<String> problems = new ArrayList<>();
+            Room room = Room.fromLevel(level.grid(), level.kinds(), level.layers(), level.objects(), graph.room(), id,
+                    problems);
+            if (!problems.isEmpty()) {
+                throw new ProcgenDataException(c.assets().path(g.graph()), problems);
+            }
+            if (level.tilesId() != null && c.tiles() != null && !level.tilesId().equals(c.tiles())) {
+                com.badlogic.gdx.maps.tiled.TiledMap theirs = c.assets().get(level.tilesId(),
+                        com.badlogic.gdx.maps.tiled.TiledMap.class);
+                for (com.badlogic.gdx.maps.tiled.TiledMapTileSet set : theirs.getTileSets()) {
+                    room.tilesets.add(new Room.TilesetRef(set.getName(),
+                            set.getProperties().get("firstgid", 1, Integer.class),
+                            set.getProperties().get("imagesource", String.class)));
+                }
+                checkTilesets(c, List.of(room), c.assets().path(g.graph()));
+            }
+            g.apply(room);
+            return room;
+        }
+
+        /** Every room tileset must be one of the level's tile source map's: same name, first global id and image. */
+        static void checkTilesets(GenContext c, List<Room> rooms, String file) {
+            if (c.tiles() == null || !c.assets().contains(c.tiles())) {
+                return;
+            }
+            List<Room.TilesetRef> source = new ArrayList<>();
+            for (com.badlogic.gdx.maps.tiled.TiledMapTileSet set : c.assets().get(c.tiles(),
+                    com.badlogic.gdx.maps.tiled.TiledMap.class).getTileSets()) {
+                source.add(new Room.TilesetRef(set.getName(), set.getProperties().get("firstgid", 1, Integer.class),
+                        set.getProperties().get("imagesource", String.class)));
+            }
+            List<String> problems = new ArrayList<>();
+            for (Room r : rooms) {
+                for (Room.TilesetRef t : r.tilesets) {
+                    if (!source.contains(t)) {
+                        problems.add(r.id + ": tileset " + describe(t) + " is not one of the tile source "
+                                + c.tiles() + "'s: " + describeAll(source));
+                    }
+                }
+            }
+            if (!problems.isEmpty()) {
+                throw new ProcgenDataException(file, problems);
+            }
+        }
+
+        private static String describe(Room.TilesetRef t) {
+            return "\"" + t.name() + "\" (first GID " + t.firstGid() + ", image " + t.image() + ")";
+        }
+
+        private static String describeAll(List<Room.TilesetRef> list) {
+            List<String> out = new ArrayList<>();
+            for (Room.TilesetRef t : list) {
+                out.add(describe(t));
+            }
+            return String.join(", ", out);
+        }
+
+        /** The {@code terrain} parameter's painter and kinds, or null without one. */
+        private Terrain terrain(GenContext c) {
+            JsonValue t = c.params().get("terrain");
+            if (t == null) {
+                return null;
+            }
+            String key = t.toJson(com.badlogic.gdx.utils.JsonWriter.OutputType.minimal);
+            Terrain cached = terrains.get(key);
+            if (cached == null) {
+                cached = Terrain.of(c, t);
+                terrains.put(key, cached);
+            }
+            return cached;
+        }
+
+        /** After stitching: paints the whole level's terrain cells in one pass (F-077). */
+        void finishTerrain(GenContext c) {
+            if (terrain != null) {
+                terrain.paint(c);
+            }
         }
 
         @Override
         public void validate(JsonValue p, CellKinds kinds, List<String> problems) {
-            if (p.getString("rooms", null) == null) {
-                problems.add("needs \"rooms\": a room set asset ID");
+            JsonValue rooms = p.get("rooms");
+            if (rooms == null || !(rooms.isString() || rooms.isArray() && rooms.size > 0)) {
+                problems.add("needs \"rooms\": a room set asset ID (or a list of set IDs and {\"graph\": ..., "
+                        + "\"count\": n} entries)");
+            } else if (rooms.isArray()) {
+                for (JsonValue e = rooms.child; e != null; e = e.next) {
+                    if (!e.isString() && (!e.isObject() || e.getString("graph", null) == null)) {
+                        problems.add("rooms: each entry is a room set ID or {\"graph\": room graph ID, \"count\": n}");
+                    }
+                }
             }
             kinds.id(p.getString("floor", "floor"));
             kinds.id(p.getString("wall", "wall"));
+            JsonValue t = p.get("terrain");
+            if (t != null) {
+                if (!t.isObject()) {
+                    problems.add("terrain: {\"layer\": ..., \"table\": ...} or {\"layer\": ..., \"tileset\": ..., "
+                            + "\"wangSet\": ...}");
+                } else if (t.has("table") == (t.has("tileset") || t.has("wangSet"))
+                        || t.has("tileset") != t.has("wangSet")) {
+                    problems.add("terrain: needs either \"table\" (a bitmask table) or \"tileset\" and \"wangSet\"");
+                } else {
+                    if (t.has("kind") && !kinds.has(t.getString("kind"))) {
+                        problems.add("terrain.kind: unknown cell kind; kinds: " + kinds.names());
+                    }
+                    JsonValue map = t.get("terrains");
+                    for (JsonValue e = map == null ? null : map.child; e != null; e = e.next) {
+                        if (!kinds.has(e.name)) {
+                            problems.add("terrain.terrains." + e.name + ": unknown cell kind; kinds: " + kinds.names());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A {@code terrain} parameter: the painter, its layer and which cell kind each of its terrains is (F-077). */
+    static final class Terrain {
+        final String layer;
+        final TerrainPainter painter;
+        final String source;
+        final int firstgid;
+        /** Terrain number (1..) to cell kind id, -1 for none. */
+        final int[] kindOfTerrain;
+        /** Cell kind id to terrain number (0: not painted). */
+        final int[] terrainOfKind;
+        final JsonValue properties;
+
+        private Terrain(String layer, TerrainPainter painter, String source, int firstgid, int[] kindOfTerrain,
+                int[] terrainOfKind, JsonValue properties) {
+            this.layer = layer;
+            this.painter = painter;
+            this.source = source;
+            this.firstgid = firstgid;
+            this.kindOfTerrain = kindOfTerrain;
+            this.terrainOfKind = terrainOfKind;
+            this.properties = properties;
+        }
+
+        static Terrain of(GenContext c, JsonValue t) {
+            Assets assets = c.assets();
+            TerrainPainter painter;
+            String source;
+            String[] names;
+            if (t.has("table")) {
+                String id = t.getString("table");
+                if (!assets.contains(id)) {
+                    throw new IllegalArgumentException(c.stepName() + ": the manifest has no JSON asset \"" + id
+                            + "\" (a bitmask table)");
+                }
+                source = assets.path(id);
+                painter = TerrainPainter.fromBitmaskTable(assets.get(id, JsonValue.class), source);
+                names = new String[] {t.getString("kind", painter.terrains()[0])};
+            } else {
+                String id = t.getString("tileset");
+                if (!assets.contains(id)) {
+                    throw new IllegalArgumentException(c.stepName() + ": the manifest has no text asset \"" + id
+                            + "\" (the tileset's TSX)");
+                }
+                source = assets.path(id);
+                painter = TerrainPainter.fromWangSet(assets.get(id, String.class), t.getString("wangSet"), source);
+                String[] colours = painter.terrains();
+                names = new String[colours.length];
+                JsonValue map = t.get("terrains");
+                for (int i = 0; i < colours.length; i++) {
+                    if (map == null) {
+                        names[i] = c.kinds().has(colours[i]) ? colours[i] : null;
+                    }
+                }
+                for (JsonValue e = map == null ? null : map.child; e != null; e = e.next) {
+                    int n = painter.terrain(e.asString());
+                    if (n == 0) {
+                        throw new IllegalArgumentException(c.stepName() + ": the Wang set has no colour \""
+                                + e.asString() + "\"; colours: " + java.util.Arrays.toString(colours));
+                    }
+                    names[n - 1] = e.name;
+                }
+            }
+            int[] kindOfTerrain = new int[names.length + 1];
+            int[] terrainOfKind = new int[c.kinds().size()];
+            kindOfTerrain[0] = -1;
+            for (int i = 0; i < names.length; i++) {
+                kindOfTerrain[i + 1] = names[i] == null ? -1 : c.kinds().id(names[i]);
+                if (names[i] != null) {
+                    terrainOfKind[kindOfTerrain[i + 1]] = i + 1;
+                }
+            }
+            return new Terrain(t.getString("layer", "terrain"), painter, source, t.getInt("firstgid", 1),
+                    kindOfTerrain, terrainOfKind, t.get("properties"));
+        }
+
+        /** The cell kind a room's terrain tile stands for. */
+        int kindOf(Room room, int x, int y, int gid) {
+            int t = painter.terrainOfTile(gid - firstgid);
+            int kind = t > 0 && t < kindOfTerrain.length ? kindOfTerrain[t] : -1;
+            if (kind < 0) {
+                throw new ProcgenDataException(room.id, List.of("terrain cell " + x + "," + y + ": tile " + gid
+                        + (t > 0 ? " is terrain \"" + painter.terrains()[t - 1] + "\", which is no cell kind"
+                                : " is not one of " + source + "'s terrain tiles (first GID " + firstgid + ")")));
+            }
+            return kind;
+        }
+
+        /** Paints every cell of a terrain kind on the layer, over the whole level. */
+        void paint(GenContext c) {
+            IntGrid g = c.grid();
+            int[] cells = g.cells();
+            int[] terrain = new int[cells.length];
+            for (int i = 0; i < cells.length; i++) {
+                int k = cells[i];
+                terrain[i] = k >= 0 && k < terrainOfKind.length ? terrainOfKind[k] : 0;
+            }
+            int[] out = new int[cells.length];
+            painter.paint(terrain, g.width(), g.height(), firstgid, out, c.rng());
+            TileLayers.Layer l = c.layers().layer(layer);
+            for (JsonValue e = properties == null ? null : properties.child; e != null; e = e.next) {
+                l.properties.put(e.name, e.asString());
+            }
+            for (int y = 0; y < g.height(); y++) {
+                for (int x = 0; x < g.width(); x++) {
+                    l.set(x, y, out[y * g.width() + x]);
+                }
+            }
         }
     }
 
     // ---- shared helpers -----------------------------------------------------------------------------
 
-    /** Copies a room into the level at (ox, oy): cells, tiles, objects, tag regions. */
-    static void stamp(GenContext c, Room room, int ox, int oy, int floor, int wall, RandomXS rng) {
+    /**
+     * Copies a room into the level at (ox, oy): cells, tiles, objects, tag regions. With a terrain (F-077), the room's
+     * terrain layer gives cell kinds and is not pasted (the terrain pass paints it).
+     */
+    static void stamp(GenContext c, Room room, int ox, int oy, int floor, int wall, RandomXS rng, Terrain terrain) {
         IntGrid g = c.grid();
+        int ti = terrain == null ? -1 : room.layerNames.indexOf(terrain.layer, false);
+        int[] terrainGids = ti < 0 ? null : room.layerGids.get(ti);
         for (int y = 0; y < room.height; y++) {
             for (int x = 0; x < room.width; x++) {
                 int i = y * room.width + x;
+                if (terrainGids != null && terrainGids[i] != 0) {
+                    g.set(ox + x, oy + y, terrain.kindOf(room, x, y, terrainGids[i]));
+                    continue;
+                }
                 switch (room.cells[i]) {
                     case Room.FLOOR -> g.set(ox + x, oy + y, floor);
                     case Room.WALL -> g.set(ox + x, oy + y, wall);
@@ -99,6 +408,9 @@ public final class RoomSteps {
         for (int l = 0; l < room.layerNames.size; l++) {
             TileLayers.Layer layer = c.layers().layer(room.layerNames.get(l));
             layer.properties.putAll(room.layerProps.get(l));
+            if (l == ti) {
+                continue;   // F-077: painted over the whole level after stitching
+            }
             int[] gids = room.layerGids.get(l);
             for (int y = 0; y < room.height; y++) {
                 for (int x = 0; x < room.width; x++) {
@@ -114,6 +426,9 @@ public final class RoomSteps {
             p.name = o.name;
             p.layer = o.layer;
             p.properties.putAll(o.properties);
+            if (MapBuilder.MARKERS.equals(o.layer)) {
+                p.properties.put("room", room.id);   // F-077
+            }
         }
         g.region("room", ox, oy, room.width, room.height);
         for (String tag : room.tags) {
@@ -241,7 +556,7 @@ public final class RoomSteps {
             loops(graph, p.getFloat("loops", 0f), corridor, corridors, rng);
             graph.depths();
             for (RoomGraph.Node n : graph.nodes) {
-                stamp(c, n.room, n.x, n.y, floor, wall, rng);
+                stamp(c, n.room, n.x, n.y, floor, wall, rng, terrain);
             }
             for (int[] k : corridors) {
                 dig(c, k, floor, wall);
@@ -253,6 +568,7 @@ public final class RoomSteps {
                     }
                 }
             }
+            finishTerrain(c);
             markIn(c, "start", graph.start, floor);
             markIn(c, "exit", graph.exit, floor);
             c.share("rooms", graph);
@@ -551,7 +867,7 @@ public final class RoomSteps {
                     node.main = path[i];
                     placed[i] = node;
                     graph.nodes.add(node);
-                    stamp(c, room, node.x, node.y, floor, wall, rng);
+                    stamp(c, room, node.x, node.y, floor, wall, rng, terrain);
                     if (isStart) {
                         graph.start = node;
                     }
@@ -573,6 +889,7 @@ public final class RoomSteps {
             }
             frame(c, wall);
             graph.depths();
+            finishTerrain(c);
             markIn(c, "start", graph.start, floor);
             markIn(c, "exit", graph.exit, floor);
             c.share("rooms", graph);
@@ -678,9 +995,10 @@ public final class RoomSteps {
             }
             graph.exit = prev;
             for (RoomGraph.Node n : graph.nodes) {
-                stamp(c, n.room, n.x, n.y, floor, wall, rng);
+                stamp(c, n.room, n.x, n.y, floor, wall, rng, terrain);
             }
             graph.depths();
+            finishTerrain(c);
             markIn(c, "start", graph.start, floor);
             markIn(c, "exit", graph.exit, floor);
             c.share("rooms", graph);

@@ -97,6 +97,11 @@ public final class GenContext {
     }
 
     /** The running step's name (a graph node's ID in level graphs, F-072). */
+    /** The steps this generation runs with (F-077: generated rooms run their room graphs with the same steps). */
+    public StepRegistry steps() {
+        return registry;
+    }
+
     public String stepName() {
         return stepName;
     }

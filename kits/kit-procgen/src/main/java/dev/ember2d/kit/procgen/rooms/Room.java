@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ObjectMap;
 import dev.ember2d.core.PublicApi;
+import dev.ember2d.kit.procgen.build.MapBuilder;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -24,6 +25,12 @@ import java.util.List;
  * properties: {@code tags} (comma separated: start, exit, boss, treasure, shop, ...), {@code weight}, {@code min},
  * {@code max}, {@code difficulty}, and {@code empty = floor} to make cells without a tile floor (side-on rooms where
  * no tile is air) instead of leaving the level's cell as it was.
+ *
+ * <p>F-077: a tile layer {@code terrain} is read like the others, but a stitcher with a {@code terrain} parameter
+ * reads its tiles as cell kinds and repaints the whole level instead of pasting it (seamless rooms). Objects on the
+ * object layer {@code markers} need only a name or a type; stitching copies them to the level's {@code markers} layer
+ * with the property {@code room}. The room's tilesets (name, first global id, image) are kept so stitchers can check
+ * them against the level's tile source. Rooms can also come from a generated level ({@link #fromLevel}).
  */
 @PublicApi
 public final class Room {
@@ -80,6 +87,10 @@ public final class Room {
         }
     }
 
+    /** A tileset a room map uses: its name, first global id and image (F-077). */
+    public record TilesetRef(String name, int firstGid, String image) {
+    }
+
     final String id;
     final int width;
     final int height;
@@ -95,6 +106,7 @@ public final class Room {
     int min;
     int max = Integer.MAX_VALUE;
     float difficulty;
+    final List<TilesetRef> tilesets = new ArrayList<>();
 
     Room(String id, int width, int height) {
         this.id = id;
@@ -123,6 +135,17 @@ public final class Room {
 
     public Array<Connector> connectors() {
         return connectors;
+    }
+
+    /** The tilesets the room map uses (empty for rooms made in code). */
+    public List<TilesetRef> tilesets() {
+        return tilesets;
+    }
+
+    /** The global tile ids of a tile layer of the room, row by row from the bottom; null without that layer. */
+    public int[] layer(String name) {
+        int i = layerNames.indexOf(name, false);
+        return i < 0 ? null : layerGids.get(i).clone();
     }
 
     public List<String> tags() {
@@ -173,6 +196,11 @@ public final class Room {
         room.min = (int) number(mp.get("min"), 0f);
         room.max = (int) number(mp.get("max"), Integer.MAX_VALUE);
         room.difficulty = number(mp.get("difficulty"), 0f);
+        for (com.badlogic.gdx.maps.tiled.TiledMapTileSet set : map.getTileSets()) {
+            MapProperties sp = set.getProperties();
+            room.tilesets.add(new TilesetRef(set.getName(), (int) number(sp.get("firstgid"), 1f),
+                    sp.get("imagesource", String.class)));
+        }
         for (MapLayer layer : map.getLayers()) {
             if (layer instanceof TiledMapTileLayer tiles) {
                 boolean chanceLayer = "chance".equals(layer.getName());
@@ -217,9 +245,13 @@ public final class Room {
                     connector(room, o, tw, th, problems);
                 }
             } else {
+                boolean markers = MapBuilder.MARKERS.equals(layer.getName());
                 for (MapObject o : layer.getObjects()) {
                     MapProperties op = o.getProperties();
                     String type = op.get("type", String.class);
+                    if (type == null && markers) {
+                        type = o.getName();   // F-077: a marker needs only a name
+                    }
                     if (type == null) {
                         continue;
                     }
@@ -245,6 +277,84 @@ public final class Room {
         }
         if (room.connectors.size == 0) {
             problems.add(id + ": no connectors (an object layer \"connectors\" with rectangles on the edges)");
+        }
+        return room;
+    }
+
+    /**
+     * A room from a generated level (F-077, generated rooms): a level whose graph ends with the {@code connectors}
+     * step. Cells of the kind {@code wall} are walls, other kinds but the first (empty) floor; its painted layers,
+     * objects and connectors (objects on the layer {@code connectors}) are the room's. Tags and the rest come from the
+     * graph's {@code room} header, if any.
+     *
+     * @param header the graph's room header ({@code LevelGraph.room()}), or an empty map
+     * @param problems where problems are added (with the room's id)
+     */
+    public static Room fromLevel(dev.ember2d.kit.procgen.grid.IntGrid grid,
+            dev.ember2d.kit.procgen.grid.CellKinds kinds, dev.ember2d.kit.procgen.build.TileLayers layers,
+            dev.ember2d.kit.procgen.build.PlacedObjects objects, java.util.Map<String, String> header, String id,
+            List<String> problems) {
+        Room room = new Room(id, grid.width(), grid.height());
+        int wall = kinds.find("wall");
+        for (int y = 0; y < grid.height(); y++) {
+            for (int x = 0; x < grid.width(); x++) {
+                int k = grid.get(x, y);
+                room.cells[y * room.width + x] = k == wall ? WALL : k > 0 ? FLOOR : EMPTY;
+            }
+        }
+        for (dev.ember2d.kit.procgen.build.TileLayers.Layer l : layers.all()) {
+            int[] gids = new int[room.width * room.height];
+            for (int y = 0; y < room.height; y++) {
+                for (int x = 0; x < room.width; x++) {
+                    gids[y * room.width + x] = l.get(x, y);
+                }
+            }
+            room.layerNames.add(l.name);
+            room.layerGids.add(gids);
+            ObjectMap<String, String> props = new ObjectMap<>();
+            props.putAll(l.properties);
+            room.layerProps.add(props);
+        }
+        for (dev.ember2d.kit.procgen.build.PlacedObjects.PlacedObject o : objects.all()) {
+            if (ConnectorsStep.LAYER.equals(o.layer)) {
+                Object sideName = o.properties.get("side");
+                Side side;
+                try {
+                    side = Side.valueOf(String.valueOf(sideName).trim().toUpperCase(java.util.Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    problems.add(id + ": a connector needs \"side\": left, right, up or down (was " + sideName + ")");
+                    continue;
+                }
+                boolean vertical = side == Side.LEFT || side == Side.RIGHT;
+                room.connectors.add(new Connector(side, Math.round(o.x), Math.round(o.y),
+                        Math.max(1, Math.round(vertical ? o.height : o.width))));
+                continue;
+            }
+            RoomObject ro = new RoomObject(o.type, o.name, o.layer, o.x, o.y);
+            for (ObjectMap.Entry<String, Object> e : o.properties.entries()) {
+                ro.properties.put(e.key, e.value);
+            }
+            room.objects.add(ro);
+        }
+        String tags = header.getOrDefault("tags", "");
+        for (String t : tags.split(",")) {
+            if (!t.isBlank()) {
+                room.tags.add(t.trim());
+            }
+        }
+        room.weight = number(header.get("weight"), 1f);
+        room.min = (int) number(header.get("min"), 0f);
+        room.max = (int) number(header.get("max"), Integer.MAX_VALUE);
+        room.difficulty = number(header.get("difficulty"), 0f);
+        if ("floor".equals(header.get("empty"))) {
+            for (int i = 0; i < room.cells.length; i++) {
+                if (room.cells[i] == EMPTY) {
+                    room.cells[i] = FLOOR;
+                }
+            }
+        }
+        if (room.connectors.size == 0) {
+            problems.add(id + ": no connectors (end the room graph with the \"connectors\" step)");
         }
         return room;
     }

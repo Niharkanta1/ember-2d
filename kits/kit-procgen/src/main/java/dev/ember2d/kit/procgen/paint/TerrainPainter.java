@@ -48,6 +48,8 @@ public final class TerrainPainter {
     /** Per terrain: its full tile (pattern all its colour), or -1. */
     private final int[] full;
     private final Set<Integer> reported = new HashSet<>();
+    /** F-077: the terrain each of the set's tiles stands for (local tile id to terrain number), for reading maps. */
+    private final IntMap<Integer> terrainOfTile = new IntMap<>();
 
     private TerrainPainter(Kind kind, String[] terrains, String source) {
         this.kind = kind;
@@ -124,6 +126,7 @@ public final class TerrainPainter {
                         }
                     }
                     p.addTile(p.key(c), wt.getIntAttribute("tileid"), chance);
+                    p.terrainOfTile.put(wt.getIntAttribute("tileid"), p.cellTerrain(c));
                 }
                 for (int t = 1; t <= terrains.length; t++) {
                     int[] same = new int[8];
@@ -186,6 +189,7 @@ public final class TerrainPainter {
                 }
                 for (int i = 0; i < ids.length; i++) {
                     p.addTile(1 << 8 | mask, ids[i], w == null ? 1f : w[i]);
+                    p.terrainOfTile.put(ids[i], 1);
                 }
             }
             if (kind != null) {
@@ -199,6 +203,9 @@ public final class TerrainPainter {
                     problems.add("tiles: " + missing.size() + " mask(s) missing and no \"fill\": " + missing);
                 }
             }
+        }
+        if (json.has("fill")) {
+            p.terrainOfTile.put(json.getInt("fill"), 1);
         }
         p.full[1] = json.getInt("fill", p.tiles.containsKey(1 << 8 | (kind == Kind.BLOB47 ? 255 : 15))
                 ? p.tiles.get(1 << 8 | (kind == Kind.BLOB47 ? 255 : 15))[0] : -1);
@@ -245,6 +252,35 @@ public final class TerrainPainter {
             m &= ~128;
         }
         return m;
+    }
+
+    /**
+     * The terrain a tile of the set stands for (F-077: rooms drawn with a terrain brush are read back as cell kinds):
+     * for a bitmask table, its terrain for every tile the table lists; for a Wang set, the cell's own terrain, which
+     * the painter's rule makes the highest of the tile's edges (corner sets: the lowest of its corners).
+     *
+     * @param localId the tile's id in its tileset (global id minus first global id)
+     * @return the terrain number (1..), or 0 when the tile is not one of the set's
+     */
+    public int terrainOfTile(int localId) {
+        return terrainOfTile.get(localId, 0);
+    }
+
+    /** The terrain of the cell a Wang tile was painted for. */
+    private int cellTerrain(int[] colors) {
+        int edges = 0;
+        int corners = Integer.MAX_VALUE;
+        for (int i = 0; i < 8; i++) {
+            if (i % 2 == 0) {
+                edges = Math.max(edges, colors[i]);
+            } else if (colors[i] > 0) {
+                corners = Math.min(corners, colors[i]);
+            }
+        }
+        if (kind == Kind.CORNER) {
+            return corners == Integer.MAX_VALUE ? 0 : corners;
+        }
+        return edges;
     }
 
     private void addTile(int key, int tile, float weight) {

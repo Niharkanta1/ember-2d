@@ -175,6 +175,10 @@ include 'demos:demo-graph-preview:android'
 include 'demos:demo-bake:core'
 include 'demos:demo-bake:desktop'
 include 'demos:demo-bake:android'
+// demo-room-terrain (F-077)
+include 'demos:demo-room-terrain:core'
+include 'demos:demo-room-terrain:desktop'
+include 'demos:demo-room-terrain:android'
 // demo-world-view (F-082)
 include 'demos:demo-world-view:core'
 include 'demos:demo-world-view:desktop'

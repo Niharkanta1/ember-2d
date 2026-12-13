@@ -1,0 +1,20 @@
+{ "version": 1, "assets": [
+  {"id": "font.pixel", "path": "fonts/PressStart2P-Regular.ttf", "type": "freetype", "group": "global", "font": {"size": 8, "mono": true, "shadowOffsetX": 1, "shadowOffsetY": 1, "shadowColor": "#000000A0"}},
+  {"id": "input", "path": "input.json", "type": "json", "group": "global"},
+  {"id": "atlas.procgen", "path": "gfx/procgen.atlas", "type": "atlas", "group": "global"},
+  {"id": "enemy/slime", "path": "prefabs/enemy/slime.json", "type": "prefab", "group": "global"},
+  {"id": "pickup/coin", "path": "prefabs/pickup/coin.json", "type": "prefab", "group": "global"},
+  {"id": "pickup/heart", "path": "prefabs/pickup/heart.json", "type": "prefab", "group": "global"},
+  {"id": "map.tiles_caverns", "path": "maps/tiles_caverns.tmx", "type": "map", "group": "global"},
+  {"id": "tiles/grass", "path": "tiles/grass.autotile.json", "type": "json", "group": "global"},
+  {"id": "rooms/caverns", "path": "rooms/caverns.rooms.json", "type": "json", "group": "global"},
+  {"id": "room.start", "path": "rooms/start.tmx", "type": "map", "group": "global"},
+  {"id": "room.exit", "path": "rooms/exit.tmx", "type": "map", "group": "global"},
+  {"id": "room.pool", "path": "rooms/pool.tmx", "type": "map", "group": "global"},
+  {"id": "room.hall", "path": "rooms/hall.tmx", "type": "map", "group": "global"},
+  {"id": "room.shaft", "path": "rooms/shaft.tmx", "type": "map", "group": "global"},
+  {"id": "room.crypt", "path": "rooms/crypt.tmx", "type": "map", "group": "global"},
+  {"id": "levelgen/cave_room", "path": "levelgen/cave_room.graph.json", "type": "json", "group": "global"},
+  {"id": "levelgen/pasted", "path": "levelgen/pasted.gen.json", "type": "json", "group": "global"},
+  {"id": "levelgen/seamless", "path": "levelgen/seamless.gen.json", "type": "json", "group": "global"}
+] }

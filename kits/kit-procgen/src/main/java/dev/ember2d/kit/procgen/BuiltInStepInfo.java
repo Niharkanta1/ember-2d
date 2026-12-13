@@ -115,12 +115,16 @@ final class BuiltInStepInfo {
                         p("corridor", LIST, "[1, 4]", "corridor length [min, max]"),
                         n("loops", FLOAT, "0", 0, 1, "chance to join facing free connectors"),
                         p("floor", KIND, "floor", "kind of room and corridor floor"),
-                        p("wall", KIND, "wall", "kind of walls")), roomTiles())));
+                        p("wall", KIND, "wall", "kind of walls"),
+                        p("terrain", OBJECT, null, "seamless rooms: {\"layer\": \"terrain\", \"table\": ...} or "
+                                + "{\"layer\": ..., \"tileset\": ..., \"wangSet\": ...}")), roomTiles())));
         m.put("rooms_grid", new StepInfo(StepInfo.ROOMS, "equal rooms in slots with a top-to-bottom path",
                 concat(List.of(p("rooms", ROOM_SET, null, "the room set (required)"),
                         p("slots", LIST, "[4, 4]", "slots [columns, rows]"),
                         p("floor", KIND, "floor", "kind of open cells"),
-                        p("wall", KIND, "wall", "kind of walls")), roomTiles())));
+                        p("wall", KIND, "wall", "kind of walls"),
+                        p("terrain", OBJECT, null, "seamless rooms: {\"layer\": \"terrain\", \"table\": ...} or "
+                                + "{\"layer\": ..., \"tileset\": ..., \"wangSet\": ...}")), roomTiles())));
         m.put("connectors", new StepInfo(StepInfo.ROOMS, "makes the level a room: connectors at the edge openings",
                 List.of(p("floor", KIND, "floor", "the kind of the openings"),
                         p("width", LIST, null, "[min, max] cells per opening (or one number)"),
@@ -129,7 +133,9 @@ final class BuiltInStepInfo {
                 concat(List.of(p("rooms", ROOM_SET, null, "the room set (required)"),
                         n("count", INT, "6", 2, 200, "segments"),
                         p("floor", KIND, "floor", "kind of open cells"),
-                        p("wall", KIND, "wall", "kind of walls")), roomTiles())));
+                        p("wall", KIND, "wall", "kind of walls"),
+                        p("terrain", OBJECT, null, "seamless rooms: {\"layer\": \"terrain\", \"table\": ...} or "
+                                + "{\"layer\": ..., \"tileset\": ..., \"wangSet\": ...}")), roomTiles())));
         // Paint
         m.put("tiles", new StepInfo(StepInfo.PAINT, "one tile per kind (or a random one of a list)",
                 List.of(p("layer", STRING, null, "the layer (required)"),

@@ -169,6 +169,21 @@ public final class GeneratedLevel implements Disposable {
         return objects;
     }
 
+    /**
+     * The objects on the {@code markers} layer (F-077): markers copied from rooms (each with the property {@code room},
+     * the room's map ID), and places and cover points. They are not spawned; read them for camera points, spawn spots
+     * and points of interest.
+     */
+    public java.util.List<PlacedObjects.PlacedObject> markers() {
+        java.util.List<PlacedObjects.PlacedObject> out = new java.util.ArrayList<>();
+        for (PlacedObjects.PlacedObject o : objects.all()) {
+            if (dev.ember2d.kit.procgen.build.MapBuilder.MARKERS.equals(o.layer)) {
+                out.add(o);
+            }
+        }
+        return out;
+    }
+
     /** A value a step shared (for example the room graph, {@code "rooms"}), or null. */
     @SuppressWarnings("unchecked")
     public <T> T shared(String key) {

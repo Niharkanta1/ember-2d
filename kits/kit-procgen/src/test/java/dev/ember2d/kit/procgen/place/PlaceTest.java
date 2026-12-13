@@ -130,7 +130,7 @@ class PlaceTest {
         assertThat(bad.problems()).contains("steps[0] (place): rules[0]: needs \"prefab\"",
                 "steps[0] (place): rules[1]: needs \"count\" or \"density\"",
                 "steps[0] (place): rules[1].on: unknown cell kind; kinds: [empty, floor, wall]",
-                "steps[0] (place): rules[1].at: any, ground, ceiling or dead_end");
+                "steps[0] (place): rules[1].at: any, ground, ceiling, dead_end or marker:<name>");
         assertThat(bad.problems()).anyMatch(p -> p.startsWith("steps[1] (marks): exit: a rule, one of"));
     }
 

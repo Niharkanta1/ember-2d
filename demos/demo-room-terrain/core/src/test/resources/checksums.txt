@@ -1,0 +1,12 @@
+# F-077 (I-1451): "pipeline seed checksum" of demo-room-terrain; regenerate with
+#   ./gradlew :demos:demo-room-terrain:core:checksums   only after a deliberate change
+levelgen/seamless 0 852fdabf515f678a
+levelgen/seamless 1 d131a49b06d296e1
+levelgen/seamless 2 1a503eb6606c954b
+levelgen/seamless 3 20cab7c77591b6ee
+levelgen/seamless 7 643c825d500baf31
+levelgen/pasted 0 264e969ed1bf3c1c
+levelgen/pasted 1 566a255bb5cd91f7
+levelgen/pasted 2 9ac2d513c5bf624f
+levelgen/pasted 3 89ce2cd0cef46aae
+levelgen/pasted 7 2e0113244c0d940e

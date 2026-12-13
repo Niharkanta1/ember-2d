@@ -7,6 +7,7 @@ import dev.ember2d.core.PublicApi;
 import dev.ember2d.kit.procgen.GenContext;
 import dev.ember2d.kit.procgen.RandomXS;
 import dev.ember2d.kit.procgen.Step;
+import dev.ember2d.kit.procgen.build.MapBuilder;
 import dev.ember2d.kit.procgen.build.PlacedObjects;
 import dev.ember2d.kit.procgen.grid.CellKinds;
 import dev.ember2d.kit.procgen.grid.IntGrid;
@@ -24,7 +25,9 @@ import java.util.List;
  *       {@code perDepth} times {@code GenParams.depth}; with {@code required}, fewer than the minimum rejects the
  *       attempt.</li>
  *   <li>Where: cells of kind {@code on} (default floor); {@code at}: {@code any}, {@code ground} (a {@code solid}
- *       kind below), {@code ceiling} (one above) or {@code dead_end} (one open neighbour); {@code nextTo} a kind;
+ *       kind below), {@code ceiling} (one above), {@code dead_end} (one open neighbour) or {@code marker:<name>}
+ *       (F-077: the cells of the {@code markers} objects of that name or type, whatever their kind; {@code on} is
+ *       not checked); {@code nextTo} a kind;
  *       inside a region tagged {@code room}; {@code minFromStart} and {@code maxFromStart} moves from the start
  *       mark; {@code path} {@code on} or {@code off} the shortest way from the start to the exit (walk reachability
  *       only); {@code hidden} from the start (no straight line of sight); {@code minApart} cells from the rule's
@@ -72,21 +75,41 @@ public final class PlaceStep implements Step {
             }
         }
         boolean[] taken = new boolean[n];
+        boolean[] takenByObjects = new boolean[n];   // F-077: without markers, for marker: rules
         for (PlacedObjects.PlacedObject o : c.objects().all()) {
             int x = (int) Math.floor(o.x);
             int y = (int) Math.floor(o.y);
             if (g.inside(x, y)) {
                 taken[y * w + x] = true;
+                if (!MapBuilder.MARKERS.equals(o.layer)) {
+                    takenByObjects[y * w + x] = true;
+                }
             }
         }
         int ruleIndex = 0;
         for (JsonValue rule = p.get("rules").child; rule != null; rule = rule.next, ruleIndex++) {
-            place(c, rule, ruleIndex, solid, start, dist, path, taken);
+            place(c, rule, ruleIndex, solid, start, dist, path, taken, takenByObjects);
         }
     }
 
+    /** The cells of the markers of a name or type (F-077). */
+    private static boolean[] markerCells(GenContext c, String name) {
+        IntGrid g = c.grid();
+        boolean[] cells = new boolean[g.width() * g.height()];
+        for (PlacedObjects.PlacedObject o : c.objects().all()) {
+            if (MapBuilder.MARKERS.equals(o.layer) && (name.equals(o.type) || name.equals(o.name))) {
+                int x = (int) Math.floor(o.x);
+                int y = (int) Math.floor(o.y);
+                if (g.inside(x, y)) {
+                    cells[y * g.width() + x] = true;
+                }
+            }
+        }
+        return cells;
+    }
+
     private void place(GenContext c, JsonValue r, int ruleIndex, boolean[] solid, GridPoint2 start, int[] dist,
-            boolean[] path, boolean[] taken) {
+            boolean[] path, boolean[] taken, boolean[] takenByObjects) {
         IntGrid g = c.grid();
         int w = g.width();
         RandomXS rng = c.rng();
@@ -98,11 +121,13 @@ public final class PlaceStep implements Step {
         int maxFrom = r.getInt("maxFromStart", Integer.MAX_VALUE);
         String onPath = r.getString("path", null);
         boolean hidden = r.getBoolean("hidden", false);
+        boolean[] markers = at.startsWith("marker:") ? markerCells(c, at.substring("marker:".length())) : null;
+        boolean[] blocked = markers == null ? taken : takenByObjects;
         IntArray cells = new IntArray();
         for (int y = 0; y < g.height(); y++) {
             for (int x = 0; x < w; x++) {
                 int i = y * w + x;
-                if (g.get(x, y) != on || taken[i]) {
+                if (markers != null ? !markers[i] || blocked[i] : g.get(x, y) != on || taken[i]) {
                     continue;
                 }
                 if (at.equals("ground") && !Placement.solidAt(g, solid, x, y - 1)
@@ -162,10 +187,11 @@ public final class PlaceStep implements Step {
                 int o = placed.get(q);
                 near = Math.max(Math.abs(o % w - x), Math.abs(o / w - y)) < minApart;
             }
-            if (near || taken[i]) {
+            if (near || blocked[i]) {
                 continue;
             }
             taken[i] = true;
+            takenByObjects[i] = true;
             placed.add(i);
             PlacedObjects.PlacedObject o = c.objects().add(r.getString("prefab"), x + 0.5f,
                     "bottom".equals(r.getString("anchor", "center")) ? y : y + 0.5f);
@@ -226,8 +252,9 @@ public final class PlaceStep implements Step {
                 problems.add("rules[" + i + "].nextTo: unknown cell kind; kinds: " + kinds.names());
             }
             String at = r.getString("at", "any");
-            if (!List.of("any", "ground", "ceiling", "dead_end").contains(at)) {
-                problems.add("rules[" + i + "].at: any, ground, ceiling or dead_end");
+            if (!List.of("any", "ground", "ceiling", "dead_end").contains(at)
+                    && !(at.startsWith("marker:") && at.length() > "marker:".length())) {
+                problems.add("rules[" + i + "].at: any, ground, ceiling, dead_end or marker:<name>");
             }
         }
     }
