@@ -353,6 +353,24 @@
     - On the emulator: `am start -n dev.ember2d.demo.roomterrain/.android.AndroidLauncher --ez time true`; the
       checksum must equal the desktop's.
   - Manual (developer): the seams of Seamless against Pasted.
+- Large worlds (F-078, I-1460, I-1461):
+  - `kit-procgen`:
+    - `SubgraphTest`: a subgraph equals its graph generated alone at the region's size and merged (20 seeds); params
+      reach it; regions and `town#k.square` marks; cycles and nesting over 4 rejected at load; a region too small
+      fails the attempt; a kind the parent lacks is an error.
+    - `RoadAndRegionsTest`: regions keep their gap on the wanted kinds; a road goes round a wall and bridges once; no
+      way is an attempt failure; bad `road` data is named.
+    - `LargeLevelTest`: 128 x 128 and 256 x 256 worlds over frames, towns reached, saves under 256 KB (timings
+      printed).
+    - `SnapshotFormatTest`: a 256 x 256 snapshot stays format version 1 and reads back equal (sizes printed).
+  - `demos/demo-overworld`:
+    - `ChecksumTest`: stored checksums of seeds 0 to 3 and 11.
+    - `SeedSweepTest`: 200 seeds: both towns, the forest glade, both squares reachable, nothing on solid kinds, saves
+      under 256 KB, every 20th save restored exactly (timings printed).
+    - Architecture rules.
+  - Scripted runs: `:demos:demo-overworld:desktop:run` with `JAVA_TOOL_OPTIONS=-Ddemo.overworld.script=true`, Android
+    `am start ... --ez script true`: checksum, frame times, save size, Continue, timings at both sizes.
+  - Manual (developer): walking and scrolling the overworld, the look of towns, forest and lake, the minimap.
 - Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
   exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
   map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and

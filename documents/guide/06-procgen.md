@@ -11,6 +11,8 @@ I-1280):
   as a Tiled map that uses the project's tilesets.
 - **progression** (F-080, section 8e): locks and keys checked before play, held at run time, and generated worlds of
   rooms whose locks open in order.
+- **large worlds** (F-078, section 8f): regions filled by their own graphs, roads between them, maps up to
+  256 x 256.
 
 The example is the **procedural levels demo**, `demos/demo-procgen`.
 
@@ -22,6 +24,8 @@ The example is the **procedural levels demo**, `demos/demo-procgen`.
 > Section 7 gained `StepInfo` (F-075) 2026-12-12, then `StepSetup` and Play this seed (`DevLevel`, I-1431)
 > 2026-12-12; waiting for review.
 > Section 8e gained the World tab and `StepRegistry.profiles` (F-082) 2026-12-13; waiting for review.
+> Section 8f (large worlds, F-078) added 2026-12-13 from the `subgraph` node, the `regions` and `road` steps and
+> `demo-overworld`; waiting for review.
 
 | Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
 |---|---|---|---|
@@ -85,6 +89,7 @@ problem with file and JSON path; pipelines reload with the assets.
 | `noise` | a side-on surface (`height`) or bands of kinds (`map`) | `base`, `amplitude`, `scale`, `octaves`, `bands` |
 | `wfc` | wave function collapse from a sample | `sample`, `context`, `backtracks`, `out` |
 | `fill`, `border`, `rect`, `mark`, `connect` | the basics | `kind`, ... |
+| `regions`, `road` | tagged rectangles for subgraphs; cheapest roads between marks (section 8f) | `tag`, `size`, `count`; `to`, `costs` |
 
 **Wave function collapse** learns which tiles sit next to which in a small sample and fills the grid so every pair was
 seen. With `"context": true` each tile is learned with which neighbours match, so shapes (blocks, streets) carry over
@@ -673,6 +678,49 @@ Measured, 1,000 seeds of the demo world (every attempt and the check included):
 
 The sweep's checksum is the same on desktop and the emulator (`bc635225f4cc0adc`).
 
+## 8f. Large worlds
+A big map is easier to make from parts: the overworld graph shapes the land and marks out **regions**, and a
+`subgraph` node fills each region with its own graph: a town, a forest, a lake (F-078). The example is
+`demos/demo-overworld`, a 256 x 256 world.
+
+```json
+{"id": "townZones", "type": "regions", "in": "wet", "tag": "town", "size": [28, 24], "count": 2,
+ "on": ["grass", "sand"], "coverage": 0.85, "gap": 16, "margin": 8},
+{"id": "towns", "type": "subgraph", "graph": "levelgen/town", "region": "town",
+ "params": {"houses": {"$": "houses"}}},
+{"id": "roads", "type": "road", "from": "start", "to": ["town#0.square", "town#1.square"], "kind": "road",
+ "costs": {"grass": 2, "sand": 2, "road": 1, "forest": 5, "rock": 9, "water": 12, "house": 40}}
+```
+
+- `regions` puts `count` (n or [min, max]) rectangles of `size` where at least `coverage` of the cells are of the
+  kinds in `on`, `gap` cells apart and `margin` from the edge. Too few fails the attempt.
+- `subgraph` runs `graph` once per region with that tag (or once in `rect` [x, y, w, h]). The graph is resized to
+  the region, so its `size` is the smallest region it accepts; a smaller one fails the attempt. Its seed comes from
+  the node and the region's index, so the same world always has the same towns.
+  - `params` passes values or the parent's parameters (`$`).
+  - The result replaces the region: kinds by name (the parent must have them all), every tile layer (`"tiles":
+    "keep"` leaves the parent's), objects (`"objects"`: `split` default, `a`, `b`, `both`) with IDs
+    `towns#0/...`, marks as `town#0.square`, `town#1.square`, and the subgraph's own regions.
+  - Subgraphs may hold subgraphs up to 4 deep; a cycle is an error when the graph loads.
+- `road` digs the cheapest way from a mark to each mark in `to`. Every step onto a cell costs its kind's `costs`
+  (default 1, 0 never), so roads go round forests and cross rivers where they must: bridges. No way fails the
+  attempt.
+
+Run it: `gradlew :demos:demo-overworld:desktop:run`. The world is made 8 ms a frame behind a loading bar. Walk with
+the arrow keys (or tap where to go) on grass, sand and roads. **Map** shows the world one pixel a cell, with the town
+squares and you. **Save** keeps the level's recipe, a snapshot and where you stand (194 KB); **Continue** brings them
+back. **New seed** makes another world. The status line shows the generation and build times, F3 > **Level** every
+node. `-Ddemo.overworld.script=true` (through `JAVA_TOOL_OPTIONS`) measures frames, saves, continues, times both
+sizes and quits.
+
+Tips for big maps:
+- Shape the land first, then mark regions and fill them; draw roads last so they lead through what the regions made.
+- A save with a snapshot of 256 x 256 stays near 200 KB (format version 1); without one it is a few hundred bytes.
+- The job stops between nodes, never inside one: one slow node (noise at 256 x 256 takes about 40 ms on the
+  emulator) makes one long frame. Keep a loading screen up while the world is made.
+- Do not zoom the camera out over the whole map: drawing every tile is slow on phones. Draw a minimap (8d, or a
+  texture of one pixel a cell as the demo does).
+
 ## 9. Measured
 Generation over consecutive seeds, every attempt counted:
 
@@ -694,8 +742,18 @@ takes 0.26 ms); on the emulator the first restore after starting the app takes 2
 Building the map takes under 0.4 ms. The town needs about five attempts (contradictions of the context model);
 spread over frames it is fine for a loading screen.
 
+Large worlds (F-078, `demo-overworld`, seeds 1 to 5):
+
+| Where | 128 x 128 | 256 x 256 | Map build | Save with snapshot | Continue |
+| --- | --- | --- | --- | --- | --- |
+| Desktop | 7 ms | 13 ms | 11 ms | 194 KB, 31 ms | 36 ms |
+| API 24 emulator | 14 ms | 40 ms | 15 ms | 194 KB, 54 ms | 76 ms |
+
+Drawing the 256 x 256 world close up takes 16.7 ms a frame on the emulator (the renderer culls what is off screen).
+200 seeds of the overworld all succeed at the first attempt (desktop, mean 7.3 ms).
+
 ## 10. Limits
-- No streamed or infinite worlds; orthogonal maps only. Map worlds (8c) reject Tiled's `patterns`. Rooms keep no
+- No streamed or infinite worlds, and no maps over 256 x 256; orthogonal maps only. Map worlds (8c) reject Tiled's `patterns`. Rooms keep no
   state while you are away; save what matters with `WorldFlags`.
 - The dev tools cannot write files: TMX export is text (`toTmx()`, or `LevelExport` with the project's tilesets);
   the level saves demo shows an Export TMX button in desktop dev runs.

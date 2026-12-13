@@ -1,7 +1,8 @@
 # F-078 — Large procedural worlds: regions with their own graphs, maps up to 256 x 256
 
-- Status: Ready (written 2026-12-09 under the developer's standing approval for Phase I: "go with best recommended
-  options"; decisions 1A–4A below); waiting for the developer's review
+- Status: Implemented 2026-12-13 (I-1460, I-1461; spec written 2026-12-09 under the developer's standing approval for
+  Phase I: "go with best recommended options"; decisions 1A–4A below); spec, guide section and demo await the
+  developer's review
 - Phase: 6 (level generation framework, ADR-030 decision 7A)
 - Module / package: `kit-procgen` (`graph`: `subgraph` node; `build`: large-map measurements; `state`: snapshot
   sizes); feature demo `demos/demo-overworld`
@@ -97,3 +98,69 @@ See the API sketch; the demo's `levelgen/overworld.graph.json` is the full examp
 - **I-1460** `subgraph` node, large-map measurements and fixes, snapshot measurements (format 2 if needed); tests.
 - **I-1461** Feature demo `demo-overworld`, sweep, stored checksums, emulator run, guide section (chapter
   `06-procgen.md` "Large worlds"), wiki.
+
+## Implementation notes (2026-12-13)
+- **`subgraph` node** (`graph/internal/SubgraphNode`): `graph`, `region` (a tag: every region with it, in order) or
+  `rect` [x, y, w, h], `params` (values or `$` references to the parent's parameters), `tiles` (`b` default, or
+  `keep`), `objects` (`split` default, `a`, `b`, `both`).
+  - Each region `k` runs the graph resized to the region (`LevelGraph.resized`) with the seed
+    `rng(node).split("region " + k).nextLong()` (`SubgraphNode.seed`), through its own `LevelGenerator` on the same
+    assets and steps, to the end (`finishNow`).
+  - Merged back: kinds by name (a kind the parent lacks is an error naming both lists), every tile layer in the rect,
+    objects with `genId` `<node>#<k>/<genId>`, marks `<tag>#<k>.<mark>` (`town#0.square`), the subgraph's regions
+    offset.
+  - A region smaller than the graph's `size` fails the attempt ("town#0 is 10 x 8 cells; the graph ... needs at least
+    20 x 16"); an attempt that fails inside fails the parent's attempt with the inner reason.
+  - Load checks (`LevelGenerator.checkSubgraphs`, on first load of a graph or pipeline): missing graph, not a level
+    graph, a cycle (`a -> b -> a`), nesting deeper than 4.
+- **New steps** the demo needed:
+  - `regions`: tagged rectangles of `size` on kinds `on` (`coverage` share of the cells, `gap` apart, `margin` from
+    the edge), `count` n or [min, max]; fewer than min placed fails the attempt.
+  - `road`: the cheapest path (Dijkstra, ties by cell index) from a mark to each mark in `to`, carved as the road
+    kind; `costs` per kind, 0 never crossed. Water costs 12 in the demo, so roads bridge rivers only where they must.
+- **Demo** `demo-overworld`: a 256 x 256 overworld (`levelgen/overworld`): noise land in bands, rivers by walkers
+  merged in, two towns (`levelgen/town`, parameter `houses`), a forest (`levelgen/forest`) and a lake
+  (`levelgen/lake`) in regions, roads from the start to both town squares, slimes and coins, a reach check of both
+  squares.
+  - Generation runs 8 ms a frame behind a loading bar; the arrow keys (or a tap) move the hero over grass, sand and
+    roads; the camera follows; Map shows the world one pixel a cell; New seed, Save and Continue (level state with a
+    snapshot plus the hero in slot 1).
+  - The status line shows the seed, checksum, attempts, generation and map build times; the Level panel (F3) every
+    node.
+  - Scripted run (`-Ddemo.overworld.script=true`, Android `--ez script true`): frame times close up and with the map
+    open, Save, Continue, generation times at 128 x 128 (`levelgen/overworld128`) and 256 x 256, then quits.
+  - Assets written by `assets-src/demo-overworld/make_assets.py`.
+
+### Measured
+Generation (mean of seeds 1 to 5, all at once; the cooperative job adds frames, not time):
+
+| Where | 128 x 128 | 256 x 256 | Map build 256 | Save with snapshot 256 | Continue (exact) |
+|---|---|---|---|---|---|
+| Desktop | 7 ms, worst 16 ms | 13 ms, worst 15 ms | 11 ms | 194 KB, 31 ms | 36 ms |
+| Emulator (API 24) | 14 ms, worst 23 ms | 40 ms, worst 42 ms | 15 ms | 194 KB, 54 ms | 76 ms |
+
+- 200 seeds on desktop (`SeedSweepTest`): mean 7.3 ms, worst 15.9 ms, 1.00 attempts a world, biggest save 203 KB.
+- `LargeLevelTest` (kit, a simpler world with branch, regions, subgraphs and roads; 10 seeds): 128 x 128 5.5 ms,
+  256 x 256 8.4 ms, at most 1.7 frames of 8 ms.
+- `SnapshotFormatTest`: a 256 x 256 cave snapshot is 125 KB; encode 0.8 to 8 ms, decode 5 to 10 ms on desktop.
+- Hottest nodes at 256 x 256: `land` (noise, 2 to 8 ms desktop, 30 to 48 ms emulator), `people` (placement with
+  reach, 2 to 17 ms), `roads` (8 to 15 ms). Before roads, `connect` (bridges) took up to 50 ms; it was replaced in
+  the demo by the `road` step.
+- Drawing: 16.7 ms a frame on the emulator close up (60 fps, the renderer culls); desktop is vsync-bound (5.5 ms).
+  Zooming the camera out over all 65 536 tiles took 72 ms a frame on the emulator, so Map draws a minimap texture
+  instead (16.7 ms).
+- Checksums: seed 11 is `c5810163403e001c` on desktop (tests and the scripted run) and on the emulator; the stored
+  seeds 0 to 3 and 11 are in `checksums.txt`.
+
+## Deviations
+- Two new steps, `regions` and `road`, were added: the spec's overworld needs tagged regions to put subgraphs in, and
+  with the `connect` step (shortest tunnels) towns behind rivers were not reached in some seeds.
+- A subgraph runs to its end inside its node (no frames in between); at the demo's sizes it takes 1 to 4 ms.
+- Snapshot format version 2 was not needed (decision 3A): the largest 256 x 256 save is 203 KB, under 256 KB.
+- Acceptance 4 / scope 4 (no frame over the budget): the job checks the budget between nodes, so one node is never
+  split. Warm, the longest frame is 16 to 20 ms on desktop and about 48 ms on the emulator (the noise node); the
+  first world after installing on the emulator spent 210 ms in that node (code not compiled yet). The loading bar
+  stays on screen; splitting a node is left to a later spec.
+- Acceptance 5: the 200-seed sweep runs on desktop (tests); on the emulator the checksum of seed 11 was compared.
+- Memory of branch copies was not measured separately; the world has one branch (rivers) of 64 K cells (256 KB of
+  ints).
