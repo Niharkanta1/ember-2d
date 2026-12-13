@@ -30,6 +30,7 @@ The release manager comes in a later Phase 7 task.
 > Status: draft for the developer's review at the Phase 7 gate. Not approved yet. Covers I-1330 to
 > I-1346 (F-042 to F-051), I-1354 (F-056, maps), I-1355 (F-057, autotile) and
 > I-1361 (F-058, animation), I-1362 (F-059, materials), I-1363 (F-060, lighting), I-1351 (F-053, prefabs), I-1352 (F-054, assets) and I-1353 (F-055, references and health).
+> Section "Worlds" (F-082, I-1441) added 2026-12-13 from the World tab and `demo-world-view`; waiting for review.
 
 ## 1. Start the editor
 ```sh
@@ -660,6 +661,54 @@ exist. Open one with **Pin Level...** in the preview, or from the Assets panel (
   the same checksum. `demos/demo-bake` loads a pinned dungeon next to the same seed without the pins, and a level
   stitched from baked rooms.
 - Built-in demos: pinned levels open, but they are never saved.
+
+### Worlds
+A Tiled world file (`*.world`) places room maps side by side. The game reads it with `MapWorld` (guide
+`06-procgen.md`, section 8c). Open one from the Assets panel ("Open in World tab") or with `File › Open World`.
+The tab shows the whole world.
+
+- **The canvas.**
+  - Each room is drawn where it is, with its tile layers. Zoomed far out, rooms are outlines with their names.
+  - The grid is the **cell**: one screen of the game. It defaults to the game's virtual screen rounded up to whole
+    tiles: 320×180 with 16-pixel tiles gives 320×192. Change it in the toolbar.
+  - Exits between touching rooms are lines; the openings through which the player can pass are green.
+  - Doors are arrows to where they lead.
+  - Locks (`requires`) are drawn over their area in the key's colour, with the name (`key:red` red, abilities blue).
+  - Pickups (`grants`) are drawn as a dot with `+key:red`.
+  - A room whose map is missing is a red outline with its path.
+- **Arranging.**
+  - Drag a room to move it. Drags snap to cells; hold Alt to snap to tiles instead.
+  - Ctrl-click selects more rooms, and they move together.
+  - The wheel zooms. The middle button, or Space with the left button, pans. **Frame All** shows everything.
+  - Rooms that overlap turn red, and the world is not saved until they no longer overlap.
+  - `Ctrl+S` writes the file as Tiled does, keeping fields the editor does not use. Undo and redo work as in other
+    tabs.
+- **New Room.** Right-drag over empty cells, then fill in the popup:
+  - a name, a template (closed box, four doors or corridor), one of the game's tilesets, and the door width;
+  - the editor writes `maps/<name>.tmx` (next to the world) the size of the cells, adds it to the world, updates
+    the manifest so the map gets its `map.<name>` ID, and opens it in a Map tab.
+- **Rooms.** Double-click a room to open it in a Map tab. Right-click it for **Open in Map tab** and **Start the
+  checks here**.
+- **The check.** The progression check (guide `06-procgen.md`, section 8e) runs after each edit, in the
+  background.
+  - The side panel says whether the world is finishable from the **Start** room and lists the problems; click one
+    to go to its room.
+  - Rooms the player cannot reach are tinted red. The problems are also listed in the Problems panel.
+  - **Abilities** picks the jump profiles the check uses. The editor's own `walk` profile is always there. Your
+    game adds its own by registering them in its `StepSetup` (guide `06-procgen.md`, section 7) with
+    `steps.profiles("hero", JumpReachability.profiles(body, 1f, "wall"))`. **Build** the game once so the editor
+    finds them.
+  - The check starts at an object named `start`, `spawn`, `player` or `arrive` in the start room, else on floor
+    near the room's middle.
+- **Minimap preview.** The game's own minimap (`MinimapData` and `MinimapWidget`, guide `06-procgen.md`, section
+  8d) for this world: all rooms visited, or, with the slider, the rooms as the check enters them, step by step.
+- **Settings.** The cell size, the start room and the abilities are kept per world in `editor-settings.json` in the
+  game's folder.
+- **Open in Tiled** opens the world file in Tiled.
+- `demos/demo-world-view` is a castle with a red key in the vault and a red gate on the way to the garden. The game
+  checks it with the hero's profiles and shows the minimap, step by step. Open `maps/castle.world` in its World
+  tab.
+- Built-in demos: worlds can be changed to try things, but they are never saved, and New Room is off.
 
 ### Draw Order
 The **Draw Order** section lists the order the game draws in: each render layer, the map layers

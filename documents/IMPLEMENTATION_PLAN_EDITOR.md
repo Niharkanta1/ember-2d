@@ -496,7 +496,7 @@ an Android build; unsupported widgets/settings are reported rather than silently
 existing Gradle tasks; the editor reports failure accurately, keeps required mapping files, and
 does not expose secrets.
 
-### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09; F-074 implemented 2026-12-12; F-075 implemented 2026-12-12; F-076 implemented 2026-12-13)
+### Phase I — Level generation tools (ADR-030 accepted 2026-12-09; specs F-074, F-075, F-076, F-082 Ready 2026-12-09; F-074 implemented 2026-12-12; F-075 implemented 2026-12-12; F-076 implemented 2026-12-13; F-082 implemented 2026-12-13)
 
 The editor half of the level generation framework (gap analysis and decisions in ADR-030; run-time tasks F-072,
 F-073, F-077, F-078 in `IMPLEMENTATION_PLAN.md`). Rooms stay Tiled maps, generated levels are baked to ordinary
@@ -524,7 +524,7 @@ for a seed. Built-in demos: editable, never saved. Package `dev.ember2d.editor.l
   output has a `connectors` node becomes a room map for room sets: procedurally generated rooms); pinned edits
   (`*.level.json`: graph, seed, parameters and the designer's changes in F-073's change format, applied after
   generation, editable on the canvas) if ADR-030 decision 5A is approved.
-- **I-1441 World view (F-082, Ready; ADR-030 amendment 1, accepted 2026-12-09):** a tab for Tiled `.world` files: rooms
+- **I-1441 World view (F-082, done 2026-12-13; ADR-030 amendment 1, accepted 2026-12-09; settings in the game's `editor-settings.json`; feature demo `demo-world-view`):** a tab for Tiled `.world` files: rooms
   on a screen-cell grid drawn by the runtime map renderer, drag to move (snapped), New Room in an empty cell, exits
   and `requires` gating drawn, the progression check's problems, a minimap preview with the game's own `minimap`
   code; Open in Tiled.

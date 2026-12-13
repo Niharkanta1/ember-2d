@@ -46,7 +46,7 @@ Arrows point from a module to what it depends on. Demos depend on the kits they 
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher, window config, Construo packaging config. |
 | `ember-android` | Platform | Android | Android launcher, lifecycle wiring, context-loss handling, safe areas, R8 rules, APK/AAB build (F-022). |
 | `ember-devtools` | Optional, dev | No | Dear ImGui panels via imgui-java, inspector, hot reload driver. Desktop dev builds only. |
-| `tools/editor` | Build-time desktop application | No | Standalone authoring workbench. Orchestrates project/content workflows and launches existing tools; never a game/runtime dependency (ADR-027, F-041). Packages by feature under `dev.ember2d.editor`: `app`, `project`, `scene`, `sceneview`, `lighting` (lit Scene View, gizmos, Lighting panel, F-060), `particles` (Particle tabs for `.p` effects, F-061), `uilayout` (UI Layout tabs for `*.ui.json`, F-062), `play`, `map`, `levelgen` (Room Set tabs for `*.rooms.json`, F-074; Level Graph tabs for `*.graph.json` with a live preview that loads the game's `StepSetup` classes, F-075; Bake to Map and Bake to Room, and pinned levels `*.level.json` edited in a Map tab, F-076), `autotile`, `animation`, `prefab`, `assets`, `health`, `io`, `log` (session log and frame guard, F-069), `ui` (theme, fonts, icons, toolbar, F-068); dependencies point one way (`app` → features → `project`), see the root `package-info.java`. |
+| `tools/editor` | Build-time desktop application | No | Standalone authoring workbench. Orchestrates project/content workflows and launches existing tools; never a game/runtime dependency (ADR-027, F-041). Packages by feature under `dev.ember2d.editor`: `app`, `project`, `scene`, `sceneview`, `lighting` (lit Scene View, gizmos, Lighting panel, F-060), `particles` (Particle tabs for `.p` effects, F-061), `uilayout` (UI Layout tabs for `*.ui.json`, F-062), `play`, `map`, `levelgen` (Room Set tabs for `*.rooms.json`, F-074; Level Graph tabs for `*.graph.json` with a live preview that loads the game's `StepSetup` classes, F-075; Bake to Map and Bake to Room, and pinned levels `*.level.json` edited in a Map tab, F-076; World tabs for Tiled `*.world` files with the progression check and the game's minimap, F-082), `autotile`, `animation`, `prefab`, `assets`, `health`, `io`, `log` (session log and frame guard, F-069), `ui` (theme, fonts, icons, toolbar, F-068); dependencies point one way (`app` → features → `project`), see the root `package-info.java`. |
 | `ember-box2d` | Optional | No | Rigid-body physics through the libGDX Box2D extension (ADR-005, F-006B). |
 | `ember-spine` | Optional | No | Spine skeletal animation adapter; created only when adopted; requires a Spine license (ADR-021). |
 | `kit-common` | Shared kit | No | Health, damage, hit/hurt boxes, triggers, pools, spawners, Ink `DialogueRunner` (F-021). |
@@ -108,7 +108,9 @@ Enforced by ArchUnit tests that run in CI (`ember-core/src/test/.../Architecture
 13. `tools/editor` is a build-time desktop consumer and may depend on `ember-desktop`,
     `tools:new-game`, `tools:asset-tools` (F-054: the asset browser asks `ManifestTool` what Update
     Manifest would add) and the shared kit `kit-procgen` (F-057: autotile tables are validated and
-    painted with the runtime's `TerrainPainter`); no runtime module, kit or game depends on the editor.
+    painted with the runtime's `TerrainPainter`) and the shared kit `kit-common` (F-082: the World tab's minimap
+    preview is the game's own `MinimapData` and `MinimapWidget`); no runtime module, kit or game depends on the
+    editor.
 
 ## Public API and libGDX types (ADR-013)
 libGDX core is the engine's vocabulary. Public APIs may use `com.badlogic.gdx.math.*`, `graphics.g2d.*` (`TextureRegion`, `Batch`, `BitmapFont`), `graphics.Color`, `utils.*` collections, `Viewport` and `Scene2D` types.

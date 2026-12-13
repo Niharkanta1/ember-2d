@@ -21,6 +21,7 @@ The example is the **procedural levels demo**, `demos/demo-procgen`.
 > package, kit-common's `Gates` and `demo-metroidvania-gen`; waiting for review.
 > Section 7 gained `StepInfo` (F-075) 2026-12-12, then `StepSetup` and Play this seed (`DevLevel`, I-1431)
 > 2026-12-12; waiting for review.
+> Section 8e gained the World tab and `StepRegistry.profiles` (F-082) 2026-12-13; waiting for review.
 
 | Dungeon (rooms) | Cave (side on) | Room grid | Town (wave function collapse) |
 |---|---|---|---|
@@ -543,6 +544,10 @@ if (!r.finishable()) r.problems().forEach(LOG::warn);
   doors, one key), `no way in from the reached rooms`, and pickups never reached.
 - Wall jumps are not in the profiles, so the check may call a world unfinishable that an expert finishes; it never
   calls one finishable that the default body cannot finish.
+- **In the editor:** the World tab (guide `08-editor.md`, "Worlds") runs this check as you arrange rooms. To give
+  it your hero's profiles, register them in your `StepSetup`, next to your steps:
+  `steps.profiles("hero", JumpReachability.profiles(new PlatformerBody(), 1f, "wall"))`. kit-procgen registers
+  `walk` itself.
 
 **At run time.** Turn gating on in the room runner (§8c) with `rooms.gates(new Gates(flags))`. The state lives in
 `WorldFlags`, so it is saved with the game.

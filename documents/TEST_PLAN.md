@@ -295,6 +295,40 @@
   - Scripted run: `:demos:demo-bake:desktop:run` with `JAVA_TOOL_OPTIONS=-Ddemo.bake.exit=true` logs the pinned
     level's checksum.
   - Manual (developer): the Bake and Pin popups, editing a pinned level in its Map tab, opening a baked map in Tiled.
+- Editor World view (F-082):
+  - Editor `WorldDocumentTest`:
+    - an unedited `.world` writes back the same text;
+    - moves, a multi-room move and a new room save as Tiled writes them (golden text, unknown fields kept), and
+      the runtime's `MapWorld.parse` reads the result;
+    - undo and redo;
+    - overlapping rooms are shown and refused on save;
+    - a room the manifest does not list is a problem, but is still drawn.
+  - Editor `WorldPanelGeometryTest`:
+    - the exits and doors drawn are `MapWorld.exits` and `MapWorld.doors`;
+    - openings lie inside their exits;
+    - the gate and the pickup are found;
+    - moving the tower a cell right cuts it off from the gallery, and the check lists the problem;
+    - drags snap to cells (Alt: to tiles).
+  - Editor `WorldChecksTest`:
+    - for `demo-map-world` and `demo-world-view`, the tab's problems, order and unreachable rooms equal
+      `ProgressionCheck` run as a game runs it, through the game's asset loader;
+    - a broken world (a missing map, a door to an unknown room) lists its problems with their rooms;
+    - the start cell.
+  - Editor `WorldPanelTest`:
+    - New Room in empty cells: the map file, the world entry and the manifest ID;
+    - per-world settings in `editor-settings.json`;
+    - built-in demos are edited but never saved;
+    - the minimap preview's cells and its step-through.
+  - `demo-world-view` `WorldViewDemoTest`:
+    - the game's `StepSetup` registers `hero`;
+    - the castle is finishable with the key before the gate;
+    - the room groups it loads are the manifest's groups.
+  - Scripted runs:
+    - `:demos:demo-world-view:desktop:run` with `JAVA_TOOL_OPTIONS=-Ddemo.worldview.exit=true` logs
+      `castle: 6 rooms, finishable, ...`.
+    - The editor screenshot run
+      `--screenshot <folder> --project <repo> --game demo-world-view --world maps/castle.world` writes `world.png`.
+  - Manual (developer): drag and zoom feel, the look of thumbnails, gates and doors, New Room popup, Open in Tiled.
 - Map worlds (F-079, I-1470, I-1471): `ember-core` `MapWorldTest` (parsing, y-up positions, neighbours and edge
   exits with partial overlaps and corner-only contacts, errors naming the file and entry, the builder, doors from a
   map) and `CollisionTest.aRemovedGridNoLongerBlocks`; `kit-common` `RoomRunnerTest` (entry builds map, collision and
